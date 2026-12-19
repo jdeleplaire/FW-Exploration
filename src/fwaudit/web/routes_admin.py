@@ -82,6 +82,15 @@ def _perimeters_page(web: Web, ctx: AuthContext, **extra: Any) -> Response:
     return web.render("admin/perimeters.html", ctx=ctx, perimeters=perimeters, **extra)
 
 
+def user_url(user_id: int) -> str:
+    """Chemin de la fiche d'un compte, cible des redirections après action.
+
+    Construit par concaténation derrière un préfixe constant : la valeur ne peut pas changer
+    l'hôte de destination (motif reconnu par CodeQL, règle ``py/url-redirection``).
+    """
+    return "/admin/users/" + str(int(user_id))
+
+
 def _apply(
     web: Web, action: Callable[[], object], on_error: Callable[[str], Response], success_url: str
 ) -> Response:
@@ -113,7 +122,7 @@ def create_user(web: Web, ctx: Admin, form: Annotated[NewUserForm, Form()]) -> R
         web.db.rollback()
         return _users_page(web, ctx, error=str(exc), status_code=400)
     web.db.commit()
-    return redirect(f"/admin/users/{user.id}")
+    return redirect(user_url(user.id))
 
 
 @router.get("/users/{user_id}", response_class=HTMLResponse)
@@ -130,7 +139,7 @@ def grant(web: Web, ctx: Admin, user_id: int, form: Annotated[GrantForm, Form()]
         web,
         lambda: _service(web, ctx).grant(user_id, form.role, form.perimeter_id),
         lambda msg: _user_page(web, ctx, user_id, error=msg, status_code=400),
-        f"/admin/users/{user_id}",
+        user_url(user_id),
     )
 
 
@@ -142,7 +151,7 @@ def revoke(web: Web, ctx: Admin, binding_id: int, form: Annotated[CsrfForm, Form
     user_id = binding.user_id if binding else 0
     _service(web, ctx).revoke(binding_id)
     web.db.commit()
-    return redirect(f"/admin/users/{user_id}")
+    return redirect(user_url(user_id))
 
 
 @router.post("/users/{user_id}/reset-password")
@@ -155,7 +164,7 @@ def reset_password(
         web,
         lambda: _service(web, ctx).reset_password(user_id, form.temporary_password),
         lambda msg: _user_page(web, ctx, user_id, error=msg, status_code=400),
-        f"/admin/users/{user_id}",
+        user_url(user_id),
     )
 
 
@@ -176,7 +185,7 @@ def user_action(
         raise ValidationError("Action inconnue.")
     actions[action]()
     web.db.commit()
-    return redirect(f"/admin/users/{user_id}")
+    return redirect(user_url(user_id))
 
 
 @router.get("/perimeters", response_class=HTMLResponse)

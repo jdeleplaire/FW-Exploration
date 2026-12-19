@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from fwaudit.web.render import is_local_path, redirect
+from fwaudit.web.routes_admin import user_url
 
 
 @pytest.mark.parametrize("url", ["/", "/admin/users/12", "/login/mfa/setup?error=1"])
@@ -34,3 +35,9 @@ def test_foreign_targets_are_rejected(url: str) -> None:
     assert not is_local_path(url)
     with pytest.raises(ValueError, match="non locale"):
         redirect(url)
+
+
+def test_user_url_is_local() -> None:
+    """La fiche d'un compte est un chemin local construit derrière un préfixe constant."""
+    assert user_url(42) == "/admin/users/42"
+    assert is_local_path(user_url(42))
