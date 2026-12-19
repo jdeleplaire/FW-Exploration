@@ -1,6 +1,6 @@
 # ADR-0001 — Conversion via un modèle neutre (NIR)
 
-- **Statut :** accepté (principe) — schéma détaillé à produire en phase 2
+- **Statut :** accepté — schéma détaillé produit en phase 2 (`docs/nir/`, NIR 1.0.0)
 - **Date :** 2026-12-19
 
 ## Contexte

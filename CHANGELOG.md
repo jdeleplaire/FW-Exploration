@@ -29,6 +29,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
     contrôle des dépendances (ADR) et de l'absence de télémétrie, scan d'image Grype ;
   - test automatisé bloquant toute connexion réseau sortante (C5).
 
+- Phase 2 — modèle neutre (NIR) 1.0.0 (`src/fwaudit/model/`) :
+  - ensembles d'intervalles et de pavés à algèbre exacte, ensembles d'adresses (IPv4, IPv6, FQDN et
+    masques non contigus opaques) et de services (protocole, ports, ICMP) ;
+  - éléments du NIR (Pydantic v2, immuables) : identifiants déterministes, `source_ref`,
+    `vendor_extensions`, objets, groupes, règles, NAT, routes, administration, blocs non reconnus,
+    secrets remplacés par référence ;
+  - document toujours valide (références, types, cycles, doublons), JSON canonique, migrations,
+    équivalence sémantique pour les tests aller-retour, rapport de conversion ;
+  - schéma JSON exporté (`docs/nir/schema-1.0.0.json`, commande `fwaudit export-nir-schema`) ;
+  - tests par propriétés (hypothesis), profil CI à 300 exemples par propriété.
+
 ### Modifié
 - Image Docker d'exécution minimale construite depuis `scratch` (ADR-0009, amendement 2) : plus de
   shell ni de gestionnaire de paquets, seuls les paquets Debian nécessaires, inventoriés pour le scan.
