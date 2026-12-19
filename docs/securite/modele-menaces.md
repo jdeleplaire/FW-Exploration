@@ -1,6 +1,6 @@
 # Modèle de menaces (STRIDE) — fwaudit
 
-- **Statut :** proposé (phase 0), à réviser à chaque phase qui ajoute une interface ou un flux
+- **Statut :** accepté (validé le 2026-12-19) (phase 0), à réviser à chaque phase qui ajoute une interface ou un flux
 - **Date :** 2026-12-19
 - **Référentiel de mesures :** OWASP ASVS 5.0 niveau 2 (les identifiants d'exigences seront reportés
   en phase 10 dans la checklist de test d'intrusion interne)

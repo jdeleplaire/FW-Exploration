@@ -1,6 +1,6 @@
 # ADR-0008 — Isolation du traitement des fichiers importés et protection des secrets
 
-- **Statut :** proposé
+- **Statut :** accepté (validé le 2026-12-19)
 - **Date :** 2026-12-19
 
 ## Contexte

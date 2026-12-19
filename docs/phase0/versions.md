@@ -36,7 +36,7 @@ justifier, ❌ écartée.
 | pyyaml | 6.0.5 | 2026-12-15 | MIT | ✅ | ✅ | Proposé pour la phase d'audit (`safe_load` uniquement) |
 | defusedxml | 0.7.1 | 2021-03-08 | PSF | — | ❌ | Écarté (non maintenu) : durcissement de lxml à la place |
 | itsdangerous | 2.2.0 | 2024-04-16 | BSD-3-Clause | — | ❌ | Écarté : sessions côté serveur, jeton aléatoire opaque |
-| argon2-cffi | 25.1.0 | 2025-06-03 | MIT | — | ⚠️ | Écarté si Argon2id de `cryptography` est validé sur 3.15 (repli possible) |
+| argon2-cffi | 25.1.0 | 2025-06-03 | MIT | — | ⚠️ | Écarté : Argon2id de `cryptography` validé sur 3.15.3 |
 | pyotp | 2.12.5 | 2026-12-10 | MIT | — | ✅ | Écarté (Q11 : TOTP interne) |
 | pydantic-settings, structlog | — | — | MIT | — | ✅ | Écartés : la bibliothèque standard suffit (minimiser C2) |
 | procrastinate | 3.12.0 | 2026-11-19 | MIT | — | ✅ | Écarté au profit d'une file interne (ADR-0007) |
@@ -48,8 +48,8 @@ justifier, ❌ écartée.
    flux réseau. Le test « aucune connexion sortante » (C5) et une vérification en CI qu'aucun paquet
    `opentelemetry-sdk` ou `opentelemetry-exporter-*` n'apparaît dans `uv.lock` couvriront ce risque.
 2. **Argon2id via `cryptography`** fonctionne en Python 3.13 (essai réalisé). Sur la pré-version
-   3.15.0b4 disponible dans l'environnement de développement, l'import échoue : à **revérifier sur
-   Python 3.15 final** en phase 1 (image officielle). Repli : `argon2-cffi` avec exception ADR.
+   3.15.0b4, l'import échouait ; **vérifié avec succès sur Python 3.15.3 final** au démarrage de la
+   phase 1. `argon2-cffi` n'est donc pas retenu.
 3. Dépendances transitives anciennes (ex. `h11` 0.16.0, 2025-04) : non soumises à la règle des
    12 mois (C2 vise les dépendances directes), mais suivies par `pip-audit` et Dependabot.
 

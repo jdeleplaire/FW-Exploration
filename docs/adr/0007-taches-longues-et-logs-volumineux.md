@@ -1,6 +1,6 @@
 # ADR-0007 — Tâches longues et ingestion de logs volumineux
 
-- **Statut :** proposé
+- **Statut :** accepté (validé le 2026-12-19)
 - **Date :** 2026-12-19
 
 ## Contexte

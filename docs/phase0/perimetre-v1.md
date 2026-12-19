@@ -1,6 +1,6 @@
 # Phase 0 — Périmètre de la v1
 
-- **Statut :** proposé
+- **Statut :** accepté (validé le 2026-12-19)
 - **Date :** 2026-12-19
 
 ## 1. Constructeurs, versions et formats

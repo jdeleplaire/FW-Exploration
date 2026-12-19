@@ -1,6 +1,6 @@
 # ADR-0002 — Stack technique
 
-- **Statut :** proposé
+- **Statut :** accepté (validé le 2026-12-19)
 - **Date :** 2026-12-19
 - **Décideurs :** porteur du projet (validation), agent de développement (proposition)
 
@@ -30,7 +30,7 @@ Option 1, avec les choix suivants :
 | Persistance | PostgreSQL 19, SQLAlchemy 2.1, Alembic, psycopg 3 | SQLite uniquement pour certains tests unitaires de l'adaptateur. |
 | Tâches longues | **File interne sur PostgreSQL** (`SELECT … FOR UPDATE SKIP LOCKED`) | Aucun broker supplémentaire (ADR-0007). |
 | XML | lxml via une fabrique unique de parseur durci | Voir ADR-0008. |
-| Crypto | `cryptography` : Ed25519 (mises à jour), AES-256-GCM (secrets au repos), **Argon2id** (mots de passe) | Une seule bibliothèque crypto, pas d'`argon2-cffi` si Argon2id est validé sur 3.15. |
+| Crypto | `cryptography` : Ed25519 (mises à jour), AES-256-GCM (secrets au repos), **Argon2id** (mots de passe) | Une seule bibliothèque crypto ; Argon2id vérifié sur Python 3.15.3 (phase 1). |
 | TOTP | Implémentation interne RFC 6238 (`hmac`, `hashlib`) | Q11 ; une dépendance de moins. |
 | Sessions | Côté serveur : jeton aléatoire opaque (`secrets`), empreinte stockée en base | Pas de cookie signé, donc pas d'`itsdangerous`. |
 | Configuration | `tomllib` + variables d'environnement, validées par Pydantic | Pas de `pydantic-settings`. |
@@ -55,5 +55,3 @@ Les fiches individuelles des dépendances d'exécution (licence, maintenance, CV
 - (+) Une seule pile de validation (Pydantic) de l'import jusqu'à l'API.
 - (−) CSRF, formulaires et gestion de session sont à écrire et à tester dans le projet (périmètre
   connu, couvert par l'ASVS).
-- Révision : si Argon2id de `cryptography` n'est pas utilisable en 3.15, ajout d'`argon2-cffi` par
-  avenant à l'ADR-0003.

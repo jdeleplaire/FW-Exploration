@@ -1,6 +1,6 @@
 # ADR-0003 — Dépendances d'exécution (fiches C2)
 
-- **Statut :** proposé
+- **Statut :** accepté (validé le 2026-12-19)
 - **Date :** 2026-12-19
 - **Décideurs :** porteur du projet
 

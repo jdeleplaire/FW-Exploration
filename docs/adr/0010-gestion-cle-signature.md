@@ -1,6 +1,6 @@
 # ADR-0010 — Gestion de la clé de signature des mises à jour
 
-- **Statut :** proposé
+- **Statut :** accepté (validé le 2026-12-19)
 - **Date :** 2026-12-19
 
 ## Contexte

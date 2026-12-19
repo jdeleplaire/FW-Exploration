@@ -1,6 +1,6 @@
 # ADR-0004 — Conception détaillée du modèle neutre (NIR)
 
-- **Statut :** proposé (complète l'ADR-0001, accepté sur le principe)
+- **Statut :** accepté (validé le 2026-12-19) (complète l'ADR-0001, accepté sur le principe)
 - **Date :** 2026-12-19
 
 ## Contexte
