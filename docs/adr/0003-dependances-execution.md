@@ -14,6 +14,8 @@ de l'acceptation (`reference_a_verifier: true`) ; le contrôle bloquant reste `p
 
 ## Liste retenue (9 dépendances directes)
 
+État en phase 1 : toutes installées sauf `lxml`, ajouté en phase 3 avec le premier parseur XML.
+
 ### fastapi
 - **Besoin :** API REST `/api/v1` et routage des pages HTML.
 - **Alternatives :** Django (couplage ORM), Litestar (adoption plus faible), Starlette seul (perte de
@@ -90,6 +92,17 @@ de l'acceptation (`reference_a_verifier: true`) ; le contrôle bloquant reste `p
 - **Licence :** Apache-2.0 OR BSD-3-Clause. **Release :** 51.0.1 (2026-12-04). **Mainteneurs :**
   Python Cryptographic Authority.
 - **CVE :** principalement via OpenSSL embarqué, corrigées en quelques jours. **Hors ligne :** oui.
+
+## Dépendances de développement (hors livraison)
+Outils de qualité déjà listés dans le `pyproject.toml` initial (ruff, mypy, pytest, pytest-cov,
+hypothesis, bandit, pip-audit, pre-commit, cyclonedx-bom), plus :
+
+### httpx2 (ajout phase 1)
+- **Besoin :** client HTTP utilisé par le `TestClient` de Starlette pour les tests de bout en bout.
+  Starlette 1.11 déprécie `httpx` au profit de `httpx2`.
+- **Licence :** BSD-3-Clause. **Release :** 2.18.1 (2026-12-07). **Hors ligne :** oui (le client de
+  test n'ouvre aucune connexion réseau, ce que vérifie le garde-fou des tests).
+- **Livraison :** aucune (groupe `dev`, absent des wheels et des images).
 
 ## Dépendances prévues plus tard (ADR à venir)
 - **PyYAML** (règles d'audit, `safe_load` uniquement) : phase d'audit.

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ _("users.title") }}{% endblock %}
+{% block content %}
+<h1>{{ _("users.title") }}</h1>
+<table>
+  <thead><tr><th>{{ _("login.username") }}</th><th>{{ _("users.display_name") }}</th><th>{{ _("users.status") }}</th><th>{{ _("users.mfa") }}</th></tr></thead>
+  <tbody>
+  {% for u in users %}
+    <tr>
+      <td><a href="/admin/users/{{ u.id }}">{{ u.username }}</a></td>
+      <td>{{ u.display_name }}</td>
+      <td>{{ _("users.active") if u.is_active else _("users.inactive") }}{% if u.locked_until and u.locked_until > now %} — {{ _("users.locked") }}{% endif %}</td>
+      <td>{{ "✔" if u.totp_enabled else "—" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<h2>{{ _("users.new") }}</h2>
+<form method="post" action="/admin/users" class="card narrow">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label for="username">{{ _("login.username") }}</label>
+  <input id="username" name="username" required maxlength="64">
+  <label for="display_name">{{ _("users.display_name") }}</label>
+  <input id="display_name" name="display_name" required maxlength="128">
+  <label for="temporary_password">{{ _("users.temp_password") }}</label>
+  <input id="temporary_password" name="temporary_password" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+  <button type="submit">{{ _("users.create") }}</button>
+</form>
+{% endblock %}

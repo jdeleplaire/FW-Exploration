@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ _("login.title") }}{% endblock %}
+{% block content %}
+<h1>{{ _("login.title") }}</h1>
+<form method="post" action="/login" class="card narrow">
+  <label for="username">{{ _("login.username") }}</label>
+  <input id="username" name="username" autocomplete="username" required maxlength="64" autofocus>
+  <label for="password">{{ _("login.password") }}</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128">
+  <button type="submit">{{ _("login.submit") }}</button>
+</form>
+{% endblock %}

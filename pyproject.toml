@@ -34,7 +34,7 @@ dev = [
     "pip-audit",
     "pre-commit",
     "cyclonedx-bom",
-    "httpx",  # client de test FastAPI (ADR-0003, dépendances de développement)
+    "httpx2",  # client HTTP du TestClient de Starlette (ADR-0003, développement)
 ]
 
 [build-system]

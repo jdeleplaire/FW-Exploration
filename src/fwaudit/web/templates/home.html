@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ _("home.title") }}{% endblock %}
+{% block content %}
+<h1>{{ _("home.welcome") }}, {{ ctx.display_name }}</h1>
+<section class="card">
+  <h2>{{ _("home.roles") }}</h2>
+  {% if bindings %}
+  <ul>
+    {% for role, label in bindings %}<li><strong>{{ role }}</strong> — {{ label }}</li>{% endfor %}
+  </ul>
+  {% else %}<p>{{ _("home.none") }}</p>{% endif %}
+</section>
+{% endblock %}

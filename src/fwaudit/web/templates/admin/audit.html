@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ _("audit.title") }}{% endblock %}
+{% block content %}
+<h1>{{ _("audit.title") }}</h1>
+<form method="post" action="/admin/audit/verify" class="inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button type="submit">{{ _("audit.verify") }}</button>
+</form>
+{% if verification %}
+  {% if verification.valid %}
+  <p class="alert notice">{{ _("audit.valid") }} — {{ verification.checked }} {{ _("audit.checked") }}</p>
+  {% else %}
+  <p class="alert error">{{ _("audit.broken") }} n° {{ verification.broken_at }}</p>
+  {% endif %}
+{% endif %}
+<table>
+  <thead><tr><th>#</th><th>{{ _("audit.when") }}</th><th>{{ _("audit.actor") }}</th><th>{{ _("audit.action") }}</th><th>{{ _("audit.target") }}</th><th>{{ _("audit.details") }}</th></tr></thead>
+  <tbody>
+  {% for e in events %}
+    <tr><td>{{ e.seq }}</td><td>{{ e.ts.strftime("%Y-%m-%d %H:%M:%S") }}</td><td>{{ e.actor }}</td><td>{{ e.action }}</td><td>{{ e.target }}</td><td><code>{{ e.details | tojson }}</code></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<nav class="pager">
+  {% if page > 1 %}<a href="/admin/audit?page={{ page - 1 }}">{{ _("pager.previous") }}</a>{% endif %}
+  {% if has_next %}<a href="/admin/audit?page={{ page + 1 }}">{{ _("pager.next") }}</a>{% endif %}
+</nav>
+{% endblock %}
