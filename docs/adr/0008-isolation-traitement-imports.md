@@ -51,3 +51,32 @@ piégées, fichiers géants. Ils contiennent aussi des secrets (PSK, hash, commu
   à la base depuis le sous-processus.
 - (−) Coût de lancement d'un processus par import (négligeable devant la durée d'un parsing).
 - `setrlimit` est propre à Linux : le développement sous un autre OS se fait en conteneur.
+
+## Amendement phase 3 — mise en œuvre de l'isolation (proposé le 2026-12-19)
+- **Lancement par `subprocess` plutôt que `multiprocessing`.** Le contexte `spawn` de
+  `multiprocessing` transmet son amorçage et ses canaux par `pickle`, ce que le §2 interdit. Le
+  worker lance donc `python -I -m fwaudit.imports.sandbox` :
+  - sans shell, avec une commande fixe ;
+  - avec un environnement réduit à `LANG` et le répertoire courant `/` ;
+  - en échangeant du JSON seulement, sur l'entrée et la sortie standard.
+
+  `-I` ignore les variables `PYTHON*` et retire le répertoire courant du chemin d'import.
+- **Bornes appliquées par l'enfant** dès ses modules chargés, avant de lire le fichier :
+  - `RLIMIT_CPU` = délai, `RLIMIT_AS` = `parse_memory_mb` ;
+  - `RLIMIT_FSIZE` = 0 (aucune écriture de fichier) ;
+  - `RLIMIT_NOFILE` = 16, `RLIMIT_NPROC` = 0, `RLIMIT_CORE` = 0.
+
+  Le parent tue l'enfant au-delà de `parse_timeout_seconds`.
+- **Clés.** L'enfant ne reçoit que la clé d'empreinte dérivée (HKDF, usage
+  `secret-fingerprint`), jamais la clé maîtresse.
+- **Revalidation.** Le parent revalide intégralement la réponse (NIR et rapport Pydantic). Une
+  exception interne de l'enfant est rapportée sans détail, son message pouvant citer le fichier.
+- **systemd.** L'unité du worker réautorise `setrlimit` et `prlimit64`, seuls appels du groupe
+  `@resources` nécessaires pour **abaisser** ses limites. Les relever exige `CAP_SYS_RESOURCE`, qui
+  reste retirée. `parse_memory_mb` vaut 2048 par défaut, sous `MemoryMax=4G`.
+- **Original.** Il est conservé chiffré dans la base (`seal_blob`, contexte lié au SHA-256) et
+  n'est jamais restitué par l'interface ni par l'API. L'option « supprimer l'original après
+  analyse » du §3 reste à livrer.
+- **Taille.** La taille maximale (`max_config_mb`) est vérifiée par l'application lors de la
+  lecture par blocs. Starlette reçoit d'abord le fichier dans `/tmp` (tmpfs de 160 Mio en Docker),
+  dans la limite de `client_max_body_size` de nginx.

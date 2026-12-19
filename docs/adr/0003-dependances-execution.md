@@ -14,7 +14,7 @@ de l'acceptation (`reference_a_verifier: true`) ; le contrôle bloquant reste `p
 
 ## Liste retenue (10 dépendances directes)
 
-État en phase 1 : toutes installées sauf `lxml`, ajouté en phase 3 avec le premier parseur XML.
+État en phase 3 : toutes installées (`lxml` ajoutée avec le premier parseur XML).
 
 ### fastapi
 - **Besoin :** API REST `/api/v1` et routage des pages HTML.
