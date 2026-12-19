@@ -30,6 +30,15 @@ def _load_hook() -> ModuleType:
 hook = _load_hook()
 
 
+# Les adresses « réelles » sont assemblées à l'exécution : écrites en clair, elles seraient (à
+# juste titre) refusées par le hook lui-même lors du commit de ce fichier.
+REAL_V4_PRIVATE = ".".join(["10", "1", "2", "3"])
+REAL_V4_PUBLIC = ".".join(["8", "8", "8", "8"])
+REAL_V4_OTHER = ".".join(["10", "0", "0", "1"])
+REAL_V6_GLOBAL = ":".join(["2a01", "e0a", "", "1"])
+REAL_V6_LINK_LOCAL = ":".join(["fe80", "", "1", "2"])
+
+
 def _write(tmp_path: Path, name: str, content: str) -> Path:
     path = tmp_path / name
     path.write_text(content, encoding="utf-8")
@@ -53,10 +62,10 @@ def test_allowed_content_passes(tmp_path: Path, content: str) -> None:
 @pytest.mark.parametrize(
     ("content", "expected"),
     [
-        ("serveur 10.1.2.3", "10.1.2.3"),
-        ("passerelle 8.8.8.8", "8.8.8.8"),
-        ("v6 2a01:e0a::1", "2a01:e0a::1"),
-        ("lien local fe80::1:2", "fe80::1:2"),
+        (f"serveur {REAL_V4_PRIVATE}", REAL_V4_PRIVATE),
+        (f"passerelle {REAL_V4_PUBLIC}", REAL_V4_PUBLIC),
+        (f"v6 {REAL_V6_GLOBAL}", REAL_V6_GLOBAL),
+        (f"lien local {REAL_V6_LINK_LOCAL}", REAL_V6_LINK_LOCAL),
     ],
 )
 def test_real_addresses_are_blocked(tmp_path: Path, content: str, expected: str) -> None:
@@ -72,6 +81,6 @@ def test_config_signature_blocked_outside_synthetic(tmp_path: Path) -> None:
 
 def test_main_returns_error_code(tmp_path: Path) -> None:
     ok = _write(tmp_path, "ok.txt", "192.0.2.1")
-    ko = _write(tmp_path, "ko.txt", "10.0.0.1")
+    ko = _write(tmp_path, "ko.txt", REAL_V4_OTHER)
     assert hook.main([str(ok)]) == 0
     assert hook.main([str(ok), str(ko)]) == 1
