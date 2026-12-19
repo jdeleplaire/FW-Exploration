@@ -1,0 +1,11 @@
+# Exemple de configuration (/etc/fwaudit/fwaudit.toml). Aucun secret ici : la clé maîtresse est un
+# fichier séparé (droits 0400) ; l'accès à PostgreSQL se fait par socket Unix et authentification
+# « peer » (mode Linux) ou par fichier pgpass monté en secret (mode Docker).
+env = "production"
+database_url = "postgresql+psycopg://fwaudit@/fwaudit?host=/run/postgresql"
+data_dir = "/var/lib/fwaudit"
+master_key_file = "/etc/fwaudit/master.key"
+session_idle_minutes = 15
+session_absolute_hours = 8
+max_upload_mb = 512
+log_level = "INFO"

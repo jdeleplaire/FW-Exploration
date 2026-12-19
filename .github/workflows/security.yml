@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
-          python-version: "3.13"
+          python-version: "3.15"
       - name: Installer uv (version épinglée)
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
@@ -58,9 +58,25 @@ jobs:
           languages: python
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
 
-  # À activer en phase 1, quand le Dockerfile existe : scan de l'image (OS + Python).
-  # Outil choisi par ADR-0009 (version épinglée, signature vérifiée).
-  # container-scan:
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - run: docker build -t fwaudit:ci -f deploy/docker/Dockerfile .
+  # Scan de l'image applicative (paquets OS et Python), bloquant au moindre constat (C7).
+  # Outil : Grype (ADR-0009), binaire en version épinglée, empreinte SHA-256 vérifiée.
+  # Exceptions éventuelles : deploy/docker/grype.yaml, chacune justifiée par un ADR daté.
+  container-scan:
+    runs-on: ubuntu-latest
+    env:
+      GRYPE_VERSION: "0.124.0"
+      GRYPE_SHA256: eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Construire l'image
+        run: docker build -t fwaudit:ci -f deploy/docker/Dockerfile .
+      - name: Installer Grype (empreinte vérifiée)
+        run: |
+          curl -sSfL -o grype.tar.gz \
+            "https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/grype_${GRYPE_VERSION}_linux_amd64.tar.gz"
+          echo "${GRYPE_SHA256}  grype.tar.gz" | sha256sum --check --strict
+          tar -xzf grype.tar.gz grype
+      - name: Scanner l'image (échec au moindre constat)
+        run: ./grype fwaudit:ci --config deploy/docker/grype.yaml --fail-on negligible

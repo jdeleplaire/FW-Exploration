@@ -1,0 +1,7 @@
+# Configuration du scan d'image (ADR-0009).
+# Exceptions : aucune. Toute entrée ajoutée ici doit citer l'ADR qui la justifie et sa date
+# d'expiration, par exemple :
+#   - vulnerability: CVE-AAAA-NNNNN
+#     package: {name: exemple}
+#     # ADR-00NN, expire le AAAA-MM-JJ : composant non atteignable depuis l'application.
+ignore: []

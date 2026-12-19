@@ -61,7 +61,8 @@ def _error(request: Request, status: int, message: str) -> Response:
     if request.url.path.startswith("/api/"):
         return JSONResponse({"detail": message}, status_code=status)
     state: AppState = request.app.state.fw
-    context = {"ctx": None, "csrf_token": "", "message": message}
+    # Page d'erreur sans session : jeton CSRF vide (aucun formulaire modifiant n'y figure).
+    context = {"ctx": None, "csrf_token": "", "message": message}  # nosec B105
     return state.templates.TemplateResponse(request, "error.html", context, status_code=status)
 
 

@@ -3,7 +3,7 @@
 Plateforme auto-hébergée, **fonctionnant hors ligne**, d'import, d'audit, de durcissement et de conversion
 de configurations de firewalls multi-constructeurs (Palo Alto, Fortinet, Check Point, Cisco, Juniper).
 
-> **Statut :** phase 0 — cadrage (ADR proposés, en attente de validation). Aucune fonctionnalité livrée.
+> **Statut :** phase 1 — socle livré (authentification, MFA, RBAC, journal d'audit, déploiement), en attente de validation. Pas encore de fonctionnalité métier (import, audit, conversion).
 
 ## Fonctionnalités cibles
 - Import de configurations des 5 constructeurs et normalisation dans un **modèle neutre (NIR)**.

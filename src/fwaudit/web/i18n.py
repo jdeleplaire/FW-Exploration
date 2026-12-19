@@ -44,7 +44,8 @@ CATALOG: dict[str, dict[str, str]] = {
         "users.title": "Utilisateurs",
         "users.new": "Créer un utilisateur",
         "users.display_name": "Nom affiché",
-        "users.temp_password": "Mot de passe temporaire",
+        # Libellé d'interface, pas un secret (faux positif bandit B105).
+        "users.temp_password": "Mot de passe temporaire",  # nosec B105
         "users.status": "État",
         "users.active": "actif",
         "users.inactive": "désactivé",
@@ -58,7 +59,8 @@ CATALOG: dict[str, dict[str, str]] = {
         "user.perimeter": "Périmètre",
         "user.global": "global",
         "user.actions": "Actions sur le compte",
-        "user.reset_password": "Réinitialiser le mot de passe",
+        # Libellé d'interface, pas un secret (faux positif bandit B105).
+        "user.reset_password": "Réinitialiser le mot de passe",  # nosec B105
         "user.reset_mfa": "Réinitialiser le MFA",
         "user.unlock": "Déverrouiller",
         "user.disable": "Désactiver",

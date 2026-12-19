@@ -6,11 +6,28 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 ### Ajouté
 - Initialisation du dépôt : structure, garde-fous de confidentialité, CI qualité et sécurité, prompt maître, ADR-0001.
 - Phase 0 : décisions de cadrage, relevé des versions, périmètre v1 et matrice RBAC (`docs/phase0/`).
-- ADR-0002 à ADR-0010 (statut « proposé ») : stack, dépendances, NIR détaillé, mise à jour hors ligne,
+- ADR-0002 à ADR-0010 (acceptés le 2026-12-19) : stack, dépendances, NIR détaillé, mise à jour hors ligne,
   interface sans JavaScript, tâches longues et logs volumineux, isolation des imports, déploiement,
   clé de signature.
 - Modèle de menaces STRIDE (`docs/securite/modele-menaces.md`).
 - Tests du hook anti-données réelles ; `uv.lock`.
+- Phase 1 — socle :
+  - noyau : configuration (TOML + variables `FWAUDIT_*`), journaux JSON, horloge injectable,
+    chiffrement AES-256-GCM des secrets avec clé maîtresse ;
+  - base de données PostgreSQL (SQLAlchemy 2, migrations Alembic) : utilisateurs, périmètres
+    client > site > projet, rôles, sessions, journal d'audit, file de tâches ;
+  - authentification : Argon2id, politique de mot de passe, TOTP obligatoire (RFC 6238, anti-rejeu),
+    verrouillage progressif, sessions côté serveur, CSRF, contrôle d'origine ;
+  - RBAC à cinq rôles avec héritage de périmètre et anti auto-escalade ;
+  - journal d'audit chaîné (SHA-256), append-only garanti par trigger, vérification d'intégrité ;
+  - interface web sans JavaScript (connexion, MFA, mot de passe, administration des utilisateurs,
+    rôles, périmètres, journal) et API `/api/v1` (santé, identité) ;
+  - CLI `fwaudit` : clé maîtresse, migrations, administrateur initial, vérification du journal,
+    serveur web, worker ;
+  - déploiement : Dockerfile multi-étapes non root, Compose durci, nginx TLS, unités systemd durcies ;
+  - CI : tests d'intégration PostgreSQL, seuil de couverture 95 % sur les paquets critiques,
+    contrôle des dépendances (ADR) et de l'absence de télémétrie, scan d'image Grype ;
+  - test automatisé bloquant toute connexion réseau sortante (C5).
 
 ### Modifié
 - Actions GitHub et hooks pre-commit épinglés par SHA et mis à jour ; uv épinglé ; lockfile obligatoire en CI.

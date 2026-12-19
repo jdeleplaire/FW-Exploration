@@ -47,3 +47,13 @@ TLS, limite de taille des requêtes, en-têtes de sécurité (complétés par l'
 - (−) Embarquer un interpréteur Python autonome et PostgreSQL alourdit l'archive Linux (quelques
   centaines de Mo) ; c'est le prix du fonctionnement hors ligne avec des composants récents.
 - RHEL 10 : à évaluer après la v1 si demandé.
+
+## Amendement phase 1 (2026-12-19)
+- **Scanner retenu : Grype 0.124.0** (binaire officiel épinglé, empreinte SHA-256 vérifiée dans le
+  workflow `security.yml`, `--fail-on negligible`, liste d'exceptions vide dans
+  `deploy/docker/grype.yaml`). Trivy est écarté pour cette phase afin de n'avoir qu'une chaîne
+  d'outillage à surveiller.
+- **Reste à faire :** vérification de la signature du binaire (cosign) en plus de l'empreinte.
+- **Image de base provisoire :** `python:3.15-slim-trixie`. La décision définitive (ou bascule vers
+  une base reconstruite) sera prise sur le premier résultat de scan en CI ; si des CVE Debian sans
+  correctif bloquent, la bascule sera proposée plutôt qu'une exception.
