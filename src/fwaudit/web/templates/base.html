@@ -12,6 +12,9 @@
     {% if ctx and ctx.fully_authenticated %}
     <nav aria-label="Navigation principale">
       <a href="/">{{ _("nav.home") }}</a>
+      {% if ctx.bindings | rejectattr("perimeter_path", "none") | list %}
+      <a href="/imports">{{ _("nav.imports") }}</a>
+      {% endif %}
       {% if ctx.is_admin %}
       <a href="/admin/users">{{ _("nav.users") }}</a>
       <a href="/admin/perimeters">{{ _("nav.perimeters") }}</a>

@@ -165,3 +165,41 @@ class JobRow(Base):
     requested_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime]
     updated_at: Mapped[datetime]
+
+
+class ConfigImportRow(Base):
+    """Configuration importée : original chiffré, NIR produit et rapport d'analyse (phase 3).
+
+    Le fichier d'origine contient des secrets : il n'est conservé que chiffré par enveloppe
+    (:func:`fwaudit.core.crypto.seal_blob`, contexte ``config-import:<sha256>``) et n'est jamais
+    restitué par l'interface. Le NIR ne porte que des empreintes de secrets.
+    """
+
+    __tablename__ = "config_imports"
+    __table_args__ = (
+        Index("ix_config_imports_perimeter", "perimeter_id", "created_at"),
+        CheckConstraint(
+            "status IN ('queued', 'succeeded', 'failed')", name="ck_config_imports_status"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    perimeter_id: Mapped[int] = mapped_column(ForeignKey("perimeters.id", ondelete="RESTRICT"))
+    uploaded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    filename: Mapped[str] = mapped_column(String(255))
+    sha256: Mapped[str] = mapped_column(String(64))
+    size: Mapped[int] = mapped_column(BigInteger)
+    original: Mapped[bytes] = mapped_column(LargeBinary)
+    status: Mapped[str] = mapped_column(String(16), default="queued")
+    parser: Mapped[str] = mapped_column(String(64))
+    parser_version: Mapped[str | None] = mapped_column(String(32))
+    vendor: Mapped[str | None] = mapped_column(String(32))
+    document: Mapped[dict[str, Any] | None]
+    report: Mapped[dict[str, Any] | None]
+    stats: Mapped[dict[str, Any] | None]
+    error: Mapped[str | None] = mapped_column(Text)
+    job_id: Mapped[int | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime]
+    updated_at: Mapped[datetime]
+
+    perimeter: Mapped[Perimeter] = relationship(lazy="joined")

@@ -37,6 +37,9 @@ AmbientCapabilities=
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
+# Seule exception à @resources : le sous-processus d'analyse abaisse ses propres limites
+# (setrlimit, ADR-0008). Les relever exigerait CAP_SYS_RESOURCE, retirée ci-dessus.
+SystemCallFilter=setrlimit prlimit64
 RestrictAddressFamilies=AF_UNIX
 # Base locale uniquement (socket Unix) : aucun réseau IP, même local.
 IPAddressDeny=any

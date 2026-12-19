@@ -8,7 +8,8 @@ x-app: &app
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
-  tmpfs: ["/tmp:size=64m,mode=1777"]
+  # /tmp reçoit les fichiers téléversés en cours de réception (max_config_mb = 64 par défaut).
+  tmpfs: ["/tmp:size=160m,mode=1777"]
   environment:
     FWAUDIT_ENV: production
     FWAUDIT_DATABASE_URL: postgresql+psycopg://fwaudit@postgres/fwaudit?passfile=/run/secrets/pgpass

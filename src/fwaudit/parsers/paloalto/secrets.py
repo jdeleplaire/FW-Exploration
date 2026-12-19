@@ -15,11 +15,12 @@ from fwaudit.model import secrets
 from fwaudit.parsers.paloalto.walker import path_steps
 
 #: Balises PAN-OS dont le texte est un secret (liste volontairement large) et nature du secret.
+#: Les valeurs sont des **noms de catégories**, pas des secrets (faux positifs bandit B105).
 SECRET_TAGS: Final[dict[str, str]] = {
     "phash": "password_hash",
-    "password": "password",
+    "password": "password",  # nosec B105
     "key": "key",
-    "secret": "secret",
+    "secret": "secret",  # nosec B105
     "shared-secret": "secret",
     "pre-shared-key": "psk",
     "snmp-community-string": "snmp_community",
@@ -29,7 +30,7 @@ SECRET_TAGS: Final[dict[str, str]] = {
     "auth-password": "password",
     "priv-password": "password",
     "bind-password": "password",
-    "passphrase": "passphrase",
+    "passphrase": "passphrase",  # nosec B105
     "private-key": "private_key",
     "api-key": "api_key",
     "otp-secret": "secret",

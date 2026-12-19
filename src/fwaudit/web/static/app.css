@@ -39,3 +39,10 @@ code.wrap { word-break: break-all; }
 .depth-3 { padding-left: 3rem; }
 .pager { display: flex; gap: 1rem; margin-top: 1rem; }
 small { color: var(--muted); }
+/* Imports de configurations (phase 3) */
+dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; }
+dl.facts dt { font-weight: 600; }
+dl.facts dd { margin: 0; }
+.status-succeeded { color: var(--ok); }
+.status-failed, .severity-blocking td:first-child { color: var(--danger); font-weight: 600; }
+.severity-loss td:first-child { color: #8a4b00; font-weight: 600; }

@@ -18,7 +18,7 @@ import os
 import socket
 import sys
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 
 from sqlalchemy.orm import Session, sessionmaker
@@ -26,17 +26,19 @@ from sqlalchemy.orm import Session, sessionmaker
 from fwaudit.auth.admin import create_initial_admin
 from fwaudit.core.clock import SystemClock
 from fwaudit.core.config import Settings, load_settings
-from fwaudit.core.crypto import generate_master_key
+from fwaudit.core.crypto import SecretBox, derive_key, generate_master_key, load_master_key
 from fwaudit.core.errors import ConfigurationError, FwauditError
 from fwaudit.core.logging import configure_logging
 from fwaudit.db import audit_log, jobs
 from fwaudit.db.engine import make_engine, make_session_factory, transaction
 from fwaudit.db.migrate import upgrade
+from fwaudit.imports.job import IMPORT_JOB, run_import_job
 from fwaudit.model import NIR_VERSION, json_schema_text
 
 log = logging.getLogger("fwaudit.cli")
-# Gestionnaires de tâches par type ; complétés par les phases suivantes (import, logs, rapports).
-JOB_HANDLERS: dict[str, Callable[[dict[str, object]], dict[str, object]]] = {}
+# Gestionnaires de tâches par type ; complétés par les phases suivantes (logs, rapports).
+JOB_HANDLERS: dict[str, jobs.JobHandler] = {IMPORT_JOB: run_import_job}
+FINGERPRINT_PURPOSE = "secret-fingerprint"
 
 
 def _required(settings: Settings | None) -> Settings:
@@ -121,7 +123,12 @@ def cmd_serve(args: argparse.Namespace, _settings: Settings | None) -> int:  # p
     return 0
 
 
-def run_worker_once(settings: Settings, worker_name: str) -> bool:
+def worker_keys(master_key: bytes) -> jobs.WorkerKeys:
+    """Clés du worker : boîte de la clé maîtresse et clé d'empreinte dérivée."""
+    return jobs.WorkerKeys(SecretBox(master_key), derive_key(master_key, FINGERPRINT_PURPOSE))
+
+
+def run_worker_once(settings: Settings, worker_name: str, keys: jobs.WorkerKeys) -> bool:
     """Traite au plus une tâche ; retourne ``True`` si une tâche a été prise."""
     clock = SystemClock()
     with transaction(session_factory_for(settings)) as session:
@@ -132,8 +139,9 @@ def run_worker_once(settings: Settings, worker_name: str) -> bool:
         if handler is None:
             jobs.fail(session, clock, job, f"type de tâche inconnu : {job.kind}")
             return True
+        context = jobs.JobContext(session, clock, settings, keys, job)
         try:
-            jobs.complete(session, clock, job, handler(job.params))
+            jobs.complete(session, clock, job, handler(context))
         except FwauditError as exc:
             jobs.fail(session, clock, job, str(exc))
     return True
@@ -142,10 +150,11 @@ def run_worker_once(settings: Settings, worker_name: str) -> bool:
 def cmd_worker(args: argparse.Namespace, settings: Settings | None) -> int:  # pragma: no cover
     """Boucle du worker : traite les tâches de la file (arrêt par signal)."""
     config = _required(settings)
+    keys = worker_keys(load_master_key(config.master_key_file))
     name = f"{socket.gethostname()}:{os.getpid()}"
     log.info("worker démarré", extra={"worker": name})
     while True:
-        if not run_worker_once(config, name):
+        if not run_worker_once(config, name, keys):
             time.sleep(args.idle_seconds)
 
 
