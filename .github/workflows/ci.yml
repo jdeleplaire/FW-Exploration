@@ -1,6 +1,6 @@
 # Intégration continue : qualité + tests.
-# SÉCURITÉ : épingler chaque action par SHA de commit (et non par tag) avant la phase 1,
-# et vérifier la dernière version de chaque action au moment de l'épinglage.
+# SÉCURITÉ : chaque action est épinglée par SHA de commit (le tag n'est qu'un commentaire).
+# Mise à jour : Dependabot (écosystème github-actions) propose les nouveaux SHA.
 name: CI
 
 on:
@@ -14,15 +14,31 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: fwaudit
+          POSTGRES_PASSWORD: fwaudit-ci-only  # base jetable du job, sans donnée
+          POSTGRES_DB: fwaudit_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U fwaudit" --health-interval 5s --health-retries 20
+    env:
+      FWAUDIT_TEST_DATABASE_URL: postgresql+psycopg://fwaudit:fwaudit-ci-only@127.0.0.1:5432/fwaudit_test
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          python-version: "3.13"
-      - name: Installer uv
-        run: python -m pip install --upgrade uv
-      - name: Installer l'environnement
-        run: uv sync --all-groups --frozen || uv sync --all-groups
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.15"
+      - name: Installer uv (version épinglée)
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.14.0"
+      - name: Installer l'environnement (lockfile obligatoire, aucune résolution implicite)
+        run: uv sync --all-groups --locked
       - name: Garde-fous pre-commit (dont détection de données réelles)
         run: uv run pre-commit run --all-files
         env:
@@ -31,5 +47,13 @@ jobs:
         run: uv run ruff check . && uv run ruff format --check .
       - name: Typage
         run: uv run mypy src
-      - name: Tests
+      - name: Contrôle des dépendances (fiches ADR, télémétrie)
+        run: uv run python scripts/check_dependencies.py
+      - name: Contrôle des exceptions au scan d'image (dates d'expiration, ADR)
+        run: uv run python scripts/check_scan_exceptions.py
+      - name: Tests (unitaires et intégration PostgreSQL)
         run: uv run pytest
+      - name: Couverture renforcée (≥ 95 %) sur les paquets critiques
+        run: >-
+          uv run coverage report --fail-under=95
+          --include="src/fwaudit/auth/*,src/fwaudit/model/*,src/fwaudit/audit/*,src/fwaudit/parsers/*"

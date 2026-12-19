@@ -1,13 +1,27 @@
-# Les dépendances d'exécution seront ajoutées en phase 0/1, chacune justifiée par un ADR.
+# Chaque dépendance d'exécution est justifiée par une fiche de l'ADR-0003.
 # Les versions exactes sont figées par `uv lock` après vérification (pip-audit, maintenance, licence).
 [project]
 name = "fwaudit"
 version = "0.0.0"
 description = "Audit, durcissement et conversion de configurations firewall multi-constructeurs, hors ligne."
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.15"
 license = { text = "Proprietary" }
-dependencies = []
+dependencies = [
+    "fastapi>=0.168.3",
+    "uvicorn>=0.58.0",
+    "python-multipart>=0.0.37",
+    "jinja2>=3.1.6",
+    "pydantic>=2.14.4",
+    "sqlalchemy>=2.1.10",
+    "alembic>=1.20.1",
+    "psycopg[binary,pool]>=3.3.10",
+    "cryptography>=51.0.1",
+]
+
+[project.scripts]
+fwaudit = "fwaudit.cli.main:main"
+
 
 [dependency-groups]
 dev = [
@@ -20,6 +34,7 @@ dev = [
     "pip-audit",
     "pre-commit",
     "cyclonedx-bom",
+    "httpx2",  # client HTTP du TestClient de Starlette (ADR-0003, développement)
 ]
 
 [build-system]
@@ -31,7 +46,7 @@ packages = ["src/fwaudit"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py313"
+target-version = "py315"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
@@ -49,11 +64,14 @@ convention = "google"
 
 [tool.mypy]
 strict = true
-python_version = "3.13"
+python_version = "3.15"
 mypy_path = "src"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "integration: nécessite PostgreSQL (variable FWAUDIT_TEST_DATABASE_URL)",
+]
 addopts = "--strict-markers --cov=fwaudit --cov-report=term-missing --cov-fail-under=85"
 
 [tool.bandit]

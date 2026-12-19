@@ -1,0 +1,47 @@
+# Service web fwaudit (mode Linux, ADR-0009). Écoute en local ; nginx assure le TLS.
+[Unit]
+Description=fwaudit - interface web et API
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=exec
+User=fwaudit
+Group=fwaudit
+Environment=FWAUDIT_CONFIG=/etc/fwaudit/fwaudit.toml
+ExecStart=/opt/fwaudit/venv/bin/fwaudit serve --host 127.0.0.1 --port 8000
+Restart=on-failure
+
+# Durcissement
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+# Écoute et base locales uniquement : aucun flux sortant possible.
+IPAddressDeny=any
+IPAddressAllow=localhost
+ReadWritePaths=/var/lib/fwaudit
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

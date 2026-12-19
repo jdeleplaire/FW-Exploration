@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}{{ user.username }}{% endblock %}
+{% block content %}
+<h1>{{ user.display_name }} <small>({{ user.username }})</small></h1>
+<p>{{ _("users.status") }} : {{ _("users.active") if user.is_active else _("users.inactive") }}
+  {% if user.locked_until and user.locked_until > now %} — {{ _("users.locked") }}{% endif %}
+  — {{ _("users.mfa") }} : {{ "✔" if user.totp_enabled else "—" }}</p>
+
+<h2>{{ _("user.bindings") }}</h2>
+<table>
+  <thead><tr><th>{{ _("user.role") }}</th><th>{{ _("user.perimeter") }}</th><th></th></tr></thead>
+  <tbody>
+  {% for b in user.bindings %}
+    <tr>
+      <td>{{ b.role }}</td>
+      <td>{{ b.perimeter.name ~ " (" ~ _("perimeters.kind." ~ b.perimeter.kind) ~ ")" if b.perimeter else _("user.global") }}</td>
+      <td>
+        <form method="post" action="/admin/bindings/{{ b.id }}/revoke" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="danger">{{ _("user.revoke") }}</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<form method="post" action="/admin/users/{{ user.id }}/grant" class="card row">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label for="role">{{ _("user.role") }}</label>
+  <select id="role" name="role">{% for r in roles %}<option value="{{ r }}">{{ r }}</option>{% endfor %}</select>
+  <label for="perimeter_id">{{ _("user.perimeter") }}</label>
+  <select id="perimeter_id" name="perimeter_id">
+    <option value="">{{ _("user.global") }}</option>
+    {% for p in perimeters %}<option value="{{ p.id }}">{{ p.path }} — {{ p.name }} ({{ _("perimeters.kind." ~ p.kind) }})</option>{% endfor %}
+  </select>
+  <button type="submit">{{ _("user.grant") }}</button>
+</form>
+
+<h2>{{ _("user.actions") }}</h2>
+<form method="post" action="/admin/users/{{ user.id }}/reset-password" class="card row">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label for="temporary_password">{{ _("users.temp_password") }}</label>
+  <input id="temporary_password" name="temporary_password" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+  <button type="submit">{{ _("user.reset_password") }}</button>
+</form>
+<div class="actions">
+{% for action, label in [("reset-mfa", "user.reset_mfa"), ("unlock", "user.unlock"), ("disable" if user.is_active else "enable", "user.disable" if user.is_active else "user.enable")] %}
+  <form method="post" action="/admin/users/{{ user.id }}/{{ action }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit"{% if action in ("disable", "reset-mfa") %} class="danger"{% endif %}>{{ _(label) }}</button>
+  </form>
+{% endfor %}
+</div>
+{% endblock %}

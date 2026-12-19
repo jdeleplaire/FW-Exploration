@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ _("app.name") }}{% endblock %} — {{ _("app.name") }}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">{{ _("app.name") }}</a>
+    {% if ctx and ctx.fully_authenticated %}
+    <nav aria-label="Navigation principale">
+      <a href="/">{{ _("nav.home") }}</a>
+      {% if ctx.is_admin %}
+      <a href="/admin/users">{{ _("nav.users") }}</a>
+      <a href="/admin/perimeters">{{ _("nav.perimeters") }}</a>
+      <a href="/admin/audit">{{ _("nav.audit") }}</a>
+      {% endif %}
+      <a href="/account/password">{{ _("nav.password") }}</a>
+    </nav>
+    {% endif %}
+    {% if ctx %}
+    <form method="post" action="/logout" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <span class="who">{{ ctx.display_name }}</span>
+      <button type="submit" class="link">{{ _("nav.logout") }}</button>
+    </form>
+    {% endif %}
+  </header>
+  <main>
+    {% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}
+    {% if notice %}<p class="alert notice" role="status">{{ notice }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

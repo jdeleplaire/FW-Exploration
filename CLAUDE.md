@@ -26,7 +26,7 @@ uv run pre-commit install    # activer les garde-fous locaux
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src
 uv run pytest
-uv run pip-audit
+uv export --locked --all-groups --no-emit-project --format requirements-txt -o /tmp/req.txt && uv run pip-audit --strict --disable-pip --require-hashes -r /tmp/req.txt
 uv run bandit -r src -c pyproject.toml
 ```
 

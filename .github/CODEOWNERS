@@ -1,7 +1,7 @@
-# Remplacer @OWNER par votre identifiant GitHub.
-*                       @OWNER
-/.github/               @OWNER
-/.pre-commit-config.yaml @OWNER
-/.gitignore             @OWNER
-/src/fwaudit/auth/      @OWNER
-/src/fwaudit/updates/   @OWNER
+# Propriétaires du code : relecture obligatoire sur les zones sensibles.
+*                       @jdeleplaire
+/.github/               @jdeleplaire
+/.pre-commit-config.yaml @jdeleplaire
+/.gitignore             @jdeleplaire
+/src/fwaudit/auth/      @jdeleplaire
+/src/fwaudit/updates/   @jdeleplaire

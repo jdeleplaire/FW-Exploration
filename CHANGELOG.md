@@ -5,3 +5,41 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 ## [Non publié]
 ### Ajouté
 - Initialisation du dépôt : structure, garde-fous de confidentialité, CI qualité et sécurité, prompt maître, ADR-0001.
+- Phase 0 : décisions de cadrage, relevé des versions, périmètre v1 et matrice RBAC (`docs/phase0/`).
+- ADR-0002 à ADR-0010 (acceptés le 2026-12-19) : stack, dépendances, NIR détaillé, mise à jour hors ligne,
+  interface sans JavaScript, tâches longues et logs volumineux, isolation des imports, déploiement,
+  clé de signature.
+- Modèle de menaces STRIDE (`docs/securite/modele-menaces.md`).
+- Tests du hook anti-données réelles ; `uv.lock`.
+- Phase 1 — socle :
+  - noyau : configuration (TOML + variables `FWAUDIT_*`), journaux JSON, horloge injectable,
+    chiffrement AES-256-GCM des secrets avec clé maîtresse ;
+  - base de données PostgreSQL (SQLAlchemy 2, migrations Alembic) : utilisateurs, périmètres
+    client > site > projet, rôles, sessions, journal d'audit, file de tâches ;
+  - authentification : Argon2id, politique de mot de passe, TOTP obligatoire (RFC 6238, anti-rejeu),
+    verrouillage progressif, sessions côté serveur, CSRF, contrôle d'origine ;
+  - RBAC à cinq rôles avec héritage de périmètre et anti auto-escalade ;
+  - journal d'audit chaîné (SHA-256), append-only garanti par trigger, vérification d'intégrité ;
+  - interface web sans JavaScript (connexion, MFA, mot de passe, administration des utilisateurs,
+    rôles, périmètres, journal) et API `/api/v1` (santé, identité) ;
+  - CLI `fwaudit` : clé maîtresse, migrations, administrateur initial, vérification du journal,
+    serveur web, worker ;
+  - déploiement : Dockerfile multi-étapes non root, Compose durci, nginx TLS, unités systemd durcies ;
+  - CI : tests d'intégration PostgreSQL, seuil de couverture 95 % sur les paquets critiques,
+    contrôle des dépendances (ADR) et de l'absence de télémétrie, scan d'image Grype ;
+  - test automatisé bloquant toute connexion réseau sortante (C5).
+
+### Modifié
+- Image Docker d'exécution minimale construite depuis `scratch` (ADR-0009, amendement 2) : plus de
+  shell ni de gestionnaire de paquets, seuls les paquets Debian nécessaires, inventoriés pour le scan.
+- CodeQL : permission `actions: read` (dépôt privé).
+- ADR-0011 : 28 exceptions temporaires au scan d'image (CVE sans correctif publié dans glibc,
+  libgcc, OpenSSL et Python 3.15.3), liées à la version exacte des paquets, expirant le 2027-01-18 ;
+  contrôle automatique des dates (`scripts/check_scan_exceptions.py`). Module `bz2` retiré de l'image.
+- Redirections limitées aux chemins locaux (constat CodeQL, CWE-601).
+- Actions GitHub et hooks pre-commit épinglés par SHA et mis à jour ; uv épinglé ; lockfile obligatoire en CI.
+- Hook anti-données réelles : détection des adresses IPv6 hors plage de documentation.
+
+### Corrigé
+- `pip-audit --strict` en CI échouait sur le paquet local : l'audit porte désormais sur l'ensemble figé par `uv.lock`.
+- Suppression de `src/__init__.py`, incompatible avec le layout `src/`.

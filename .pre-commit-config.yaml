@@ -1,9 +1,9 @@
 # Garde-fous exécutés avant chaque commit (et rejoués en CI).
-# Mettre à jour les révisions avec : uv run pre-commit autoupdate
-# Épingler les révisions ; ne jamais retirer un hook de sécurité.
+# Mise à jour : uv run pre-commit autoupdate --freeze (révisions épinglées par SHA, tag en commentaire).
+# Ne jamais retirer un hook de sécurité.
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0  # à mettre à jour via autoupdate
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
     hooks:
       - id: check-added-large-files
         args: ["--maxkb=500"]
@@ -17,12 +17,12 @@ repos:
         args: ["--branch", "main"]
 
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.24.0  # à mettre à jour via autoupdate
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e  # frozen: v8.30.1
     hooks:
       - id: gitleaks
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.11.0  # à mettre à jour via autoupdate
+    rev: 580f4ecf88124e8226fb96231fe92f115d14b339  # frozen: v0.17.8
     hooks:
       - id: ruff
         args: ["--fix"]

@@ -1,0 +1,86 @@
+# Déploiement Docker Compose hors ligne (ADR-0009). Images chargées depuis des archives .tar.
+# Secrets : la clé maîtresse et le mot de passe PostgreSQL sont des secrets Docker (fichiers locaux
+# hors dépôt, créés à l'installation), jamais des variables d'environnement en clair.
+name: fwaudit
+
+x-app: &app
+  image: fwaudit:${FWAUDIT_VERSION:-0.0.0}
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  environment:
+    FWAUDIT_ENV: production
+    FWAUDIT_DATABASE_URL: postgresql+psycopg://fwaudit@postgres/fwaudit?passfile=/run/secrets/pgpass
+    FWAUDIT_MASTER_KEY_FILE: /run/secrets/master_key
+  secrets: [master_key, pgpass]
+  volumes: ["appdata:/var/lib/fwaudit"]
+  depends_on:
+    postgres: {condition: service_healthy}
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:19
+    environment:
+      POSTGRES_USER: fwaudit
+      POSTGRES_DB: fwaudit
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+    secrets: [pg_password]
+    volumes: ["pgdata:/var/lib/postgresql"]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "fwaudit"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    <<: *app
+    command: ["migrate"]
+    restart: "no"
+    networks: [backend]
+
+  web:
+    <<: *app
+    command: ["serve", "--host", "0.0.0.0", "--port", "8000"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    networks: [backend, frontend]
+
+  worker:
+    <<: *app
+    command: ["worker"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    # Réseau interne uniquement : le worker traite des fichiers hostiles (ADR-0008).
+    networks: [backend]
+
+  nginx:
+    image: nginx:stable
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE, CHOWN, SETUID, SETGID]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/var/cache/nginx", "/var/run", "/tmp"]
+    ports: ["443:443"]
+    volumes:
+      - ../nginx/fwaudit.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./tls:/etc/nginx/tls:ro
+    depends_on: [web]
+    networks: [frontend]
+    restart: unless-stopped
+
+networks:
+  backend:
+    internal: true  # aucun accès sortant
+  frontend: {}
+
+volumes:
+  pgdata: {}
+  appdata: {}
+
+secrets:
+  master_key: {file: ./secrets/master.key}
+  pg_password: {file: ./secrets/pg_password}
+  pgpass: {file: ./secrets/pgpass}

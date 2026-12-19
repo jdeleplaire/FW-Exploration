@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ _("perimeters.title") }}{% endblock %}
+{% block content %}
+<h1>{{ _("perimeters.title") }}</h1>
+<ul class="tree">
+{% for p in perimeters %}
+  <li class="depth-{{ p.path.count('/') - 1 }}">{{ p.name }} <small>({{ _("perimeters.kind." ~ p.kind) }}, {{ p.path }})</small></li>
+{% endfor %}
+</ul>
+<form method="post" action="/admin/perimeters" class="card narrow">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label for="name">{{ _("perimeters.name") }}</label>
+  <input id="name" name="name" required maxlength="128">
+  <label for="parent_id">{{ _("perimeters.parent") }}</label>
+  <select id="parent_id" name="parent_id">
+    <option value="">{{ _("perimeters.root") }}</option>
+    {% for p in perimeters if p.kind != "project" %}<option value="{{ p.id }}">{{ p.path }} — {{ p.name }}</option>{% endfor %}
+  </select>
+  <button type="submit">{{ _("perimeters.create") }}</button>
+</form>
+{% endblock %}

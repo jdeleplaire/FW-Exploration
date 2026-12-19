@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ _("mfa.title") }}{% endblock %}
+{% block content %}
+<h1>{{ _("mfa.title") }}</h1>
+<form method="post" action="/login/mfa" class="card narrow">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label for="code">{{ _("mfa.code") }}</label>
+  <input id="code" name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" autocomplete="one-time-code" required autofocus>
+  <button type="submit">{{ _("mfa.submit") }}</button>
+</form>
+{% endblock %}

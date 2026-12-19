@@ -1,0 +1,48 @@
+# Worker fwaudit (mode Linux, ADR-0007 et ADR-0008).
+[Unit]
+Description=fwaudit - worker de tâches (fichiers importés hostiles, ADR-0008)
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=exec
+User=fwaudit
+Group=fwaudit
+Environment=FWAUDIT_CONFIG=/etc/fwaudit/fwaudit.toml
+ExecStart=/opt/fwaudit/venv/bin/fwaudit worker
+Restart=on-failure
+
+# Durcissement
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+MemoryMax=4G
+RemoveIPC=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+RestrictAddressFamilies=AF_UNIX
+# Base locale uniquement (socket Unix) : aucun réseau IP, même local.
+IPAddressDeny=any
+PrivateNetwork=yes
+ReadWritePaths=/var/lib/fwaudit
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

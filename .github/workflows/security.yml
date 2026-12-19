@@ -1,6 +1,6 @@
 # Contrôles de sécurité : bloquent la fusion au moindre constat (contrainte « zéro CVE »).
 # Exécutés à chaque PR et chaque nuit (une CVE peut apparaître sur une dépendance inchangée).
-# SÉCURITÉ : épingler chaque action par SHA de commit avant la phase 1.
+# SÉCURITÉ : chaque action est épinglée par SHA de commit (le tag n'est qu'un commentaire).
 name: Security
 
 on:
@@ -17,40 +17,76 @@ jobs:
   dependencies:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          python-version: "3.13"
-      - run: python -m pip install --upgrade uv
-      - run: uv sync --all-groups --frozen || uv sync --all-groups
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.15"
+      - name: Installer uv (version épinglée)
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.14.0"
+      - name: Installer l'environnement (lockfile obligatoire)
+        run: uv sync --all-groups --locked
+      # On audite l'ensemble figé par uv.lock (avec empreintes), pas l'environnement : le paquet
+      # local fwaudit, absent de PyPI, ferait échouer `pip-audit --strict` sur l'environnement.
       - name: Vulnérabilités des dépendances (OSV / PyPI)
-        run: uv run pip-audit --strict
+        run: |
+          uv export --locked --all-groups --no-emit-project --format requirements-txt -o requirements-audit.txt
+          uv run pip-audit --strict --disable-pip --require-hashes -r requirements-audit.txt
       - name: Analyse statique de sécurité
         run: uv run bandit -r src -c pyproject.toml
       - name: SBOM CycloneDX
         run: uv run cyclonedx-py environment -o sbom.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: sbom
           path: sbom.json
 
   codeql:
     runs-on: ubuntu-latest
+    # actions: read est exigé par CodeQL sur un dépôt privé (lecture des métadonnées du run).
     permissions:
       security-events: write
+      actions: read
       contents: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: github/codeql-action/init@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
         with:
           languages: python
-      - uses: github/codeql-action/analyze@v3
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
 
-  # À activer en phase 1, quand le Dockerfile existe : scan de l'image (OS + Python).
-  # container-scan:
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - uses: actions/checkout@v5
-  #     - run: docker build -t fwaudit:ci -f deploy/docker/Dockerfile .
-  #     - name: Scanner l'image (outil choisi par ADR, version épinglée et vérifiée)
-  #       run: echo "TODO phase 1"
+  # Scan de l'image applicative (paquets OS et Python), bloquant au moindre constat (C7).
+  # Outil : Grype (ADR-0009), binaire en version épinglée, empreinte SHA-256 vérifiée.
+  # Exceptions : deploy/docker/grype.yaml (ADR-0011), datées ; le scan quotidien les fait expirer.
+  container-scan:
+    runs-on: ubuntu-latest
+    env:
+      GRYPE_VERSION: "0.124.0"
+      GRYPE_SHA256: eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Construire l'image
+        run: docker build -t fwaudit:ci -f deploy/docker/Dockerfile .
+      - name: Vérifier l'image (démarrage de la CLI, absence de shell)
+        run: |
+          docker run --rm --network none fwaudit:ci --help
+          if docker run --rm --network none --entrypoint /bin/sh fwaudit:ci -c true; then
+            echo "Un shell est présent dans l'image d'exécution" >&2; exit 1
+          fi
+      - name: Installer Grype (empreinte vérifiée)
+        run: |
+          curl -sSfL -o grype.tar.gz \
+            "https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/grype_${GRYPE_VERSION}_linux_amd64.tar.gz"
+          echo "${GRYPE_SHA256}  grype.tar.gz" | sha256sum --check --strict
+          tar -xzf grype.tar.gz grype
+      - name: Vérifier les exceptions au scan (ADR-0011, dates d'expiration)
+        run: python3 scripts/check_scan_exceptions.py
+      - name: Scanner l'image (échec au moindre constat)
+        run: ./grype fwaudit:ci --config deploy/docker/grype.yaml --fail-on negligible
