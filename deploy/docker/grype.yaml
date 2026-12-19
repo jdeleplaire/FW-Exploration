@@ -1,7 +1,90 @@
 # Configuration du scan d'image (ADR-0009).
-# Exceptions : aucune. Toute entrée ajoutée ici doit citer l'ADR qui la justifie et sa date
-# d'expiration, par exemple :
-#   - vulnerability: CVE-AAAA-NNNNN
-#     package: {name: exemple}
-#     # ADR-00NN, expire le AAAA-MM-JJ : composant non atteignable depuis l'application.
-ignore: []
+# Exceptions : uniquement celles de l'ADR-0011, chacune liée à la version exacte du paquet
+# (une nouvelle version fait réapparaître le constat) et datée. Le script
+# scripts/check_scan_exceptions.py fait échouer la CI dès qu'une date est dépassée, qu'une
+# entrée n'a pas de date ou que sa CVE n'est pas citée dans l'ADR.
+ignore:
+  # ADR-0011, expire le 2027-01-18 : Negligible, aucun correctif publié.
+  - vulnerability: CVE-2010-4756
+    package: {name: libc6, version: "2.41-12+deb13u6", type: deb}
+  # ADR-0011, expire le 2027-01-18 : Negligible, aucun correctif publié.
+  - vulnerability: CVE-2018-20796
+    package: {name: libc6, version: "2.41-12+deb13u6", type: deb}
+  # ADR-0011, expire le 2027-01-18 : Negligible, aucun correctif publié.
+  - vulnerability: CVE-2019-1010022
+    package: {name: libc6, version: "2.41-12+deb13u6", type: deb}
+  # ADR-0011, expire le 2027-01-18 : Negligible, aucun correctif publié.
+  - vulnerability: CVE-2019-1010023
+    package: {name: libc6, version: "2.41-12+deb13u6", type: deb}
+  # ADR-0011, expire le 2027-01-18 : Negligible, aucun correctif publié.
+  - vulnerability: CVE-2019-1010024
+    package: {name: libc6, version: "2.41-12+deb13u6", type: deb}
+  # ADR-0011, expire le 2027-01-18 : Negligible, aucun correctif publié.
+  - vulnerability: CVE-2019-1010025
+    package: {name: libc6, version: "2.41-12+deb13u6", type: deb}
+  # ADR-0011, expire le 2027-01-18 : Negligible, aucun correctif publié.
+  - vulnerability: CVE-2019-9192
+    package: {name: libc6, version: "2.41-12+deb13u6", type: deb}
+  # ADR-0011, expire le 2027-01-18 : Low, aucun correctif (won't fix).
+  - vulnerability: CVE-2026-145112
+    package: {name: libc6, version: "2.41-12+deb13u6", type: deb}
+  # ADR-0011, expire le 2027-01-18 : High, aucun correctif (won't fix).
+  - vulnerability: CVE-2026-146837
+    package: {name: libc6, version: "2.41-12+deb13u6", type: deb}
+  # ADR-0011, expire le 2027-01-18 : High, aucun correctif (won't fix).
+  - vulnerability: CVE-2026-146838
+    package: {name: libc6, version: "2.41-12+deb13u6", type: deb}
+  # ADR-0011, expire le 2027-01-18 : Low, aucun correctif (won't fix).
+  - vulnerability: CVE-2026-148716
+    package: {name: libc6, version: "2.41-12+deb13u6", type: deb}
+  # ADR-0011, expire le 2027-01-18 : High, aucun correctif (won't fix).
+  - vulnerability: CVE-2026-102010
+    package: {name: libgcc-s1, version: "14.2.0-19", type: deb}
+  # ADR-0011, expire le 2027-01-18 : Medium, aucun correctif (won't fix).
+  - vulnerability: CVE-2026-114690
+    package: {name: libgcc-s1, version: "14.2.0-19", type: deb}
+  # ADR-0011, expire le 2027-01-18 : Medium, aucun correctif (won't fix).
+  - vulnerability: CVE-2026-114691
+    package: {name: libgcc-s1, version: "14.2.0-19", type: deb}
+  # ADR-0011, expire le 2027-01-18 : Negligible, aucun correctif (won't fix).
+  - vulnerability: CVE-2026-115455
+    package: {name: libgcc-s1, version: "14.2.0-19", type: deb}
+  # ADR-0011, expire le 2027-01-18 : Low, aucun correctif (won't fix).
+  - vulnerability: CVE-2026-115456
+    package: {name: libgcc-s1, version: "14.2.0-19", type: deb}
+  # ADR-0011, expire le 2027-01-18 : Medium, aucun correctif (won't fix).
+  - vulnerability: CVE-2026-125709
+    package: {name: libgcc-s1, version: "14.2.0-19", type: deb}
+  # ADR-0011, expire le 2027-01-18 : High, aucun correctif (won't fix).
+  - vulnerability: CVE-2026-95619
+    package: {name: libgcc-s1, version: "14.2.0-19", type: deb}
+  # ADR-0011, expire le 2027-01-18 : Medium, aucun correctif (won't fix).
+  - vulnerability: CVE-2026-121481
+    package: {name: libssl3t64, version: "3.5.10-1~deb13u1", type: deb}
+  # ADR-0011, expire le 2027-01-18 : Medium, aucun correctif (won't fix).
+  - vulnerability: CVE-2026-95690
+    package: {name: libssl3t64, version: "3.5.10-1~deb13u1", type: deb}
+  # ADR-0011, expire le 2027-01-18 : Low, corrigé seulement en 3.16.0 (non publiée).
+  - vulnerability: CVE-2026-103995
+    package: {name: python, version: "3.15.3", type: binary}
+  # ADR-0011, expire le 2027-01-18 : Medium, corrigé seulement en 3.16.0 (non publiée).
+  - vulnerability: CVE-2026-107784
+    package: {name: python, version: "3.15.3", type: binary}
+  # ADR-0011, expire le 2027-01-18 : Medium, corrigé seulement en 3.16.0 (non publiée).
+  - vulnerability: CVE-2026-115559
+    package: {name: python, version: "3.15.3", type: binary}
+  # ADR-0011, expire le 2027-01-18 : Medium, corrigé seulement en 3.16.0 (non publiée).
+  - vulnerability: CVE-2026-115791
+    package: {name: python, version: "3.15.3", type: binary}
+  # ADR-0011, expire le 2027-01-18 : Medium, corrigé seulement en 3.16.0 (non publiée).
+  - vulnerability: CVE-2026-116566
+    package: {name: python, version: "3.15.3", type: binary}
+  # ADR-0011, expire le 2027-01-18 : Medium, corrigé seulement en 3.16.0 (non publiée).
+  - vulnerability: CVE-2026-147483
+    package: {name: python, version: "3.15.3", type: binary}
+  # ADR-0011, expire le 2027-01-18 : Low, corrigé seulement en 3.16.0 (non publiée).
+  - vulnerability: CVE-2026-16052
+    package: {name: python, version: "3.15.3", type: binary}
+  # ADR-0011, expire le 2027-01-18 : Negligible, corrigé seulement en 3.16.0a2 (non publiée).
+  - vulnerability: CVE-2026-19552
+    package: {name: python, version: "3.15.3", type: binary}

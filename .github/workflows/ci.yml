@@ -49,6 +49,8 @@ jobs:
         run: uv run mypy src
       - name: Contrôle des dépendances (fiches ADR, télémétrie)
         run: uv run python scripts/check_dependencies.py
+      - name: Contrôle des exceptions au scan d'image (dates d'expiration, ADR)
+        run: uv run python scripts/check_scan_exceptions.py
       - name: Tests (unitaires et intégration PostgreSQL)
         run: uv run pytest
       - name: Couverture renforcée (≥ 95 %) sur les paquets critiques

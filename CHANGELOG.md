@@ -33,6 +33,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 - Image Docker d'exécution minimale construite depuis `scratch` (ADR-0009, amendement 2) : plus de
   shell ni de gestionnaire de paquets, seuls les paquets Debian nécessaires, inventoriés pour le scan.
 - CodeQL : permission `actions: read` (dépôt privé).
+- ADR-0011 : 28 exceptions temporaires au scan d'image (CVE sans correctif publié dans glibc,
+  libgcc, OpenSSL et Python 3.15.3), liées à la version exacte des paquets, expirant le 2027-01-18 ;
+  contrôle automatique des dates (`scripts/check_scan_exceptions.py`). Module `bz2` retiré de l'image.
+- Redirections limitées aux chemins locaux (constat CodeQL, CWE-601).
 - Actions GitHub et hooks pre-commit épinglés par SHA et mis à jour ; uv épinglé ; lockfile obligatoire en CI.
 - Hook anti-données réelles : détection des adresses IPv6 hors plage de documentation.
 

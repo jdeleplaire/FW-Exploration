@@ -26,13 +26,14 @@ ALWAYS_PACKAGES=(base-files)
 
 # --- 1. Élagage de la bibliothèque standard ---------------------------------------------------
 # Modules sans usage dans fwaudit et dont les bibliothèques système portent des CVE
-# (sqlite, ncurses, readline, gdbm, util-linux, Tk) ; outils d'installation et tests.
+# (sqlite, ncurses, readline, gdbm, util-linux, Tk, bzip2 : ADR-0011) ; outils et tests.
 prune_stdlib() {
   local dynload="${PY_LIB}/lib-dynload"
   rm -rf "${PY_LIB}"/{ensurepip,idlelib,tkinter,turtledemo,test,sqlite3,curses,dbm,site-packages/*}
   rm -f "${PY_LIB}"/turtle.py
   rm -f "${dynload}"/_sqlite3.* "${dynload}"/_curses*.* "${dynload}"/readline.* \
-        "${dynload}"/_dbm.* "${dynload}"/_gdbm.* "${dynload}"/_tkinter.* "${dynload}"/_uuid.*
+        "${dynload}"/_dbm.* "${dynload}"/_gdbm.* "${dynload}"/_tkinter.* "${dynload}"/_uuid.* \
+        "${dynload}"/_bz2.*
   find "${PY_PREFIX}/bin" -mindepth 1 \
        ! -name "python${PY_VERSION}" ! -name python3 ! -name python -delete
 }
@@ -145,7 +146,7 @@ for root in roots:
         if so.is_file():
             ctypes.CDLL(str(so))
             count += 1
-for name in ("ssl", "hashlib", "zlib", "lzma", "bz2", "json", "decimal", "uuid", "secrets",
+for name in ("ssl", "hashlib", "zlib", "lzma", "json", "decimal", "uuid", "secrets",
              "psycopg", "cryptography.hazmat.primitives.kdf.argon2", "sqlalchemy", "alembic",
              "fastapi", "uvicorn", "jinja2", "python_multipart", "fwaudit.web.main", "fwaudit.cli.main"):
     importlib.import_module(name)

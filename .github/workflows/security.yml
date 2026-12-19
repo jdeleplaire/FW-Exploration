@@ -62,7 +62,7 @@ jobs:
 
   # Scan de l'image applicative (paquets OS et Python), bloquant au moindre constat (C7).
   # Outil : Grype (ADR-0009), binaire en version épinglée, empreinte SHA-256 vérifiée.
-  # Exceptions éventuelles : deploy/docker/grype.yaml, chacune justifiée par un ADR daté.
+  # Exceptions : deploy/docker/grype.yaml (ADR-0011), datées ; le scan quotidien les fait expirer.
   container-scan:
     runs-on: ubuntu-latest
     env:
@@ -86,5 +86,7 @@ jobs:
             "https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/grype_${GRYPE_VERSION}_linux_amd64.tar.gz"
           echo "${GRYPE_SHA256}  grype.tar.gz" | sha256sum --check --strict
           tar -xzf grype.tar.gz grype
+      - name: Vérifier les exceptions au scan (ADR-0011, dates d'expiration)
+        run: python3 scripts/check_scan_exceptions.py
       - name: Scanner l'image (échec au moindre constat)
         run: ./grype fwaudit:ci --config deploy/docker/grype.yaml --fail-on negligible
