@@ -1,0 +1,665 @@
+<?xml version="1.0"?>
+<!-- Configuration PAN-OS SYNTHÉTIQUE : adresses RFC 5737 / RFC 3849, noms fictifs. -->
+<config version="11.1.0" urldb="paloaltonetworks" detail-version="11.1.0">
+  <mgt-config>
+    <users>
+      <entry name="admin">
+        <phash>$5$synthetic$NotARealHashValue000000000000000000000000000</phash>
+        <permissions>
+          <role-based>
+            <superuser>yes</superuser>
+          </role-based>
+        </permissions>
+      </entry>
+      <entry name="auditor">
+        <phash>$5$synthetic$AnotherFakeHash1111111111111111111111111111</phash>
+        <permissions>
+          <role-based>
+            <deviceadmin>
+              <member>localhost.localdomain</member>
+            </deviceadmin>
+          </role-based>
+        </permissions>
+      </entry>
+    </users>
+    <password-complexity>
+      <enabled>yes</enabled>
+      <minimum-length>12</minimum-length>
+    </password-complexity>
+  </mgt-config>
+  <shared>
+    <address>
+      <entry name="dns-public">
+        <ip-netmask>198.51.100.53</ip-netmask>
+        <description>Résolveur DNS (synthétique)</description>
+      </entry>
+      <entry name="net-doc-3">
+        <ip-netmask>203.0.113.0/24</ip-netmask>
+        <tag>
+          <member>externe</member>
+        </tag>
+      </entry>
+    </address>
+    <address-group>
+      <entry name="grp-shared-dns">
+        <static>
+          <member>dns-public</member>
+        </static>
+      </entry>
+    </address-group>
+    <service>
+      <entry name="svc-dns-udp">
+        <protocol>
+          <udp>
+            <port>53</port>
+          </udp>
+        </protocol>
+      </entry>
+    </service>
+    <tag>
+      <entry name="externe">
+        <color>color1</color>
+      </entry>
+    </tag>
+    <log-settings>
+      <syslog>
+        <entry name="syslog-lab">
+          <server>
+            <entry name="srv1">
+              <server>192.0.2.200</server>
+              <transport>UDP</transport>
+              <port>514</port>
+            </entry>
+          </server>
+        </entry>
+      </syslog>
+    </log-settings>
+  </shared>
+  <devices>
+    <entry name="localhost.localdomain">
+      <network>
+        <interface>
+          <ethernet>
+            <entry name="ethernet1/1">
+              <layer3>
+                <ip>
+                  <entry name="203.0.113.1/24"/>
+                </ip>
+                <interface-management-profile>mgmt-ping</interface-management-profile>
+              </layer3>
+              <comment>Lien externe</comment>
+            </entry>
+            <entry name="ethernet1/2">
+              <layer3>
+                <ip>
+                  <entry name="192.0.2.1/24"/>
+                  <entry name="2001:db8:10::1/64"/>
+                </ip>
+                <units>
+                  <entry name="ethernet1/2.10">
+                    <tag>10</tag>
+                    <ip>
+                      <entry name="198.51.100.1/25"/>
+                    </ip>
+                    <interface-management-profile>mgmt-admin</interface-management-profile>
+                  </entry>
+                </units>
+              </layer3>
+            </entry>
+            <entry name="ethernet1/3">
+              <layer3>
+                <ip>
+                  <entry name="198.51.100.129/25"/>
+                </ip>
+              </layer3>
+            </entry>
+            <entry name="ethernet1/4">
+              <virtual-wire/>
+            </entry>
+          </ethernet>
+          <loopback>
+            <units>
+              <entry name="loopback.1">
+                <ip>
+                  <entry name="192.0.2.254/32"/>
+                </ip>
+              </entry>
+            </units>
+          </loopback>
+        </interface>
+        <profiles>
+          <interface-management-profile>
+            <entry name="mgmt-ping">
+              <ping>yes</ping>
+            </entry>
+            <entry name="mgmt-admin">
+              <https>yes</https>
+              <ssh>yes</ssh>
+              <ping>yes</ping>
+              <telnet>no</telnet>
+            </entry>
+          </interface-management-profile>
+        </profiles>
+        <virtual-router>
+          <entry name="default">
+            <interface>
+              <member>ethernet1/1</member>
+              <member>ethernet1/2</member>
+              <member>ethernet1/2.10</member>
+              <member>ethernet1/3</member>
+            </interface>
+            <routing-table>
+              <ip>
+                <static-route>
+                  <entry name="defaut">
+                    <destination>0.0.0.0/0</destination>
+                    <nexthop>
+                      <ip-address>203.0.113.254</ip-address>
+                    </nexthop>
+                    <interface>ethernet1/1</interface>
+                    <metric>10</metric>
+                  </entry>
+                  <entry name="vers-lab">
+                    <destination>192.0.2.128/25</destination>
+                    <nexthop>
+                      <ip-address>198.51.100.130</ip-address>
+                    </nexthop>
+                    <interface>ethernet1/3</interface>
+                    <metric>20</metric>
+                    <admin-dist>15</admin-dist>
+                  </entry>
+                  <entry name="trou-noir">
+                    <destination>192.0.2.64/26</destination>
+                    <nexthop>
+                      <discard/>
+                    </nexthop>
+                  </entry>
+                </static-route>
+              </ip>
+              <ipv6>
+                <static-route>
+                  <entry name="defaut-v6">
+                    <destination>::/0</destination>
+                    <nexthop>
+                      <ipv6-address>2001:db8:10::fe</ipv6-address>
+                    </nexthop>
+                    <interface>ethernet1/2</interface>
+                  </entry>
+                </static-route>
+              </ipv6>
+            </routing-table>
+          </entry>
+        </virtual-router>
+        <ike>
+          <gateway>
+            <entry name="ike-lab">
+              <authentication>
+                <pre-shared-key>
+                  <key>-AQ==SyntheticEncryptedPskValue==</key>
+                </pre-shared-key>
+              </authentication>
+              <peer-address>
+                <ip>198.51.100.77</ip>
+              </peer-address>
+            </entry>
+          </gateway>
+        </ike>
+      </network>
+      <deviceconfig>
+        <system>
+          <hostname>fw-lab-01</hostname>
+          <login-banner>Accès réservé aux personnes autorisées.</login-banner>
+          <ntp-servers>
+            <primary-ntp-server>
+              <ntp-server-address>192.0.2.123</ntp-server-address>
+            </primary-ntp-server>
+            <secondary-ntp-server>
+              <ntp-server-address>198.51.100.123</ntp-server-address>
+              <authentication-type>
+                <none/>
+              </authentication-type>
+            </secondary-ntp-server>
+          </ntp-servers>
+          <snmp-setting>
+            <access-setting>
+              <version>
+                <v2c>
+                  <snmp-community-string>synthetic-community</snmp-community-string>
+                </v2c>
+              </version>
+            </access-setting>
+          </snmp-setting>
+          <timezone>Europe/Paris</timezone>
+          <ip-address>192.0.2.250</ip-address>
+          <netmask>255.255.255.0</netmask>
+        </system>
+        <setting>
+          <management>
+            <idle-timeout>10</idle-timeout>
+          </management>
+        </setting>
+      </deviceconfig>
+      <vsys>
+        <entry name="vsys1">
+          <import>
+            <network>
+              <interface>
+                <member>ethernet1/1</member>
+                <member>ethernet1/2</member>
+                <member>ethernet1/2.10</member>
+                <member>loopback.1</member>
+              </interface>
+            </network>
+          </import>
+          <zone>
+            <entry name="untrust">
+              <network>
+                <layer3>
+                  <member>ethernet1/1</member>
+                </layer3>
+              </network>
+            </entry>
+            <entry name="trust">
+              <network>
+                <layer3>
+                  <member>ethernet1/2</member>
+                  <member>ethernet1/2.10</member>
+                </layer3>
+                <zone-protection-profile>zp-lab</zone-protection-profile>
+              </network>
+            </entry>
+          </zone>
+          <address>
+            <entry name="srv-web">
+              <ip-netmask>192.0.2.10</ip-netmask>
+            </entry>
+            <entry name="srv-web-v6">
+              <ip-netmask>2001:db8:10::10</ip-netmask>
+            </entry>
+            <entry name="lan-mal-ecrit">
+              <ip-netmask>192.0.2.77/24</ip-netmask>
+            </entry>
+            <entry name="plage-clients">
+              <ip-range>192.0.2.100-192.0.2.150</ip-range>
+            </entry>
+            <entry name="site-mise-a-jour">
+              <fqdn>updates.example.com</fqdn>
+            </entry>
+            <entry name="impairs">
+              <ip-wildcard>192.0.2.0/255.255.255.0</ip-wildcard>
+            </entry>
+            <entry name="adresse-invalide">
+              <ip-netmask>192.0.2.300</ip-netmask>
+            </entry>
+          </address>
+          <address-group>
+            <entry name="grp-web">
+              <static>
+                <member>srv-web</member>
+                <member>srv-web-v6</member>
+                <member>grp-imbrique</member>
+              </static>
+            </entry>
+            <entry name="grp-imbrique">
+              <static>
+                <member>plage-clients</member>
+              </static>
+            </entry>
+            <entry name="grp-dynamique">
+              <dynamic>
+                <filter>'quarantaine' and 'lab'</filter>
+              </dynamic>
+            </entry>
+          </address-group>
+          <service>
+            <entry name="tcp-8443">
+              <protocol>
+                <tcp>
+                  <port>8443,9000-9010</port>
+                  <source-port>1024-65535</source-port>
+                  <override>
+                    <no/>
+                  </override>
+                </tcp>
+              </protocol>
+            </entry>
+            <entry name="sctp-3868">
+              <protocol>
+                <sctp>
+                  <port>3868</port>
+                </sctp>
+              </protocol>
+            </entry>
+          </service>
+          <service-group>
+            <entry name="sg-web">
+              <members>
+                <member>tcp-8443</member>
+                <member>service-https</member>
+              </members>
+            </entry>
+          </service-group>
+          <schedule>
+            <entry name="heures-ouvrees">
+              <schedule-type>
+                <recurring>
+                  <weekly>
+                    <monday>
+                      <member>08:00-19:00</member>
+                    </monday>
+                  </weekly>
+                </recurring>
+              </schedule-type>
+            </entry>
+          </schedule>
+          <profile-group>
+            <entry name="pg-standard">
+              <virus>
+                <member>default</member>
+              </virus>
+            </entry>
+          </profile-group>
+          <rulebase>
+            <security>
+              <rules>
+                <entry name="web-entrant" uuid="00000000-0000-4000-8000-000000000001">
+                  <from>
+                    <member>untrust</member>
+                  </from>
+                  <to>
+                    <member>trust</member>
+                  </to>
+                  <source>
+                    <member>any</member>
+                  </source>
+                  <destination>
+                    <member>grp-web</member>
+                  </destination>
+                  <source-user>
+                    <member>any</member>
+                  </source-user>
+                  <category>
+                    <member>any</member>
+                  </category>
+                  <application>
+                    <member>web-browsing</member>
+                    <member>ssl</member>
+                  </application>
+                  <service>
+                    <member>application-default</member>
+                  </service>
+                  <action>allow</action>
+                  <log-start>no</log-start>
+                  <log-end>yes</log-end>
+                  <profile-setting>
+                    <group>
+                      <member>pg-standard</member>
+                    </group>
+                  </profile-setting>
+                  <description>Publication web</description>
+                  <tag>
+                    <member>externe</member>
+                  </tag>
+                </entry>
+                <entry name="admin-interne">
+                  <from>
+                    <member>trust</member>
+                  </from>
+                  <to>
+                    <member>trust</member>
+                  </to>
+                  <source>
+                    <member>plage-clients</member>
+                    <member>198.51.100.0/25</member>
+                  </source>
+                  <destination>
+                    <member>srv-web</member>
+                    <member>192.0.2.20-192.0.2.30</member>
+                  </destination>
+                  <source-user>
+                    <member>example\admins</member>
+                  </source-user>
+                  <application>
+                    <member>ssh</member>
+                  </application>
+                  <service>
+                    <member>sg-web</member>
+                    <member>sctp-3868</member>
+                  </service>
+                  <action>allow</action>
+                  <schedule>heures-ouvrees</schedule>
+                  <profile-setting>
+                    <profiles>
+                      <virus>
+                        <member>default</member>
+                      </virus>
+                      <vulnerability>
+                        <member>strict</member>
+                      </vulnerability>
+                    </profiles>
+                  </profile-setting>
+                  <rule-type>intrazone</rule-type>
+                </entry>
+                <entry name="dns-sortant">
+                  <from>
+                    <member>trust</member>
+                  </from>
+                  <to>
+                    <member>untrust</member>
+                  </to>
+                  <source>
+                    <member>any</member>
+                  </source>
+                  <destination>
+                    <member>grp-shared-dns</member>
+                    <member>liste-externe-menaces</member>
+                  </destination>
+                  <negate-destination>yes</negate-destination>
+                  <application>
+                    <member>any</member>
+                  </application>
+                  <service>
+                    <member>svc-dns-udp</member>
+                  </service>
+                  <action>drop</action>
+                  <disabled>yes</disabled>
+                  <log-start>yes</log-start>
+                </entry>
+                <entry name="rejet-final">
+                  <from>
+                    <member>any</member>
+                  </from>
+                  <to>
+                    <member>any</member>
+                  </to>
+                  <source>
+                    <member>any</member>
+                  </source>
+                  <destination>
+                    <member>any</member>
+                  </destination>
+                  <application>
+                    <member>any</member>
+                  </application>
+                  <service>
+                    <member>any</member>
+                  </service>
+                  <action>reset-both</action>
+                  <log-end>yes</log-end>
+                </entry>
+              </rules>
+            </security>
+            <nat>
+              <rules>
+                <entry name="snat-sortant">
+                  <from>
+                    <member>trust</member>
+                  </from>
+                  <to>
+                    <member>untrust</member>
+                  </to>
+                  <source>
+                    <member>any</member>
+                  </source>
+                  <destination>
+                    <member>any</member>
+                  </destination>
+                  <service>any</service>
+                  <source-translation>
+                    <dynamic-ip-and-port>
+                      <interface-address>
+                        <interface>ethernet1/1</interface>
+                      </interface-address>
+                    </dynamic-ip-and-port>
+                  </source-translation>
+                  <to-interface>ethernet1/1</to-interface>
+                </entry>
+                <entry name="dnat-web">
+                  <from>
+                    <member>untrust</member>
+                  </from>
+                  <to>
+                    <member>untrust</member>
+                  </to>
+                  <source>
+                    <member>any</member>
+                  </source>
+                  <destination>
+                    <member>203.0.113.10</member>
+                  </destination>
+                  <service>service-https</service>
+                  <destination-translation>
+                    <translated-address>srv-web</translated-address>
+                    <translated-port>8443</translated-port>
+                  </destination-translation>
+                </entry>
+                <entry name="static-bidir">
+                  <from>
+                    <member>trust</member>
+                  </from>
+                  <to>
+                    <member>untrust</member>
+                  </to>
+                  <source>
+                    <member>srv-web</member>
+                  </source>
+                  <destination>
+                    <member>any</member>
+                  </destination>
+                  <service>any</service>
+                  <source-translation>
+                    <static-ip>
+                      <translated-address>203.0.113.10</translated-address>
+                      <bi-directional>yes</bi-directional>
+                    </static-ip>
+                  </source-translation>
+                </entry>
+                <entry name="pool-sortant">
+                  <from>
+                    <member>trust</member>
+                  </from>
+                  <to>
+                    <member>untrust</member>
+                  </to>
+                  <source>
+                    <member>net-doc-3</member>
+                  </source>
+                  <destination>
+                    <member>any</member>
+                  </destination>
+                  <service>any</service>
+                  <source-translation>
+                    <dynamic-ip-and-port>
+                      <translated-address>
+                        <member>dns-public</member>
+                      </translated-address>
+                    </dynamic-ip-and-port>
+                  </source-translation>
+                </entry>
+                <entry name="pas-de-nat">
+                  <from>
+                    <member>trust</member>
+                  </from>
+                  <to>
+                    <member>trust</member>
+                  </to>
+                  <source>
+                    <member>any</member>
+                  </source>
+                  <destination>
+                    <member>any</member>
+                  </destination>
+                  <service>any</service>
+                  <disabled>yes</disabled>
+                </entry>
+              </rules>
+            </nat>
+            <pbf>
+              <rules>
+                <entry name="pbf-lab">
+                  <from>
+                    <zone>
+                      <member>trust</member>
+                    </zone>
+                  </from>
+                </entry>
+              </rules>
+            </pbf>
+          </rulebase>
+        </entry>
+        <entry name="vsys2">
+          <display-name>Laboratoire</display-name>
+          <import>
+            <network>
+              <interface>
+                <member>ethernet1/3</member>
+              </interface>
+            </network>
+          </import>
+          <zone>
+            <entry name="lab">
+              <network>
+                <layer3>
+                  <member>ethernet1/3</member>
+                </layer3>
+              </network>
+            </entry>
+          </zone>
+          <address>
+            <entry name="dns-public">
+              <ip-netmask>192.0.2.53</ip-netmask>
+              <description>Masque l'objet partagé de même nom</description>
+            </entry>
+          </address>
+          <rulebase>
+            <security>
+              <rules>
+                <entry name="lab-dns">
+                  <from>
+                    <member>lab</member>
+                  </from>
+                  <to>
+                    <member>lab</member>
+                  </to>
+                  <source>
+                    <member>any</member>
+                  </source>
+                  <destination>
+                    <member>dns-public</member>
+                  </destination>
+                  <application>
+                    <member>dns</member>
+                  </application>
+                  <service>
+                    <member>service-http</member>
+                  </service>
+                  <action>deny</action>
+                </entry>
+              </rules>
+            </security>
+          </rulebase>
+        </entry>
+      </vsys>
+    </entry>
+  </devices>
+</config>

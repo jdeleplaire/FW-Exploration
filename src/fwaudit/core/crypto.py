@@ -17,7 +17,9 @@ import stat
 from pathlib import Path
 
 from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from fwaudit.core.errors import ConfigurationError, IntegrityError
 
@@ -99,3 +101,54 @@ def load_master_key(path: Path) -> bytes:
         msg = "clé maîtresse : longueur invalide (32 octets attendus)"
         raise ConfigurationError(msg)
     return key
+
+
+def derive_key(master_key: bytes, purpose: str) -> bytes:
+    """Dérive une sous-clé de 32 octets dédiée à un usage (HKDF-SHA256).
+
+    Pourquoi : un composant moins sûr (ex. le sous-processus de parsing, ADR-0008) reçoit une clé
+    qui ne sert qu'à son usage, jamais la clé maîtresse elle-même.
+
+    Args:
+        master_key: Clé maîtresse.
+        purpose: Libellé d'usage, par exemple ``"secret-fingerprint"``.
+
+    Returns:
+        La sous-clé.
+    """
+    hkdf = HKDF(algorithm=hashes.SHA256(), length=KEY_BYTES, salt=None, info=purpose.encode())
+    return hkdf.derive(master_key)
+
+
+def seal_blob(box: SecretBox, data: bytes, *, context: str) -> bytes:
+    """Chiffre un fichier volumineux par enveloppe (clé par fichier enveloppée, ADR-0008 §3).
+
+    La clé de fichier est aléatoire ; seule son enveloppe dépend de la clé maîtresse, ce qui
+    permet une rotation sans rechiffrer les données.
+
+    Args:
+        box: Boîte de la clé maîtresse.
+        data: Contenu à chiffrer.
+        context: Contexte authentifié (ex. ``"import:42"``).
+
+    Returns:
+        ``longueur de l'enveloppe (2 octets) || enveloppe || chiffré``.
+    """
+    file_key = secrets.token_bytes(KEY_BYTES)
+    wrapped = box.encrypt(file_key, context=f"{context}:key")
+    sealed = SecretBox(file_key).encrypt(data, context=context)
+    return len(wrapped).to_bytes(2, "big") + wrapped + sealed
+
+
+def open_blob(box: SecretBox, blob: bytes, *, context: str) -> bytes:
+    """Déchiffre un contenu produit par :func:`seal_blob`.
+
+    Raises:
+        IntegrityError: contenu altéré, tronqué ou lié à un autre contexte.
+    """
+    size = int.from_bytes(blob[:2], "big")
+    if len(blob) < 2 + size:
+        msg = "contenu chiffré tronqué"
+        raise IntegrityError(msg)
+    file_key = box.decrypt(blob[2 : 2 + size], context=f"{context}:key")
+    return SecretBox(file_key).decrypt(blob[2 + size :], context=context)

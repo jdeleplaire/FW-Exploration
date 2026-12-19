@@ -1,0 +1,23 @@
+"""Registre des renderers, par constructeur."""
+
+from __future__ import annotations
+
+from fwaudit.core.errors import ValidationError
+from fwaudit.model.base import Vendor
+from fwaudit.renderers.base import Renderer
+from fwaudit.renderers.paloalto import PanosRenderer
+
+RENDERERS: tuple[Renderer, ...] = (PanosRenderer(),)
+
+
+def get_renderer(vendor: Vendor) -> Renderer:
+    """Renderer du constructeur ``vendor``.
+
+    Raises:
+        ValidationError: aucun renderer pour ce constructeur (phases suivantes).
+    """
+    for renderer in RENDERERS:
+        if renderer.vendor == vendor:
+            return renderer
+    msg = f"aucun renderer disponible pour {vendor.value}"
+    raise ValidationError(msg)

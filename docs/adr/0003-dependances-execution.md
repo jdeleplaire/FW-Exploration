@@ -12,7 +12,7 @@ tard fera l'objet d'un avenant à ce document ou d'un nouvel ADR.
 Les historiques CVE sont **résumés** de mémoire et doivent être revérifiés dans la base OSV au moment
 de l'acceptation (`reference_a_verifier: true`) ; le contrôle bloquant reste `pip-audit` en CI.
 
-## Liste retenue (9 dépendances directes)
+## Liste retenue (10 dépendances directes)
 
 État en phase 1 : toutes installées sauf `lxml`, ajouté en phase 3 avec le premier parseur XML.
 
@@ -78,7 +78,7 @@ de l'acceptation (`reference_a_verifier: true`) ; le contrôle bloquant reste `p
 - **Release :** 3.3.10 (2026-12-08). **Mainteneur :** Daniele Varrazzo.
 - **CVE :** aucune connue sur la branche 3. **Hors ligne :** oui.
 
-### lxml
+### lxml (ajoutée au verrou en phase 3)
 - **Besoin :** configurations PAN-OS et Junos XML. **Alternatives :** `xml.etree` (protections
   incomplètes contre l'explosion d'entités selon la version d'expat), defusedxml (non maintenu).
 - **Licence :** BSD-3-Clause. **Release :** 6.2.1 (2026-11-29). **Mainteneur :** Stefan Behnel.
@@ -103,6 +103,13 @@ hypothesis, bandit, pip-audit, pre-commit, cyclonedx-bom), plus :
 - **Licence :** BSD-3-Clause. **Release :** 2.18.1 (2026-12-07). **Hors ligne :** oui (le client de
   test n'ouvre aucune connexion réseau, ce que vérifie le garde-fou des tests).
 - **Livraison :** aucune (groupe `dev`, absent des wheels et des images).
+
+### types-lxml (ajout phase 3)
+- **Besoin :** annotations de type de lxml, qui n'en fournit pas ; indispensable pour garder
+  `mypy --strict` sans exception sur le module `fwaudit.core.xml`.
+- **Licence :** Apache-2.0. **Release :** 2026.2.16 (2026-02-17). **Mainteneur :** Abel Cheung
+  (projet `lxml-stubs` communautaire, suivi des versions de lxml).
+- **Livraison :** aucune (groupe `dev`, fichiers `.pyi` seulement, aucun code exécuté).
 
 ## Dépendances prévues plus tard (ADR à venir)
 - **PyYAML** (règles d'audit, `safe_load` uniquement) : phase d'audit.
