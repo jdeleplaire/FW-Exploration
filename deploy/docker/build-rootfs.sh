@@ -124,6 +124,12 @@ finalize_tree() {
          "${ROOTFS}"/usr/share/{man,info,lintian,locale} "${ROOTFS}"/var/cache/*
 }
 
+# Cache de l'éditeur de liens : l'interpréteur dépend de libpython dans /usr/local/lib.
+linker_cache() {
+  printf 'include /etc/ld.so.conf.d/*.conf\n%s/lib\n' "$PY_PREFIX" > "${ROOTFS}/etc/ld.so.conf"
+  ldconfig -r "$ROOTFS"
+}
+
 # --- 4. Vérification dans un chroot ------------------------------------------------------------
 verify_rootfs() {
   chroot "$ROOTFS" "${VENV}/bin/python" -I - <<'PY'
@@ -164,6 +170,7 @@ main() {
   install_packages "${packages[@]}"
   merged_usr_links
   finalize_tree
+  linker_cache
   verify_rootfs
 }
 
