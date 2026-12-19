@@ -57,3 +57,24 @@ TLS, limite de taille des requêtes, en-têtes de sécurité (complétés par l'
 - **Image de base provisoire :** `python:3.15-slim-trixie`. La décision définitive (ou bascule vers
   une base reconstruite) sera prise sur le premier résultat de scan en CI ; si des CVE Debian sans
   correctif bloquent, la bascule sera proposée plutôt qu'une exception.
+
+## Amendement 2 — image minimale (validé le 2026-12-19)
+Premier scan en CI de `python:3.15-slim-trixie` : 195 constats (2 Critical, 61 High), dont 125
+marqués *won't fix* par Debian, pour l'essentiel dans des paquets inutiles à fwaudit (perl-base,
+util-linux, sqlite, ncurses, tar, apt/dpkg, PAM).
+
+**Décision :** l'image d'exécution part de `scratch` et ne reçoit que :
+- l'interpréteur Python de l'image officielle, bibliothèque standard élaguée des modules sans usage
+  (sqlite3, curses, readline, dbm, tkinter, uuid natif, ensurepip, tests) ;
+- l'application installée dans `/opt/fwaudit` ;
+- les seuls paquets Debian dont les bibliothèques sont effectivement chargées (calcul par `ldd`),
+  plus `base-files` pour `/etc/os-release`.
+
+Chaque paquet embarqué est enregistré dans `/var/lib/dpkg/status.d/` (méthode « distroless ») :
+l'inventaire reste complet et les scanners voient tout ce qui est présent. Le script
+`deploy/docker/build-rootfs.sh` vérifie dans un chroot le chargement de chaque bibliothèque et
+l'import des modules critiques ; la CI vérifie le démarrage de la CLI et l'absence de shell.
+
+**Constats résiduels attendus** (glibc, libgcc, OpenSSL, interpréteur Python 3.15.3) : mesurés au
+scan suivant. Toute exception éventuelle fera l'objet d'un ADR dédié, CVE par CVE, avec
+justification et date d'expiration, soumis à validation.

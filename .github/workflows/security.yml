@@ -74,6 +74,12 @@ jobs:
           persist-credentials: false
       - name: Construire l'image
         run: docker build -t fwaudit:ci -f deploy/docker/Dockerfile .
+      - name: Vérifier l'image (démarrage de la CLI, absence de shell)
+        run: |
+          docker run --rm --network none fwaudit:ci --help
+          if docker run --rm --network none --entrypoint /bin/sh fwaudit:ci -c true; then
+            echo "Un shell est présent dans l'image d'exécution" >&2; exit 1
+          fi
       - name: Installer Grype (empreinte vérifiée)
         run: |
           curl -sSfL -o grype.tar.gz \

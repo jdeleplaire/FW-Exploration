@@ -30,6 +30,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
   - test automatisé bloquant toute connexion réseau sortante (C5).
 
 ### Modifié
+- Image Docker d'exécution minimale construite depuis `scratch` (ADR-0009, amendement 2) : plus de
+  shell ni de gestionnaire de paquets, seuls les paquets Debian nécessaires, inventoriés pour le scan.
+- CodeQL : permission `actions: read` (dépôt privé).
 - Actions GitHub et hooks pre-commit épinglés par SHA et mis à jour ; uv épinglé ; lockfile obligatoire en CI.
 - Hook anti-données réelles : détection des adresses IPv6 hors plage de documentation.
 
