@@ -46,8 +46,10 @@ jobs:
 
   codeql:
     runs-on: ubuntu-latest
+    # actions: read est exigé par CodeQL sur un dépôt privé (lecture des métadonnées du run).
     permissions:
       security-events: write
+      actions: read
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
