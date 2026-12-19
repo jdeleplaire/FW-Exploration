@@ -1,0 +1,19 @@
+name: Fonctionnalité
+description: Proposer une évolution
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Besoin
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: Module
+      options: [import/parseurs, NIR, audit, durcissement, conversion, logs, auth/RBAC, mise à jour, UI, déploiement]
+  - type: textarea
+    id: criteres
+    attributes:
+      label: Critères d'acceptation

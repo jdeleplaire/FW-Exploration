@@ -1,0 +1,7 @@
+# Remplacer @OWNER par votre identifiant GitHub.
+*                       @OWNER
+/.github/               @OWNER
+/.pre-commit-config.yaml @OWNER
+/.gitignore             @OWNER
+/src/fwaudit/auth/      @OWNER
+/src/fwaudit/updates/   @OWNER

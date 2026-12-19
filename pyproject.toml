@@ -1,0 +1,60 @@
+# Les dépendances d'exécution seront ajoutées en phase 0/1, chacune justifiée par un ADR.
+# Les versions exactes sont figées par `uv lock` après vérification (pip-audit, maintenance, licence).
+[project]
+name = "fwaudit"
+version = "0.0.0"
+description = "Audit, durcissement et conversion de configurations firewall multi-constructeurs, hors ligne."
+readme = "README.md"
+requires-python = ">=3.13"
+license = { text = "Proprietary" }
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "ruff",
+    "mypy",
+    "pytest",
+    "pytest-cov",
+    "hypothesis",
+    "bandit[toml]",
+    "pip-audit",
+    "pre-commit",
+    "cyclonedx-bom",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fwaudit"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "S", "C90", "N", "D", "SIM", "PTH", "RUF", "PL"]
+ignore = ["D203", "D213"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "D", "PLR2004"]
+
+[tool.mypy]
+strict = true
+python_version = "3.13"
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers --cov=fwaudit --cov-report=term-missing --cov-fail-under=85"
+
+[tool.bandit]
+exclude_dirs = ["tests"]

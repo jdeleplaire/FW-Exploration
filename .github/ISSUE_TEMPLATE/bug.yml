@@ -1,0 +1,21 @@
+name: Bogue
+description: Signaler un dysfonctionnement (sans donnée réelle)
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "⚠️ Ne joignez JAMAIS de configuration ou de log réel. Reproduisez avec un extrait synthétique (IP RFC 5737)."
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Étapes de reproduction (extrait synthétique)
+  - type: input
+    id: version
+    attributes:
+      label: Version de fwaudit

@@ -1,0 +1,38 @@
+# Garde-fous exécutés avant chaque commit (et rejoués en CI).
+# Mettre à jour les révisions avec : uv run pre-commit autoupdate
+# Épingler les révisions ; ne jamais retirer un hook de sécurité.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0  # à mettre à jour via autoupdate
+    hooks:
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
+      - id: detect-private-key
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-toml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: no-commit-to-branch
+        args: ["--branch", "main"]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.24.0  # à mettre à jour via autoupdate
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.11.0  # à mettre à jour via autoupdate
+    hooks:
+      - id: ruff
+        args: ["--fix"]
+      - id: ruff-format
+
+  - repo: local
+    hooks:
+      # Bloque tout fichier ressemblant à une donnée réelle hors du répertoire synthétique.
+      - id: block-real-data
+        name: Bloquer les configurations / logs réels
+        entry: python scripts/check_no_real_data.py
+        language: system
+        pass_filenames: true

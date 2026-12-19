@@ -1,0 +1,21 @@
+name: Règle d'audit
+description: Proposer une règle d'audit (ANSSI ou constructeur)
+labels: ["audit-rule"]
+body:
+  - type: dropdown
+    id: referentiel
+    attributes:
+      label: Référentiel
+      options: [ANSSI, Palo Alto, Fortinet, Check Point, Cisco, Juniper]
+    validations:
+      required: true
+  - type: input
+    id: reference
+    attributes:
+      label: Référence exacte (document, version, section)
+    validations:
+      required: true
+  - type: textarea
+    id: controle
+    attributes:
+      label: Contrôle attendu et remédiation

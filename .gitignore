@@ -1,0 +1,98 @@
+# =====================================================================
+#  GARDE-FOUS DE CONFIDENTIALITÉ — NE PAS AFFAIBLIR
+#  Aucune configuration, aucun log, aucune donnée réelle ne doit être commité.
+#  Les seules données autorisées sont dans tests/fixtures/synthetic/.
+# =====================================================================
+
+# Répertoires de données de l'application (jamais versionnés)
+/data/
+/var/
+/storage/
+/uploads/
+/imports/
+/exports/
+/reports/
+/backups/
+/customer*/
+/client*/
+*.fwupd
+
+# Configurations et exports firewall (tous formats courants)
+*.conf
+*.cfg
+*.config
+*.xml
+*.tgz
+*.tar
+*.tar.gz
+*.zip
+*.7z
+*.gz
+*.bak
+*.backup
+*.dump
+*.sql
+*.db
+*.sqlite
+*.sqlite3
+*.pcap
+*.pcapng
+running-config*
+startup-config*
+show_*
+*.set
+*.junos
+
+# Logs
+*.log
+*.log.*
+/logs/
+*.csv
+*.syslog
+
+# Exceptions : jeux de test synthétiques et règles d'audit
+!tests/fixtures/synthetic/**
+!rules/**
+
+# Secrets et clés
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.der
+*_ed25519*
+*.minisign
+secrets/
+signing-keys/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+wheelhouse/
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+coverage.xml
+htmlcov/
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Outils agents
+.claude/settings.local.json

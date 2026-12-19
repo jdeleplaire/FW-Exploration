@@ -1,0 +1,56 @@
+# Contrôles de sécurité : bloquent la fusion au moindre constat (contrainte « zéro CVE »).
+# Exécutés à chaque PR et chaque nuit (une CVE peut apparaître sur une dépendance inchangée).
+# SÉCURITÉ : épingler chaque action par SHA de commit avant la phase 1.
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --upgrade uv
+      - run: uv sync --all-groups --frozen || uv sync --all-groups
+      - name: Vulnérabilités des dépendances (OSV / PyPI)
+        run: uv run pip-audit --strict
+      - name: Analyse statique de sécurité
+        run: uv run bandit -r src -c pyproject.toml
+      - name: SBOM CycloneDX
+        run: uv run cyclonedx-py environment -o sbom.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom.json
+
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: python
+      - uses: github/codeql-action/analyze@v3
+
+  # À activer en phase 1, quand le Dockerfile existe : scan de l'image (OS + Python).
+  # container-scan:
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - uses: actions/checkout@v5
+  #     - run: docker build -t fwaudit:ci -f deploy/docker/Dockerfile .
+  #     - name: Scanner l'image (outil choisi par ADR, version épinglée et vérifiée)
+  #       run: echo "TODO phase 1"
