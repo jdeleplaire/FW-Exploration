@@ -32,6 +32,7 @@ from fwaudit.core.logging import configure_logging
 from fwaudit.db import audit_log, jobs
 from fwaudit.db.engine import make_engine, make_session_factory, transaction
 from fwaudit.db.migrate import upgrade
+from fwaudit.model import NIR_VERSION, json_schema_text
 
 log = logging.getLogger("fwaudit.cli")
 # Gestionnaires de tâches par type ; complétés par les phases suivantes (import, logs, rapports).
@@ -148,6 +149,14 @@ def cmd_worker(args: argparse.Namespace, settings: Settings | None) -> int:  # p
             time.sleep(args.idle_seconds)
 
 
+def cmd_export_nir_schema(args: argparse.Namespace, _settings: Settings | None) -> int:
+    """Écrit le schéma JSON du NIR courant (``docs/nir/schema-<version>.json`` par défaut)."""
+    path = Path(args.output or f"docs/nir/schema-{NIR_VERSION}.json")
+    path.write_text(json_schema_text(), encoding="utf-8")
+    print(f"Schéma NIR {NIR_VERSION} écrit : {path}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Construit l'analyseur des arguments de la ligne de commande."""
     parser = argparse.ArgumentParser(prog="fwaudit", description="Administration de fwaudit.")
@@ -170,6 +179,9 @@ def build_parser() -> argparse.ArgumentParser:
     worker = sub.add_parser("worker", help="démarrer le worker de tâches")
     worker.add_argument("--idle-seconds", type=float, default=2.0)
     worker.set_defaults(func=cmd_worker)
+    schema = sub.add_parser("export-nir-schema", help="exporter le schéma JSON du NIR")
+    schema.add_argument("--output", help="fichier de sortie")
+    schema.set_defaults(func=cmd_export_nir_schema, needs_settings=False)
     return parser
 
 

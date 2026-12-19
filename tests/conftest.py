@@ -8,11 +8,13 @@ qui tenterait de joindre l'extérieur (télémétrie, résolution DNS d'un FQDN 
 from __future__ import annotations
 
 import ipaddress
+import os
 import socket
 from collections.abc import Iterator
 from typing import Any
 
 import pytest
+from hypothesis import settings
 
 _original_connect = socket.socket.connect
 _original_connect_ex = socket.socket.connect_ex
@@ -20,6 +22,13 @@ _original_connect_ex = socket.socket.connect_ex
 
 class OutboundConnectionError(AssertionError):
     """Tentative de connexion sortante pendant un test."""
+
+
+# Tests par propriétés : pas de délai par exemple (machines de CI lentes, faux échecs) ; le profil
+# « ci » explore davantage et affiche de quoi rejouer un échec (HYPOTHESIS_PROFILE=ci).
+settings.register_profile("default", deadline=None)
+settings.register_profile("ci", deadline=None, max_examples=300, print_blob=True)
+settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "default"))
 
 
 def _check_address(address: Any) -> None:

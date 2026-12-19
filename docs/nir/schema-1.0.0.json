@@ -1,0 +1,2438 @@
+{
+  "$defs": {
+    "Action": {
+      "description": "Action d'une règle de sécurité.",
+      "enum": [
+        "allow",
+        "deny",
+        "reject"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "AddressGroup": {
+      "additionalProperties": false,
+      "description": "Groupe d'adresses, statique (membres) ou dynamique (filtre conservé, non résolu).\n\nAttributes:\n    member_ids: membres (objets ou groupes d'adresses).\n    dynamic_filter: définition d'origine d'un groupe dynamique.",
+      "properties": {
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "dynamic_filter": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dynamic Filter"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "member_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+            "type": "string"
+          },
+          "title": "Member Ids",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "vendor_extensions": {
+          "patternProperties": {
+            "^(paloalto|fortinet|checkpoint|cisco|juniper)\\.[a-z0-9_.-]+$": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "title": "Vendor Extensions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "AddressGroup",
+      "type": "object"
+    },
+    "AddressKind": {
+      "description": "Nature d'un objet adresse.",
+      "enum": [
+        "host",
+        "network",
+        "range",
+        "fqdn",
+        "wildcard",
+        "any"
+      ],
+      "title": "AddressKind",
+      "type": "string"
+    },
+    "AddressObject": {
+      "additionalProperties": false,
+      "description": "Objet adresse.\n\nAttributes:\n    kind: nature de l'objet.\n    value: adresse, réseau CIDR, début de plage, FQDN ou adresse de base du masque générique.\n    value_end: fin de plage (``range``) ou masque générique (``wildcard``).",
+      "properties": {
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/AddressKind"
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        },
+        "value_end": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value End"
+        },
+        "vendor_extensions": {
+          "patternProperties": {
+            "^(paloalto|fortinet|checkpoint|cisco|juniper)\\.[a-z0-9_.-]+$": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "title": "Vendor Extensions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind"
+      ],
+      "title": "AddressObject",
+      "type": "object"
+    },
+    "AddressSpace": {
+      "description": "Espace d'adresses dans lequel une règle de sécurité est exprimée.",
+      "enum": [
+        "pre_nat",
+        "post_nat"
+      ],
+      "title": "AddressSpace",
+      "type": "string"
+    },
+    "AdminAccess": {
+      "additionalProperties": false,
+      "description": "Paramètres d'administration de l'équipement.\n\nAttributes:\n    services: services d'administration par interface.\n    banner: bannière de connexion.\n    aaa_servers: serveurs AAA.\n    ntp_servers: serveurs NTP.\n    syslog_servers: serveurs syslog.\n    snmp_versions: versions SNMP actives.\n    snmp_communities: communautés SNMP (références de secrets).\n    local_accounts: comptes locaux.\n    session_timeout_minutes: délai d'inactivité des sessions d'administration.",
+      "properties": {
+        "aaa_servers": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Aaa Servers",
+          "type": "array"
+        },
+        "banner": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Banner"
+        },
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "local_accounts": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/LocalAccount"
+          },
+          "title": "Local Accounts",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "ntp_servers": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Ntp Servers",
+          "type": "array"
+        },
+        "services": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/AdminService"
+          },
+          "title": "Services",
+          "type": "array"
+        },
+        "session_timeout_minutes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Timeout Minutes"
+        },
+        "snmp_communities": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SecretRef"
+          },
+          "title": "Snmp Communities",
+          "type": "array"
+        },
+        "snmp_versions": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Snmp Versions",
+          "type": "array"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "syslog_servers": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Syslog Servers",
+          "type": "array"
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "vendor_extensions": {
+          "patternProperties": {
+            "^(paloalto|fortinet|checkpoint|cisco|juniper)\\.[a-z0-9_.-]+$": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "title": "Vendor Extensions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "AdminAccess",
+      "type": "object"
+    },
+    "AdminService": {
+      "additionalProperties": false,
+      "description": "Services d'administration ouverts sur une interface.\n\nAttributes:\n    interface_id: interface.\n    protocols: protocoles autorisés (``ssh``, ``https``, ``snmp``…).",
+      "properties": {
+        "interface_id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Interface Id",
+          "type": "string"
+        },
+        "protocols": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Protocols",
+          "type": "array"
+        }
+      },
+      "required": [
+        "interface_id",
+        "protocols"
+      ],
+      "title": "AdminService",
+      "type": "object"
+    },
+    "Application": {
+      "additionalProperties": false,
+      "description": "Application reconnue par le constructeur (identification applicative).\n\nAttributes:\n    vendor_app_id: identifiant de l'application chez le constructeur.\n    service_ids: services par défaut **déclarés** par la configuration ; jamais inventés.",
+      "properties": {
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "service_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+            "type": "string"
+          },
+          "title": "Service Ids",
+          "type": "array"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "vendor_app_id": {
+          "title": "Vendor App Id",
+          "type": "string"
+        },
+        "vendor_extensions": {
+          "patternProperties": {
+            "^(paloalto|fortinet|checkpoint|cisco|juniper)\\.[a-z0-9_.-]+$": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "title": "Vendor Extensions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "vendor_app_id"
+      ],
+      "title": "Application",
+      "type": "object"
+    },
+    "Context": {
+      "additionalProperties": false,
+      "description": "Contexte logique : VDOM, vsys, contexte ASA, instance SRX, domaine Check Point.\n\nAttributes:\n    kind: nature du contexte chez le constructeur.",
+      "properties": {
+        "address_groups": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/AddressGroup"
+          },
+          "title": "Address Groups",
+          "type": "array"
+        },
+        "addresses": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/AddressObject"
+          },
+          "title": "Addresses",
+          "type": "array"
+        },
+        "admin_access": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AdminAccess"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "applications": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Application"
+          },
+          "title": "Applications",
+          "type": "array"
+        },
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "interfaces": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Interface"
+          },
+          "title": "Interfaces",
+          "type": "array"
+        },
+        "kind": {
+          "default": "default",
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "nat_rulebases": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/NatRulebase"
+          },
+          "title": "Nat Rulebases",
+          "type": "array"
+        },
+        "routes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Route"
+          },
+          "title": "Routes",
+          "type": "array"
+        },
+        "rulebases": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Rulebase"
+          },
+          "title": "Rulebases",
+          "type": "array"
+        },
+        "schedules": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Schedule"
+          },
+          "title": "Schedules",
+          "type": "array"
+        },
+        "security_profiles": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SecurityProfileRef"
+          },
+          "title": "Security Profiles",
+          "type": "array"
+        },
+        "service_groups": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ServiceGroup"
+          },
+          "title": "Service Groups",
+          "type": "array"
+        },
+        "services": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ServiceObject"
+          },
+          "title": "Services",
+          "type": "array"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "unparsed": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/UnparsedBlock"
+          },
+          "title": "Unparsed",
+          "type": "array"
+        },
+        "user_groups": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/UserGroup"
+          },
+          "title": "User Groups",
+          "type": "array"
+        },
+        "vendor_extensions": {
+          "patternProperties": {
+            "^(paloalto|fortinet|checkpoint|cisco|juniper)\\.[a-z0-9_.-]+$": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "title": "Vendor Extensions",
+          "type": "object"
+        },
+        "zones": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Zone"
+          },
+          "title": "Zones",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "Context",
+      "type": "object"
+    },
+    "Device": {
+      "additionalProperties": false,
+      "description": "Équipement.\n\nAttributes:\n    vendor: constructeur.\n    model: modèle matériel ou virtuel.\n    os_version: version du système.\n    contexts: contextes logiques.",
+      "properties": {
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "contexts": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Context"
+          },
+          "title": "Contexts",
+          "type": "array"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "os_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Os Version"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "vendor": {
+          "$ref": "#/$defs/Vendor"
+        },
+        "vendor_extensions": {
+          "patternProperties": {
+            "^(paloalto|fortinet|checkpoint|cisco|juniper)\\.[a-z0-9_.-]+$": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "title": "Vendor Extensions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "vendor"
+      ],
+      "title": "Device",
+      "type": "object"
+    },
+    "ImportMeta": {
+      "additionalProperties": false,
+      "description": "Métadonnées d'import.\n\nAttributes:\n    file_sha256: empreinte du fichier importé.\n    imported_at: date d'import (avec fuseau).\n    parser: nom du parseur.\n    parser_version: version du parseur.\n    detected_vendor: constructeur détecté.",
+      "properties": {
+        "detected_vendor": {
+          "$ref": "#/$defs/Vendor"
+        },
+        "file_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "File Sha256",
+          "type": "string"
+        },
+        "imported_at": {
+          "format": "date-time",
+          "title": "Imported At",
+          "type": "string"
+        },
+        "parser": {
+          "title": "Parser",
+          "type": "string"
+        },
+        "parser_version": {
+          "title": "Parser Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file_sha256",
+        "imported_at",
+        "parser",
+        "parser_version",
+        "detected_vendor"
+      ],
+      "title": "ImportMeta",
+      "type": "object"
+    },
+    "Interface": {
+      "additionalProperties": false,
+      "description": "Interface réseau.\n\nAttributes:\n    addresses: adresses de l'interface en notation ``adresse/préfixe``.\n    enabled: interface active.\n    zone_id: zone de rattachement, le cas échéant.",
+      "properties": {
+        "addresses": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Addresses",
+          "type": "array"
+        },
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "vendor_extensions": {
+          "patternProperties": {
+            "^(paloalto|fortinet|checkpoint|cisco|juniper)\\.[a-z0-9_.-]+$": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "title": "Vendor Extensions",
+          "type": "object"
+        },
+        "zone_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Zone Id"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "Interface",
+      "type": "object"
+    },
+    "JsonValue": {},
+    "LocalAccount": {
+      "additionalProperties": false,
+      "description": "Compte local d'administration (le secret n'est jamais conservé en clair).\n\nAttributes:\n    name: identifiant du compte.\n    role: profil ou rôle d'origine.\n    password: référence au secret.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "password": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SecretRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "role": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "LocalAccount",
+      "type": "object"
+    },
+    "LogSetting": {
+      "additionalProperties": false,
+      "description": "Journalisation d'une règle.\n\nAttributes:\n    at_start: journalise l'ouverture de session.\n    at_end: journalise la fin de session.",
+      "properties": {
+        "at_end": {
+          "default": false,
+          "title": "At End",
+          "type": "boolean"
+        },
+        "at_start": {
+          "default": false,
+          "title": "At Start",
+          "type": "boolean"
+        }
+      },
+      "title": "LogSetting",
+      "type": "object"
+    },
+    "MatchScope": {
+      "description": "Portée d'une base de règles.",
+      "enum": [
+        "global",
+        "zone_pair",
+        "interface_in",
+        "interface_out"
+      ],
+      "title": "MatchScope",
+      "type": "string"
+    },
+    "NatEvaluation": {
+      "description": "Moment d'évaluation du NAT par rapport à la politique de sécurité.",
+      "enum": [
+        "before_policy",
+        "after_policy"
+      ],
+      "title": "NatEvaluation",
+      "type": "string"
+    },
+    "NatRule": {
+      "additionalProperties": false,
+      "description": "Règle de traduction d'adresses.\n\nAttributes:\n    enabled: règle active.\n    nat_type: nature de la traduction.\n    source_zones: zones source.\n    destination_zones: zones destination.\n    original_sources: sources d'origine.\n    original_destinations: destinations d'origine.\n    original_services: services d'origine.\n    translated_source_id: source traduite (objet ou groupe d'adresses).\n    translated_destination_id: destination traduite.\n    translated_service_id: service traduit.",
+      "properties": {
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "destination_zones": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "const": "any",
+              "type": "string"
+            }
+          ],
+          "default": "any",
+          "title": "Destination Zones"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "nat_type": {
+          "$ref": "#/$defs/NatType"
+        },
+        "original_destinations": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "const": "any",
+              "type": "string"
+            }
+          ],
+          "default": "any",
+          "title": "Original Destinations"
+        },
+        "original_services": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "const": "any",
+              "type": "string"
+            }
+          ],
+          "default": "any",
+          "title": "Original Services"
+        },
+        "original_sources": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "const": "any",
+              "type": "string"
+            }
+          ],
+          "default": "any",
+          "title": "Original Sources"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source_zones": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "const": "any",
+              "type": "string"
+            }
+          ],
+          "default": "any",
+          "title": "Source Zones"
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "translated_destination_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Translated Destination Id"
+        },
+        "translated_service_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Translated Service Id"
+        },
+        "translated_source_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Translated Source Id"
+        },
+        "vendor_extensions": {
+          "patternProperties": {
+            "^(paloalto|fortinet|checkpoint|cisco|juniper)\\.[a-z0-9_.-]+$": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "title": "Vendor Extensions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "nat_type"
+      ],
+      "title": "NatRule",
+      "type": "object"
+    },
+    "NatRulebase": {
+      "additionalProperties": false,
+      "description": "Base de règles NAT ordonnée.\n\nAttributes:\n    evaluation: avant ou après la politique de sécurité.\n    order: position dans la chaîne d'évaluation.\n    rules: règles dans l'ordre d'évaluation.",
+      "properties": {
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "evaluation": {
+          "$ref": "#/$defs/NatEvaluation"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "order": {
+          "default": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "rules": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/NatRule"
+          },
+          "title": "Rules",
+          "type": "array"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "vendor_extensions": {
+          "patternProperties": {
+            "^(paloalto|fortinet|checkpoint|cisco|juniper)\\.[a-z0-9_.-]+$": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "title": "Vendor Extensions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "evaluation"
+      ],
+      "title": "NatRulebase",
+      "type": "object"
+    },
+    "NatType": {
+      "description": "Nature d'une règle NAT.",
+      "enum": [
+        "static",
+        "dynamic",
+        "source",
+        "destination",
+        "bidirectional"
+      ],
+      "title": "NatType",
+      "type": "string"
+    },
+    "PortRange": {
+      "additionalProperties": false,
+      "description": "Plage de ports inclusive.\n\nAttributes:\n    start: premier port.\n    end: dernier port.",
+      "properties": {
+        "end": {
+          "maximum": 65535,
+          "minimum": 0,
+          "title": "End",
+          "type": "integer"
+        },
+        "start": {
+          "maximum": 65535,
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "PortRange",
+      "type": "object"
+    },
+    "Route": {
+      "additionalProperties": false,
+      "description": "Route statique (le routage dynamique est hors périmètre v1).\n\nAttributes:\n    destination: réseau de destination CIDR.\n    gateway: passerelle.\n    interface_id: interface de sortie.\n    metric: métrique ou distance administrative.",
+      "properties": {
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "destination": {
+          "title": "Destination",
+          "type": "string"
+        },
+        "gateway": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gateway"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "interface_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Interface Id"
+        },
+        "metric": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Metric",
+          "type": "integer"
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "vendor_extensions": {
+          "patternProperties": {
+            "^(paloalto|fortinet|checkpoint|cisco|juniper)\\.[a-z0-9_.-]+$": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "title": "Vendor Extensions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "destination"
+      ],
+      "title": "Route",
+      "type": "object"
+    },
+    "Rulebase": {
+      "additionalProperties": false,
+      "description": "Base de règles ordonnée (premier correspondant), avec sa sémantique d'évaluation.\n\nAttributes:\n    match_scope: portée.\n    stage: étape.\n    order: position dans la chaîne d'évaluation (croissante).\n    interface_id: interface concernée (portées ``interface_*``).\n    implicit_action: action implicite en fin de base.\n    implicit_log: journalisation de l'action implicite.\n    rules: règles dans l'ordre d'évaluation.",
+      "properties": {
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "implicit_action": {
+          "$ref": "#/$defs/Action",
+          "default": "deny"
+        },
+        "implicit_log": {
+          "default": false,
+          "title": "Implicit Log",
+          "type": "boolean"
+        },
+        "interface_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Interface Id"
+        },
+        "match_scope": {
+          "$ref": "#/$defs/MatchScope",
+          "default": "global"
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "order": {
+          "default": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "rules": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SecurityRule"
+          },
+          "title": "Rules",
+          "type": "array"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "stage": {
+          "$ref": "#/$defs/Stage",
+          "default": "main"
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "vendor_extensions": {
+          "patternProperties": {
+            "^(paloalto|fortinet|checkpoint|cisco|juniper)\\.[a-z0-9_.-]+$": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "title": "Vendor Extensions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "Rulebase",
+      "type": "object"
+    },
+    "Schedule": {
+      "additionalProperties": false,
+      "description": "Plage horaire, conservée telle que définie.\n\nAttributes:\n    start: début (horodatage avec fuseau) pour une plage ponctuelle.\n    end: fin pour une plage ponctuelle.\n    recurrence: définition récurrente d'origine (jours, heures).",
+      "properties": {
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "recurrence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recurrence"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "start": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start"
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "vendor_extensions": {
+          "patternProperties": {
+            "^(paloalto|fortinet|checkpoint|cisco|juniper)\\.[a-z0-9_.-]+$": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "title": "Vendor Extensions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "Schedule",
+      "type": "object"
+    },
+    "SecretRef": {
+      "additionalProperties": false,
+      "description": "Secret remplacé à l'import par une référence non réversible (ADR-0004 §6).\n\nAttributes:\n    secret_type: nature du secret (``psk``, ``password_hash``, ``snmp_community``…).\n    fingerprint: empreinte tronquée, non réversible, pour détecter un changement.\n    location: emplacement du secret dans la configuration d'origine.\n    encrypted_value: valeur chiffrée par la clé maîtresse, seulement si l'option est activée.",
+      "properties": {
+        "encrypted_value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Encrypted Value"
+        },
+        "fingerprint": {
+          "pattern": "^[0-9a-f]{16}$",
+          "title": "Fingerprint",
+          "type": "string"
+        },
+        "location": {
+          "title": "Location",
+          "type": "string"
+        },
+        "secret_type": {
+          "title": "Secret Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "secret_type",
+        "fingerprint",
+        "location"
+      ],
+      "title": "SecretRef",
+      "type": "object"
+    },
+    "SecurityProfileRef": {
+      "additionalProperties": false,
+      "description": "Référence opaque vers un profil de sécurité (antivirus, IPS, filtrage…).\n\nAttributes:\n    profile_type: type de profil chez le constructeur.",
+      "properties": {
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "profile_type": {
+          "title": "Profile Type",
+          "type": "string"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "vendor_extensions": {
+          "patternProperties": {
+            "^(paloalto|fortinet|checkpoint|cisco|juniper)\\.[a-z0-9_.-]+$": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "title": "Vendor Extensions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "profile_type"
+      ],
+      "title": "SecurityProfileRef",
+      "type": "object"
+    },
+    "SecurityRule": {
+      "additionalProperties": false,
+      "description": "Règle de sécurité (filtrage).\n\nLes listes de références valent « any » explicitement ; une liste vide est refusée.\n\nAttributes:\n    enabled: règle active.\n    action: action appliquée.\n    source_zones: zones source.\n    destination_zones: zones destination.\n    sources: adresses source.\n    destinations: adresses destination.\n    negate_source: négation des sources.\n    negate_destination: négation des destinations.\n    services: services.\n    applications: applications.\n    users: groupes d'utilisateurs.\n    schedule_id: plage horaire.\n    profile_ids: profils de sécurité appliqués.\n    log: journalisation.\n    address_space: adresses exprimées avant ou après NAT.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/Action"
+        },
+        "address_space": {
+          "$ref": "#/$defs/AddressSpace",
+          "default": "pre_nat"
+        },
+        "applications": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "const": "any",
+              "type": "string"
+            }
+          ],
+          "default": "any",
+          "title": "Applications"
+        },
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "destination_zones": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "const": "any",
+              "type": "string"
+            }
+          ],
+          "default": "any",
+          "title": "Destination Zones"
+        },
+        "destinations": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "const": "any",
+              "type": "string"
+            }
+          ],
+          "default": "any",
+          "title": "Destinations"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "log": {
+          "$ref": "#/$defs/LogSetting",
+          "default": {
+            "at_end": false,
+            "at_start": false
+          }
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "negate_destination": {
+          "default": false,
+          "title": "Negate Destination",
+          "type": "boolean"
+        },
+        "negate_source": {
+          "default": false,
+          "title": "Negate Source",
+          "type": "boolean"
+        },
+        "profile_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+            "type": "string"
+          },
+          "title": "Profile Ids",
+          "type": "array"
+        },
+        "schedule_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Schedule Id"
+        },
+        "services": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "const": "any",
+              "type": "string"
+            }
+          ],
+          "default": "any",
+          "title": "Services"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source_zones": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "const": "any",
+              "type": "string"
+            }
+          ],
+          "default": "any",
+          "title": "Source Zones"
+        },
+        "sources": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "const": "any",
+              "type": "string"
+            }
+          ],
+          "default": "any",
+          "title": "Sources"
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "users": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "const": "any",
+              "type": "string"
+            }
+          ],
+          "default": "any",
+          "title": "Users"
+        },
+        "vendor_extensions": {
+          "patternProperties": {
+            "^(paloalto|fortinet|checkpoint|cisco|juniper)\\.[a-z0-9_.-]+$": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "title": "Vendor Extensions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "action"
+      ],
+      "title": "SecurityRule",
+      "type": "object"
+    },
+    "ServiceGroup": {
+      "additionalProperties": false,
+      "description": "Groupe de services.\n\nAttributes:\n    member_ids: membres (objets ou groupes de services).",
+      "properties": {
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "member_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+            "type": "string"
+          },
+          "title": "Member Ids",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "vendor_extensions": {
+          "patternProperties": {
+            "^(paloalto|fortinet|checkpoint|cisco|juniper)\\.[a-z0-9_.-]+$": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "title": "Vendor Extensions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "ServiceGroup",
+      "type": "object"
+    },
+    "ServiceObject": {
+      "additionalProperties": false,
+      "description": "Objet service : protocole et, selon le cas, ports ou type et code ICMP.\n\nAttributes:\n    protocol: numéro de protocole IANA.\n    source_ports: plages de ports source (vide : tous).\n    destination_ports: plages de ports destination (vide : tous).\n    icmp_type: type ICMP (vide : tous).\n    icmp_code: code ICMP (vide : tous).",
+      "properties": {
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "destination_ports": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PortRange"
+          },
+          "title": "Destination Ports",
+          "type": "array"
+        },
+        "icmp_code": {
+          "anyOf": [
+            {
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Icmp Code"
+        },
+        "icmp_type": {
+          "anyOf": [
+            {
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Icmp Type"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "protocol": {
+          "maximum": 255,
+          "minimum": 0,
+          "title": "Protocol",
+          "type": "integer"
+        },
+        "source_ports": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PortRange"
+          },
+          "title": "Source Ports",
+          "type": "array"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "vendor_extensions": {
+          "patternProperties": {
+            "^(paloalto|fortinet|checkpoint|cisco|juniper)\\.[a-z0-9_.-]+$": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "title": "Vendor Extensions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "protocol"
+      ],
+      "title": "ServiceObject",
+      "type": "object"
+    },
+    "SourceRef": {
+      "additionalProperties": false,
+      "description": "Emplacement d'origine d'un élément dans le fichier importé.\n\nAttributes:\n    file: nom du fichier importé (sans chemin).\n    line_start: première ligne (formats texte).\n    line_end: dernière ligne (formats texte).\n    xpath: chemin XPath (formats XML).\n    fragment_sha256: empreinte du fragment d'origine.",
+      "properties": {
+        "file": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "File",
+          "type": "string"
+        },
+        "fragment_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fragment Sha256"
+        },
+        "line_end": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line End"
+        },
+        "line_start": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line Start"
+        },
+        "xpath": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Xpath"
+        }
+      },
+      "required": [
+        "file"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    },
+    "Stage": {
+      "description": "Étape d'une base de règles dans la chaîne d'évaluation.",
+      "enum": [
+        "pre",
+        "main",
+        "post",
+        "default"
+      ],
+      "title": "Stage",
+      "type": "string"
+    },
+    "UnparsedBlock": {
+      "additionalProperties": false,
+      "description": "Bloc de configuration non compris par le parseur, conservé tel quel.\n\nAttributes:\n    text: texte brut d'origine.\n    reason: raison de la non-reconnaissance.",
+      "properties": {
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "vendor_extensions": {
+          "patternProperties": {
+            "^(paloalto|fortinet|checkpoint|cisco|juniper)\\.[a-z0-9_.-]+$": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "title": "Vendor Extensions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "text",
+        "reason"
+      ],
+      "title": "UnparsedBlock",
+      "type": "object"
+    },
+    "UserGroup": {
+      "additionalProperties": false,
+      "description": "Groupe d'utilisateurs ou d'identités.\n\nAttributes:\n    identity_source: source d'identité (annuaire, portail…), nom d'origine.\n    members: noms des membres tels que configurés.",
+      "properties": {
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "identity_source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Identity Source"
+        },
+        "members": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Members",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "vendor_extensions": {
+          "patternProperties": {
+            "^(paloalto|fortinet|checkpoint|cisco|juniper)\\.[a-z0-9_.-]+$": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "title": "Vendor Extensions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "UserGroup",
+      "type": "object"
+    },
+    "Vendor": {
+      "description": "Constructeurs pris en charge.",
+      "enum": [
+        "paloalto",
+        "fortinet",
+        "checkpoint",
+        "cisco",
+        "juniper"
+      ],
+      "title": "Vendor",
+      "type": "string"
+    },
+    "Zone": {
+      "additionalProperties": false,
+      "description": "Zone de sécurité.\n\nAttributes:\n    interface_ids: interfaces membres.",
+      "properties": {
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "interface_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[a-z][a-z_]*-[0-9a-f]{24}$",
+            "type": "string"
+          },
+          "title": "Interface Ids",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "vendor_extensions": {
+          "patternProperties": {
+            "^(paloalto|fortinet|checkpoint|cisco|juniper)\\.[a-z0-9_.-]+$": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "title": "Vendor Extensions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "Zone",
+      "type": "object"
+    }
+  },
+  "$id": "urn:fwaudit:nir:1.0.0",
+  "additionalProperties": false,
+  "description": "Document NIR complet.\n\nAttributes:\n    nir_version: version du schéma.\n    meta: métadonnées d'import.\n    devices: équipements.",
+  "properties": {
+    "devices": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Device"
+      },
+      "title": "Devices",
+      "type": "array"
+    },
+    "meta": {
+      "$ref": "#/$defs/ImportMeta"
+    },
+    "nir_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Nir Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "meta"
+  ],
+  "title": "NIR fwaudit 1.0.0",
+  "type": "object"
+}
