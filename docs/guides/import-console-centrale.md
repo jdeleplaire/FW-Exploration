@@ -1,0 +1,51 @@
+# Importer l'export d'une console centrale
+
+Ce guide décrit l'import d'une configuration provenant d'une console de management centralisée.
+L'application ne se connecte **jamais** à la console (fonctionnement hors ligne, contrainte C5) :
+l'opérateur exporte la configuration depuis la console, puis téléverse le fichier comme une
+configuration de pare-feu.
+
+| Console | Disponible | Décision |
+|---|---|---|
+| Palo Alto Panorama | phase 5.1 | ADR-0015 |
+| Fortinet FortiManager | sous-phase 5.2 (prévue) | — |
+| Check Point (serveur de management, multi-domaine) | sous-phase 5.3 (prévue) | — |
+| Cisco FMC | sous-phase 5.4 (prévue) | — |
+
+## Panorama
+
+### Exporter
+Exportez la configuration de Panorama au format XML : l'instantané de configuration en cours ou un
+instantané nommé. Dans les versions récentes, l'export se fait depuis l'onglet **Panorama**, menu
+**Setup > Operations** ; l'intitulé exact varie selon la version de Panorama (à vérifier sur la
+vôtre). Le fichier commence par `<config version="…">`.
+
+Le fichier contient les secrets de la configuration (empreintes de mots de passe, communautés
+SNMP…). Ils sont remplacés par une empreinte non réversible dès l'analyse, avant tout stockage du
+NIR ; le fichier d'origine est conservé chiffré.
+
+### Ce que produit l'import
+- Un équipement **Panorama**, audité pour sa propre administration (comptes, bannière, réglages
+  système).
+- Un équipement par **pare-feu géré**, c'est-à-dire par numéro de série membre d'un device group,
+  avec un contexte par vsys. Son nom est le nom d'hôte défini par ses templates, à défaut son
+  numéro de série.
+- Pour chaque vsys, la **politique effective** : pré-règles de `shared`, des device groups de la
+  racine vers la feuille, puis post-règles en sens inverse. Les règles ciblant d'autres pare-feu
+  en sont retirées.
+- Les zones, interfaces, routes et paramètres d'administration issus de la **pile de templates**
+  du pare-feu, variables résolues.
+
+### Limites à connaître
+- Les **règles locales** des pare-feu ne figurent pas dans l'export Panorama : l'audit porte sur
+  la politique que Panorama pousse. Le rapport d'analyse le rappelle pour chaque vsys.
+- L'**export natif** (configuration régénérée) n'est pas disponible pour un import Panorama.
+- Un device group sans pare-feu géré, un template inutilisé, une règle qui ne cible aucun
+  pare-feu de l'export : conservés tels quels, signalés au rapport, non audités.
+- Un objet hérité de Panorama n'est pas signalé « inutilisé » pour un pare-feu donné.
+- Le réglage Panorama donnant la priorité aux objets des device groups ancêtres n'est pas lu :
+  la résolution suit la règle par défaut (le device group le plus bas l'emporte).
+
+Les points de structure à confirmer sur un export réel sont listés dans l'ADR-0015 (« Points à
+vérifier »). Ne commitez jamais un export réel : les jeux d'essai sont synthétiques
+(`tests/fixtures/synthetic/`).

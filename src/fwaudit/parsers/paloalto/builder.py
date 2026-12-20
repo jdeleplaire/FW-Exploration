@@ -57,12 +57,15 @@ class ParseState:
         filename: nom du fichier importé.
         fingerprint_key: clé d'empreinte des secrets.
         issues: points relevés.
+        origins: nœud d'origine de chaque nœud recopié (configuration superposée des templates
+            Panorama), pour que la référence d'origine désigne le fichier importé.
     """
 
     walker: Walker
     filename: str
     fingerprint_key: bytes
     issues: list[ConversionIssue] = field(default_factory=list)
+    origins: dict[Element, Element] = field(default_factory=dict)
 
     def issue(
         self,
@@ -78,8 +81,13 @@ class ParseState:
             )
         )
 
+    def origin(self, element: Element) -> Element:
+        """Nœud du fichier importé dont ``element`` est la copie (ou ``element`` lui-même)."""
+        return self.origins.get(element, element)
+
     def source(self, element: Element) -> SourceRef:
         """Référence d'origine de ``element`` (ligne et chemin lisible)."""
+        element = self.origin(element)
         steps = path_steps(element)
         xpath = "/" + "/".join(f"{t}[@name='{n}']" if n is not None else t for t, n in steps)
         line = element.sourceline
@@ -172,13 +180,22 @@ class ContextBuilder:
         name: nom du vsys.
         state: état d'analyse.
         device_id: identifiant de l'équipement (portée des interfaces et des routes).
+        kind: nature du contexte (``vsys``, ou ``panorama`` pour la console elle-même).
+        local_scope: portée des objets non partagés, si elle diffère du contexte (un niveau de
+            device group Panorama).
+        local_extensions: extensions des objets non partagés (provenance du niveau).
+        object_extensions: extensions ajoutées à tout objet défini (ex. poussé par Panorama).
     """
 
     context_id: str
     name: str
     state: ParseState
     device_id: str
+    kind: str = "vsys"
     extensions: dict[str, JsonValue] = field(default_factory=dict)
+    local_scope: str | None = None
+    local_extensions: dict[str, JsonValue] = field(default_factory=dict)
+    object_extensions: dict[str, JsonValue] = field(default_factory=dict)
     interfaces: list[Interface] = field(default_factory=list)
     zones: list[Zone] = field(default_factory=list)
     routes: list[Route] = field(default_factory=list)
@@ -202,11 +219,14 @@ class ContextBuilder:
 
     def scope(self, shared: bool) -> str:
         """Portée des identifiants d'objets : le contexte, ou sa copie de ``<shared>``."""
-        return f"{self.context_id}/{SHARED}" if shared else self.context_id
+        if shared:
+            return f"{self.context_id}/{SHARED}"
+        return self.local_scope or self.context_id
 
     def scope_extensions(self, shared: bool) -> dict[str, JsonValue]:
-        """Extensions marquant la provenance ``<shared>``."""
-        return {EXT_SCOPE: SHARED} if shared else {}
+        """Extensions marquant la provenance (``<shared>`` ou niveau local) d'un objet."""
+        origin: dict[str, JsonValue] = {EXT_SCOPE: SHARED} if shared else self.local_extensions
+        return {**origin, **self.object_extensions}
 
     # --- Références ----------------------------------------------------------------------------
 
@@ -328,7 +348,7 @@ class ContextBuilder:
         return Context(
             id=self.context_id,
             name=self.name,
-            kind="vsys",
+            kind=self.kind,
             vendor_extensions=self.extensions,
             interfaces=tuple(self.interfaces),
             zones=tuple(self.zones),

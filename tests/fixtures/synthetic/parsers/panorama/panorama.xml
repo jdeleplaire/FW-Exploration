@@ -1,0 +1,387 @@
+<?xml version="1.0"?>
+<!-- Export Panorama SYNTHÉTIQUE : deux device groups hiérarchisés, une pile de templates avec
+     variables, deux pare-feu gérés (numéros de série fictifs), ciblage de règles. -->
+<config version="11.1.0">
+  <mgt-config>
+    <users>
+      <entry name="admin">
+        <phash>synthetic-hash-panorama</phash>
+        <permissions>
+          <role-based>
+            <superuser>yes</superuser>
+          </role-based>
+        </permissions>
+      </entry>
+    </users>
+    <devices>
+      <entry name="SN-LAB-0001"/>
+      <entry name="SN-LAB-0002"/>
+    </devices>
+  </mgt-config>
+  <shared>
+    <address>
+      <entry name="dns-public">
+        <ip-netmask>203.0.113.53</ip-netmask>
+      </entry>
+      <entry name="hote-bloque">
+        <ip-netmask>198.51.100.66</ip-netmask>
+      </entry>
+    </address>
+    <service>
+      <entry name="tcp-8443">
+        <protocol>
+          <tcp>
+            <port>8443</port>
+          </tcp>
+        </protocol>
+      </entry>
+    </service>
+    <pre-rulebase>
+      <security>
+        <rules>
+          <entry name="shared-bloque">
+            <from><member>any</member></from>
+            <to><member>any</member></to>
+            <source><member>hote-bloque</member></source>
+            <destination><member>any</member></destination>
+            <application><member>any</member></application>
+            <service><member>any</member></service>
+            <action>deny</action>
+          </entry>
+        </rules>
+      </security>
+    </pre-rulebase>
+    <post-rulebase>
+      <security>
+        <rules>
+          <entry name="shared-refus-final">
+            <from><member>any</member></from>
+            <to><member>any</member></to>
+            <source><member>any</member></source>
+            <destination><member>any</member></destination>
+            <application><member>any</member></application>
+            <service><member>any</member></service>
+            <action>deny</action>
+            <log-end>yes</log-end>
+          </entry>
+        </rules>
+      </security>
+    </post-rulebase>
+  </shared>
+  <devices>
+    <entry name="localhost.localdomain">
+      <deviceconfig>
+        <system>
+          <hostname>panorama-lab</hostname>
+          <login-banner>Acces reserve au laboratoire</login-banner>
+        </system>
+      </deviceconfig>
+      <device-group>
+        <entry name="region">
+          <address>
+            <entry name="srv-web">
+              <ip-netmask>192.0.2.10</ip-netmask>
+            </entry>
+            <entry name="net-region">
+              <ip-netmask>192.0.2.0/25</ip-netmask>
+            </entry>
+          </address>
+          <address-group>
+            <entry name="grp-web">
+              <static><member>srv-web</member></static>
+            </entry>
+          </address-group>
+          <pre-rulebase>
+            <security>
+              <rules>
+                <entry name="region-web">
+                  <from><member>untrust</member></from>
+                  <to><member>dmz</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>grp-web</member></destination>
+                  <application><member>any</member></application>
+                  <service><member>service-https</member></service>
+                  <action>allow</action>
+                </entry>
+              </rules>
+            </security>
+          </pre-rulebase>
+          <post-rulebase>
+            <security>
+              <rules>
+                <entry name="region-dns">
+                  <from><member>trust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>net-region</member></source>
+                  <destination><member>dns-public</member></destination>
+                  <application><member>dns</member></application>
+                  <service><member>application-default</member></service>
+                  <action>allow</action>
+                </entry>
+              </rules>
+            </security>
+          </post-rulebase>
+        </entry>
+        <entry name="site-a">
+          <devices>
+            <entry name="SN-LAB-0001"/>
+            <entry name="SN-LAB-0002">
+              <vsys>
+                <entry name="vsys2"/>
+              </vsys>
+            </entry>
+          </devices>
+          <address>
+            <entry name="srv-web">
+              <ip-netmask>192.0.2.20</ip-netmask>
+            </entry>
+            <entry name="bastion">
+              <ip-netmask>192.0.2.30</ip-netmask>
+            </entry>
+          </address>
+          <pre-rulebase>
+            <security>
+              <rules>
+                <entry name="site-a-ssh">
+                  <from><member>trust</member></from>
+                  <to><member>dmz</member></to>
+                  <source><member>bastion</member></source>
+                  <destination><member>srv-web</member></destination>
+                  <application><member>ssh</member></application>
+                  <service><member>tcp-8443</member></service>
+                  <action>allow</action>
+                  <target>
+                    <devices>
+                      <entry name="SN-LAB-0001"/>
+                    </devices>
+                  </target>
+                </entry>
+                <entry name="site-a-sauf-0002">
+                  <from><member>trust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>bastion</member></source>
+                  <destination><member>any</member></destination>
+                  <application><member>any</member></application>
+                  <service><member>any</member></service>
+                  <action>allow</action>
+                  <target>
+                    <devices>
+                      <entry name="SN-LAB-0002"/>
+                    </devices>
+                    <negate>yes</negate>
+                  </target>
+                </entry>
+                <entry name="site-a-ailleurs">
+                  <from><member>trust</member></from>
+                  <to><member>dmz</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>any</member></destination>
+                  <application><member>any</member></application>
+                  <service><member>any</member></service>
+                  <action>allow</action>
+                  <target>
+                    <devices>
+                      <entry name="SN-LAB-0099"/>
+                    </devices>
+                  </target>
+                </entry>
+              </rules>
+            </security>
+            <nat>
+              <rules>
+                <entry name="dnat-web">
+                  <from><member>untrust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>203.0.113.10</member></destination>
+                  <service>service-https</service>
+                  <destination-translation>
+                    <translated-address>srv-web</translated-address>
+                  </destination-translation>
+                </entry>
+              </rules>
+            </nat>
+          </pre-rulebase>
+        </entry>
+        <entry name="orphelin">
+          <address>
+            <entry name="objet-orphelin">
+              <ip-netmask>192.0.2.200</ip-netmask>
+            </entry>
+          </address>
+        </entry>
+      </device-group>
+      <template>
+        <entry name="tpl-base">
+          <variable>
+            <entry name="$ip-untrust">
+              <type>
+                <ip-netmask>203.0.113.250/24</ip-netmask>
+              </type>
+            </entry>
+          </variable>
+          <config>
+            <devices>
+              <entry name="localhost.localdomain">
+                <network>
+                  <interface>
+                    <ethernet>
+                      <entry name="ethernet1/1">
+                        <layer3>
+                          <ip>
+                            <entry name="$ip-untrust"/>
+                          </ip>
+                        </layer3>
+                      </entry>
+                      <entry name="ethernet1/2">
+                        <layer3>
+                          <ip>
+                            <entry name="192.0.2.1/25"/>
+                          </ip>
+                          <interface-management-profile>mgmt-en-clair</interface-management-profile>
+                        </layer3>
+                      </entry>
+                      <entry name="ethernet1/3">
+                        <layer3>
+                          <ip>
+                            <entry name="192.0.2.129/26"/>
+                          </ip>
+                        </layer3>
+                      </entry>
+                    </ethernet>
+                  </interface>
+                  <profiles>
+                    <interface-management-profile>
+                      <entry name="mgmt-en-clair">
+                        <telnet>yes</telnet>
+                        <http>yes</http>
+                      </entry>
+                    </interface-management-profile>
+                  </profiles>
+                </network>
+                <deviceconfig>
+                  <system>
+                    <hostname>$hostname</hostname>
+                    <ntp-servers>
+                      <primary-ntp-server>
+                        <ntp-server-address>192.0.2.123</ntp-server-address>
+                      </primary-ntp-server>
+                    </ntp-servers>
+                  </system>
+                </deviceconfig>
+                <vsys>
+                  <entry name="vsys1">
+                    <zone>
+                      <entry name="untrust">
+                        <network><layer3><member>ethernet1/1</member></layer3></network>
+                      </entry>
+                      <entry name="trust">
+                        <network><layer3><member>ethernet1/2</member></layer3></network>
+                      </entry>
+                      <entry name="dmz">
+                        <network><layer3><member>ethernet1/9</member></layer3></network>
+                      </entry>
+                    </zone>
+                  </entry>
+                  <entry name="vsys2">
+                    <zone>
+                      <entry name="trust">
+                        <network><layer3><member>ethernet1/4</member></layer3></network>
+                      </entry>
+                      <entry name="untrust">
+                        <network><layer3><member>ethernet1/5</member></layer3></network>
+                      </entry>
+                      <entry name="dmz">
+                        <network><layer3><member>ethernet1/6</member></layer3></network>
+                      </entry>
+                    </zone>
+                  </entry>
+                </vsys>
+              </entry>
+            </devices>
+          </config>
+        </entry>
+        <entry name="tpl-site-a">
+          <config>
+            <devices>
+              <entry name="localhost.localdomain">
+                <deviceconfig>
+                  <system>
+                    <login-banner>Site A : acces reserve</login-banner>
+                  </system>
+                </deviceconfig>
+                <vsys>
+                  <entry name="vsys1">
+                    <zone>
+                      <entry name="dmz">
+                        <network><layer3><member>ethernet1/3</member></layer3></network>
+                      </entry>
+                    </zone>
+                  </entry>
+                </vsys>
+              </entry>
+            </devices>
+          </config>
+        </entry>
+        <entry name="tpl-inutilise">
+          <config>
+            <devices>
+              <entry name="localhost.localdomain"/>
+            </devices>
+          </config>
+        </entry>
+      </template>
+      <template-stack>
+        <entry name="stack-site-a">
+          <templates>
+            <member>tpl-site-a</member>
+            <member>tpl-base</member>
+          </templates>
+          <variable>
+            <entry name="$ip-untrust">
+              <type>
+                <ip-netmask>203.0.113.1/24</ip-netmask>
+              </type>
+            </entry>
+          </variable>
+          <devices>
+            <entry name="SN-LAB-0001">
+              <variable>
+                <entry name="$hostname">
+                  <type>
+                    <ip-netmask>fw-site-a-01</ip-netmask>
+                  </type>
+                </entry>
+                <entry name="$ip-untrust">
+                  <type>
+                    <ip-netmask>203.0.113.2/24</ip-netmask>
+                  </type>
+                </entry>
+              </variable>
+            </entry>
+            <entry name="SN-LAB-0002"/>
+          </devices>
+        </entry>
+      </template-stack>
+    </entry>
+  </devices>
+  <readonly>
+    <devices>
+      <entry name="localhost.localdomain">
+        <device-group>
+          <entry name="region">
+            <id>11</id>
+          </entry>
+          <entry name="site-a">
+            <id>12</id>
+            <parent-dg>region</parent-dg>
+          </entry>
+          <entry name="orphelin">
+            <id>13</id>
+            <parent-dg>inexistant</parent-dg>
+          </entry>
+        </device-group>
+      </entry>
+    </devices>
+  </readonly>
+</config>

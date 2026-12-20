@@ -12,6 +12,7 @@ import hashlib
 import json
 import re
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Final
 
@@ -31,7 +32,7 @@ from fwaudit.parsers.paloalto.builder import ContextBuilder, ParseState
 from fwaudit.parsers.paloalto.objects import add_predefined_services, parse_objects
 from fwaudit.parsers.paloalto.policy import parse_nat, parse_security
 from fwaudit.parsers.paloalto.secrets import mask_secrets
-from fwaudit.parsers.paloalto.walker import Walker, fragment, path_steps
+from fwaudit.parsers.paloalto.walker import PathStep, Walker, fragment, path_steps
 from fwaudit.vendors.paloalto import (
     EXT_CONFIG_ATTRIBUTES,
     EXT_DEVICE_ENTRY,
@@ -49,6 +50,8 @@ from fwaudit.vendors.paloalto import (
 _SIGNATURE: Final = re.compile(rb'<config\s[^>]{0,200}version="\d')
 #: Sections de premier niveau dont l'une au moins doit figurer dans une configuration PAN-OS.
 _SECTIONS: Final = (b"<devices>", b"<shared>", b"<mgt-config>")
+#: Éléments propres à Panorama : un tel export relève du parseur Panorama (ADR-0015).
+PANORAMA_MARKERS: Final = re.compile(rb"<(?:device-group|template|template-stack)>")
 _HEAD: Final = 4096
 #: Début du message de refus quand le NIR produit serait incohérent (défaut du parseur).
 INCOHERENT: Final = "configuration PAN-OS incohérente"
@@ -73,6 +76,11 @@ class DeviceDraft:
     hostname: str | None = None
 
 
+def is_panos_config(data: bytes) -> bool:
+    """Vrai si ``data`` commence comme une configuration PAN-OS (pare-feu ou Panorama)."""
+    return _SIGNATURE.search(data[:_HEAD]) is not None and any(s in data for s in _SECTIONS)
+
+
 class PanosParser:
     """Parseur PAN-OS (``running-config.xml``, pare-feu autonome, multi-vsys)."""
 
@@ -82,9 +90,8 @@ class PanosParser:
     label = "Palo Alto PAN-OS (running-config.xml)"
 
     def detect(self, data: bytes) -> bool:
-        """Reconnaît une racine ``<config version="…">`` dans les premiers octets."""
-        head = data[:_HEAD]
-        return _SIGNATURE.search(head) is not None and any(s in data for s in _SECTIONS)
+        """Reconnaît une racine ``<config version="…">`` d'un pare-feu (pas d'un Panorama)."""
+        return is_panos_config(data) and PANORAMA_MARKERS.search(data) is None
 
     def parse(self, request: ParseRequest) -> ParseResult:
         """Analyse une configuration PAN-OS.
@@ -103,8 +110,8 @@ class PanosParser:
         if not drafts:
             msg = "configuration PAN-OS sans équipement (devices/entry)"
             raise ValidationError(msg)
-        _report_rejected(state)
-        _attach_unparsed(state, drafts)
+        report_rejected(state)
+        attach_unparsed(state, lambda steps: _target(drafts, steps))
         if masked:
             state.issue(
                 Severity.INFO,
@@ -124,10 +131,10 @@ class PanosParser:
         except ValueError as error:  # filet de sécurité : jamais de NIR incohérent
             msg = f"{INCOHERENT} : {error}"
             raise ValidationError(msg) from None
-        return ParseResult(document=document, report=_report(state.issues))
+        return ParseResult(document=document, report=build_report(state.issues))
 
 
-def _report_rejected(state: ParseState) -> None:
+def report_rejected(state: ParseState) -> None:
     """Signale les entrées sans nom ou en double, conservées sans analyse."""
     for element in state.walker.rejected:
         name = element.get("name")
@@ -140,7 +147,7 @@ def _report_rejected(state: ParseState) -> None:
         )
 
 
-def _report(issues: list[ConversionIssue]) -> ConversionReport:
+def build_report(issues: list[ConversionIssue]) -> ConversionReport:
     """Rapport sans doublons (les objets partagés sont lus une fois par vsys)."""
     unique = list(dict.fromkeys(issues))
     return ConversionReport(issues=tuple(unique))
@@ -163,8 +170,8 @@ def _device(state: ParseState, root: Element, entry: Element) -> DeviceDraft:
     model = network.NetworkModel()
     network.parse_interfaces(state, entry, model)
     network.parse_routes(state, entry, model, draft.device_id)
-    _assign_network(state, draft, model, memberships, imports)
-    _assign_admin(state, root, entry, draft, network.read_management_profiles(entry))
+    assign_network(state, draft, model, memberships, imports)
+    assign_admin(state, root, entry, draft, network.read_management_profiles(entry))
     return draft
 
 
@@ -193,7 +200,7 @@ def _vsys(
     return ctx, membership, imported or []
 
 
-def _assign_network(
+def assign_network(
     state: ParseState,
     draft: DeviceDraft,
     model: network.NetworkModel,
@@ -237,7 +244,7 @@ def _ensure_interface(ctx: ContextBuilder, name: str, zone_id: str | None) -> No
         ctx.interfaces.append(network.implicit_interface(name, ctx.context_id, zone_id))
 
 
-def _assign_admin(
+def assign_admin(
     state: ParseState,
     root: Element,
     entry: Element,
@@ -270,17 +277,24 @@ def _target(drafts: list[DeviceDraft], steps: tuple[tuple[str, str | None], ...]
     return draft.contexts[0]
 
 
-def _attach_unparsed(state: ParseState, drafts: list[DeviceDraft]) -> None:
-    """Crée un bloc conservé pour chaque élément non compris, avec un résumé au rapport."""
+def attach_unparsed(
+    state: ParseState, target: Callable[[tuple[PathStep, ...]], ContextBuilder]
+) -> None:
+    """Crée un bloc conservé pour chaque élément non compris, avec un résumé au rapport.
+
+    Args:
+        state: état d'analyse (son parcours fournit les éléments non compris).
+        target: contexte qui reçoit un bloc, d'après le chemin de son parent dans le fichier.
+    """
     seen: Counter[str] = Counter()
     kinds: Counter[str] = Counter()
     for parent, child in state.walker.leftovers():
-        steps = path_steps(parent)
+        steps = path_steps(state.origin(parent))
         text = fragment(child)
         path: list[JsonValue] = [[tag, name] for tag, name in steps]
         key = json.dumps(path) + "\x1f" + hashlib.sha256(text.encode()).hexdigest()
         seen[key] += 1
-        ctx = _target(drafts, steps)
+        ctx = target(steps)
         ctx.unparsed.append(
             UnparsedBlock(
                 id=make_id("unparsed", ctx.context_id, f"{key}\x1f{seen[key]}"),

@@ -124,6 +124,10 @@ CATALOG: dict[str, dict[str, str]] = {
         "imports.stats.unparsed": "Blocs conservés sans analyse",
         "imports.download_nir": "Télécharger le NIR (JSON)",
         "imports.download_native": "Exporter la configuration régénérée",
+        "imports.native_unavailable": (
+            "Export natif indisponible pour un export de console centrale : la politique est "
+            "recomposée par pare-feu géré."
+        ),
         "imports.export_note": (
             "Export seulement : rien n'est jamais envoyé à un équipement. Les secrets ne sont pas "
             "restitués (références FWAUDIT-SECRET-REF à ressaisir)."

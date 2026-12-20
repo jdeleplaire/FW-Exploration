@@ -22,9 +22,10 @@
   </tbody>
 </table>
 <p>
-  <a href="/imports/{{ row.id }}/nir">{{ _("imports.download_nir") }}</a> ·
-  <a href="/imports/{{ row.id }}/export">{{ _("imports.download_native") }}</a>
+  <a href="/imports/{{ row.id }}/nir">{{ _("imports.download_nir") }}</a>
+  {% if native_export %}· <a href="/imports/{{ row.id }}/export">{{ _("imports.download_native") }}</a>{% endif %}
 </p>
+{% if not native_export %}<p><small>{{ _("imports.native_unavailable") }}</small></p>{% endif %}
 <p><small>{{ _("imports.export_note") }}</small></p>
 <h2>{{ _("imports.report") }} ({{ issues_total }})</h2>
 {% if issues_total > issues|length %}<p><small>{{ _("imports.truncated") }} {{ issues|length }}.</small></p>{% endif %}

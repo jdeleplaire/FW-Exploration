@@ -13,7 +13,15 @@ from fwaudit.audit.engine import evaluate
 from fwaudit.audit.loader import RulePack
 from fwaudit.model.document import NirDocument
 
-from .conftest import IMPORTED_AT, NOW, PAN_FIXTURES, parse_file, replace_context, replace_meta
+from .conftest import (
+    IMPORTED_AT,
+    NOW,
+    PAN_FIXTURES,
+    SYNTHETIC,
+    parse_file,
+    replace_context,
+    replace_meta,
+)
 
 EXPECTED_AUDIT_CASES = {
     ("ANSSI-ADM-001", "ethernet1/2"),
@@ -115,3 +123,15 @@ def test_secondary_vsys_is_not_reported_without_ntp(packs: list[RulePack]) -> No
     result = evaluate(parse_file(PAN_FIXTURES / "edge_cases.xml"), packs, now=NOW)
     ntp = [f for f in result.findings if f.rule_id == "ANSSI-ADM-003"]
     assert [f.context for f in ntp] == ["vsys1"]
+
+
+def test_panorama_export_is_audited_per_firewall(packs: list[RulePack]) -> None:
+    """Pare-feu gérés et Panorama sont audités ; un objet hérité n'est jamais « inutilisé »."""
+    document = parse_file(SYNTHETIC / "parsers" / "panorama" / "panorama.xml")
+    result = evaluate(document, packs, now=NOW)
+    found = {(f.rule_id, f.device, f.element_name) for f in result.findings}
+    assert ("ANSSI-ADM-001", "fw-site-a-01", "ethernet1/2") in found  # telnet via template
+    assert ("ANSSI-ADM-001", "SN-LAB-0002", "ethernet1/2") in found
+    assert any(device == "panorama-lab" for _, device, _ in found)
+    assert not [f for f in result.findings if f.rule_id in {"ANSSI-FLT-011", "ANSSI-FLT-012"}]
+    assert any("paloalto.panorama" in note for note in result.notes)

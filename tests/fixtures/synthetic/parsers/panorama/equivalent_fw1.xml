@@ -1,0 +1,114 @@
+<?xml version="1.0"?>
+<!-- Pare-feu autonome SYNTHÉTIQUE dont la politique est, par construction, celle que l'export
+     panorama.xml pousse sur le vsys1 du pare-feu SN-LAB-0001 (test d'équivalence, ADR-0015). -->
+<config version="11.1.0">
+  <devices>
+    <entry name="localhost.localdomain">
+      <vsys>
+        <entry name="vsys1">
+          <zone>
+            <entry name="untrust">
+              <network><layer3><member>ethernet1/1</member></layer3></network>
+            </entry>
+            <entry name="trust">
+              <network><layer3><member>ethernet1/2</member></layer3></network>
+            </entry>
+            <entry name="dmz">
+              <network><layer3><member>ethernet1/3</member></layer3></network>
+            </entry>
+          </zone>
+          <address>
+            <entry name="dns-public"><ip-netmask>203.0.113.53</ip-netmask></entry>
+            <entry name="hote-bloque"><ip-netmask>198.51.100.66</ip-netmask></entry>
+            <entry name="srv-web"><ip-netmask>192.0.2.20</ip-netmask></entry>
+            <entry name="bastion"><ip-netmask>192.0.2.30</ip-netmask></entry>
+            <entry name="net-region"><ip-netmask>192.0.2.0/25</ip-netmask></entry>
+          </address>
+          <address-group>
+            <entry name="grp-web"><static><member>srv-web</member></static></entry>
+          </address-group>
+          <service>
+            <entry name="tcp-8443">
+              <protocol><tcp><port>8443</port></tcp></protocol>
+            </entry>
+          </service>
+          <rulebase>
+            <security>
+              <rules>
+                <entry name="shared-bloque">
+                  <from><member>any</member></from>
+                  <to><member>any</member></to>
+                  <source><member>hote-bloque</member></source>
+                  <destination><member>any</member></destination>
+                  <application><member>any</member></application>
+                  <service><member>any</member></service>
+                  <action>deny</action>
+                </entry>
+                <entry name="region-web">
+                  <from><member>untrust</member></from>
+                  <to><member>dmz</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>grp-web</member></destination>
+                  <application><member>any</member></application>
+                  <service><member>service-https</member></service>
+                  <action>allow</action>
+                </entry>
+                <entry name="site-a-ssh">
+                  <from><member>trust</member></from>
+                  <to><member>dmz</member></to>
+                  <source><member>bastion</member></source>
+                  <destination><member>srv-web</member></destination>
+                  <application><member>ssh</member></application>
+                  <service><member>tcp-8443</member></service>
+                  <action>allow</action>
+                </entry>
+                <entry name="site-a-sauf-0002">
+                  <from><member>trust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>bastion</member></source>
+                  <destination><member>any</member></destination>
+                  <application><member>any</member></application>
+                  <service><member>any</member></service>
+                  <action>allow</action>
+                </entry>
+                <entry name="region-dns">
+                  <from><member>trust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>net-region</member></source>
+                  <destination><member>dns-public</member></destination>
+                  <application><member>dns</member></application>
+                  <service><member>application-default</member></service>
+                  <action>allow</action>
+                </entry>
+                <entry name="shared-refus-final">
+                  <from><member>any</member></from>
+                  <to><member>any</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>any</member></destination>
+                  <application><member>any</member></application>
+                  <service><member>any</member></service>
+                  <action>deny</action>
+                  <log-end>yes</log-end>
+                </entry>
+              </rules>
+            </security>
+            <nat>
+              <rules>
+                <entry name="dnat-web">
+                  <from><member>untrust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>203.0.113.10</member></destination>
+                  <service>service-https</service>
+                  <destination-translation>
+                    <translated-address>srv-web</translated-address>
+                  </destination-translation>
+                </entry>
+              </rules>
+            </nat>
+          </rulebase>
+        </entry>
+      </vsys>
+    </entry>
+  </devices>
+</config>
