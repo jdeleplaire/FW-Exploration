@@ -62,7 +62,8 @@ def test_audit_cases_fixture(packs: list[RulePack], audit_cases: NirDocument) ->
 def test_every_shipped_rule_is_exercised(packs: list[RulePack]) -> None:
     shipped = {r.id for p in packs for r in p.rules}
     exercised = {rule_id for rule_id, _ in EXPECTED_AUDIT_CASES}
-    assert shipped == exercised | NOT_EVALUABLE_ON_PANOS
+    fortinet = {rule_id for rule_id, _, _ in EXPECTED_FORTIGATE if rule_id.startswith("FTNT-")}
+    assert shipped == exercised | NOT_EVALUABLE_ON_PANOS | fortinet
     assert not exercised & NOT_EVALUABLE_ON_PANOS
 
 
@@ -135,3 +136,50 @@ def test_panorama_export_is_audited_per_firewall(packs: list[RulePack]) -> None:
     assert any(device == "panorama-lab" for _, device, _ in found)
     assert not [f for f in result.findings if f.rule_id in {"ANSSI-FLT-011", "ANSSI-FLT-012"}]
     assert any("paloalto.panorama" in note for note in result.notes)
+
+
+FORTINET_FIXTURES = SYNTHETIC / "parsers" / "fortinet"
+EXPECTED_FORTIGATE = {
+    ("ANSSI-ADM-001", "root", "port2"),  # telnet et http d'administration
+    ("ANSSI-ADM-002", "root", "administration"),
+    ("ANSSI-ADM-004", "root", "administration"),
+    ("ANSSI-FLT-001", "root", "tout-autorise"),
+    ("ANSSI-FLT-004", "root", "tout-autorise"),
+    ("ANSSI-FLT-005", "root", "security"),
+    ("ANSSI-FLT-006", "root", "admin-telnet"),
+    ("ANSSI-FLT-007", "root", "5"),
+    ("ANSSI-FLT-007", "root", "lan-vers-internet"),
+    ("ANSSI-FLT-007", "root", "publication-web"),
+    ("ANSSI-FLT-007", "root", "tout-autorise"),
+    ("ANSSI-FLT-008", "root", "admin-telnet"),  # plage ponctuelle échue
+    ("ANSSI-FLT-009", "root", "5"),  # masquée par « tout-autorise »
+    ("ANSSI-FLT-010", "root", "tout-autorise"),
+    ("ANSSI-FLT-011", "root", "obsolete"),
+    ("ANSSI-FLT-011", "root", "plage-dhcp"),
+    ("ANSSI-FLT-011", "root", "srv6-web"),
+    ("ANSSI-FLT-012", "root", "tcp-8443-src"),
+    ("FTNT-BP-001", "root", "publication-web"),
+    ("FTNT-BP-001", "root", "tout-autorise"),
+    ("FTNT-BP-002", "root", "admin"),
+    ("FTNT-BP-003", "root", "tout-autorise"),
+}
+
+
+def test_fortigate_fixture(packs: list[RulePack]) -> None:
+    """Sauvegarde FortiOS : packs ANSSI et Fortinet ; objets prédéfinis jamais « inutilisés »."""
+    result = evaluate(parse_file(FORTINET_FIXTURES / "fortigate.conf"), packs, now=NOW)
+    assert all(o.error is None for o in result.outcomes)
+    found = {(f.rule_id, f.context, f.element_name) for f in result.findings}
+    assert found == EXPECTED_FORTIGATE
+    assert not [f for f in result.findings if f.rule_id.startswith("PAN-")]
+
+
+def test_fortinet_secondary_vdom_has_no_global_admin_findings(packs: list[RulePack]) -> None:
+    """Administration FortiOS globale : évaluée dans le seul VDOM d'administration."""
+    result = evaluate(parse_file(FORTINET_FIXTURES / "multi_vdom.conf"), packs, now=NOW)
+    admin = [f for f in result.findings if f.rule_id.startswith(("ANSSI-ADM", "ANSSI-LOG"))]
+    assert admin
+    assert {f.context for f in admin} == {"root"}
+    found = {(f.rule_id, f.context, f.element_name) for f in result.findings}
+    assert ("ANSSI-FLT-011", "client-a", "joker") in found
+    assert ("FTNT-BP-003", "client-a", "vers-sdwan") in found

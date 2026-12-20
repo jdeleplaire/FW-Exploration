@@ -8,7 +8,7 @@ configuration de pare-feu.
 | Console | Disponible | Décision |
 |---|---|---|
 | Palo Alto Panorama | phase 5.1 | ADR-0015 |
-| Fortinet FortiManager | sous-phase 5.2 (prévue) | — |
+| Fortinet FortiManager | phase 5.2 | ADR-0016 (à valider) |
 | Check Point (serveur de management, multi-domaine) | sous-phase 5.3 (prévue) | — |
 | Cisco FMC | sous-phase 5.4 (prévue) | — |
 
@@ -49,3 +49,34 @@ NIR ; le fichier d'origine est conservé chiffré.
 Les points de structure à confirmer sur un export réel sont listés dans l'ADR-0015 (« Points à
 vérifier »). Ne commitez jamais un export réel : les jeux d'essai sont synthétiques
 (`tests/fixtures/synthetic/`).
+
+## FortiManager
+
+### Exporter
+FortiManager n'est pas lu en tant que tel : l'import porte sur la **révision de configuration de
+chaque équipement géré**, c'est-à-dire la configuration réellement installée sur le FortiGate.
+Téléchargez-la depuis l'historique des révisions de l'équipement (dans les versions récentes :
+**Device Manager**, sélection de l'équipement, **Revision History**, puis téléchargement ;
+l'intitulé exact varie selon la version, à vérifier sur la vôtre). Le fichier est une sauvegarde
+FortiOS en texte, qui commence par `#config-version=`. Une sauvegarde prise directement sur le
+FortiGate (**sans chiffrement**) convient aussi.
+
+Les secrets (`ENC …`, clés pré-partagées, communautés SNMP…) sont remplacés par une empreinte non
+réversible dès l'analyse ; le fichier d'origine est conservé chiffré.
+
+### Ce que produit l'import
+- Un équipement par fichier, avec un contexte par VDOM (un seul contexte `root` sans VDOM).
+- Pour chaque VDOM : objets, politique (refus implicite final), NAT (VIP `static-nat` et NAT de
+  règle), routes statiques ; l'administration globale (comptes, NTP, SNMP, syslog, bannière).
+- Si l'équipement déclare une gestion centrale (`config system central-management`,
+  `set type fortimanager`), le rapport d'analyse le signale : les corrections devront être
+  appliquées depuis FortiManager pour ne pas être écrasées.
+- L'export natif régénère une sauvegarde FortiOS (aller-retour vérifié sur les jeux d'essai).
+
+### Limites à connaître
+- Un **ADOM** complet ou un paquet de politique non installé ne sont pas importés : un fichier par
+  équipement.
+- Les VIP autres que `static-nat`, le VPN, le routage dynamique et la haute disponibilité sont
+  conservés tels quels, sans être audités.
+- Les points à confirmer sur une sauvegarde réelle sont listés dans l'ADR-0016 (« Points à
+  vérifier »).

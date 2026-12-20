@@ -96,8 +96,10 @@ def test_policies(fortigate: ParseResult) -> None:
     assert not nat.log.at_start
     assert nat.vendor_extensions[ft.EXT_NAT] is True
     assert nat.vendor_extensions[ft.EXT_SETTINGS] == {
-        "uuid": ["11111111-2222-3333-4444-555555555555"]
+        "uuid": ["11111111-2222-3333-4444-555555555555"],
+        "ssl-ssh-profile": ["certificate-inspection"],  # n'est pas un profil de filtrage
     }
+    assert len(nat.profile_ids) == 1  # av-profile seul
     assert nat.sources != "any"
     assert nat.destinations == "any"  # « all » prédéfini : toute la famille d'adresses
     assert rules["publication-web"].log.at_start

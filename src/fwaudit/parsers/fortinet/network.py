@@ -27,7 +27,7 @@ from fwaudit.vendors.fortinet import (
 from fwaudit.vendors.fortinet_cli import Node
 
 #: Adresse « non configurée » d'une interface ou d'une passerelle.
-UNSET_ADDRESSES = frozenset({"0.0.0.0", "::"})  # noqa: S104 - comparaison, aucune écoute
+UNSET_ADDRESSES = frozenset({"0.0.0.0", "::"})  # noqa: S104  # nosec B104 - comparaison, aucune écoute
 
 
 @dataclass

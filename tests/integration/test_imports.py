@@ -345,3 +345,41 @@ def test_panorama_export_import_and_audit(
     _work(settings)
     page = client.get(audit.headers["location"]).text
     assert "fw-site-a-01" in page and "panorama-lab" in page
+
+
+FORTIGATE = Path("tests/fixtures/synthetic/parsers/fortinet/fortigate.conf").read_bytes()
+
+
+def test_fortios_backup_import_export_and_audit(
+    client: TestClient,
+    db: Session,
+    clock: FixedClock,
+    settings: Settings,
+    tree: dict[str, Perimeter],
+) -> None:
+    """Une sauvegarde FortiOS s'importe, s'exporte en natif (secrets masqués) et s'audite."""
+    make_user(db, "auditeur", role=Role.AUDITOR, perimeter_id=tree["a"].id)
+    db.commit()
+    csrf = _web_login(client, clock, "auditeur")
+    files = {"file": ("fortigate.conf", FORTIGATE, "text/plain")}
+    form = {"perimeter_id": str(tree["a"].id), "csrf_token": csrf}
+    location = client.post("/imports", data=form, files=files).headers["location"]
+    import_id = int(location.rsplit("/", 1)[1])
+    _work(settings)
+    row = db.get(ConfigImportRow, import_id)
+    assert row is not None
+    db.refresh(row)
+    assert (row.status, row.parser, row.vendor) == ("succeeded", "fortinet.fortios", "fortinet")
+    exported = client.get(f"{location}/export")
+    assert exported.status_code == 200
+    assert exported.text.startswith("#config-version=FGT60F-7.4.4")
+    assert "NotARealHashValue" not in exported.text
+    assert "FWAUDIT-SECRET-REF:" in exported.text
+
+    audit = client.post(
+        f"{location}/audits", data={"csrf_token": csrf, "packs": ["anssi", "fortinet"]}
+    )
+    assert audit.status_code == 303
+    _work(settings)
+    page = client.get(audit.headers["location"]).text
+    assert "FTNT-BP-002" in page and "tout-autorise" in page

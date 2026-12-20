@@ -1,0 +1,26 @@
+id: FTNT-BP-001
+title: Politique d'autorisation sans inspection (profils de sécurité)
+description: >-
+  Le trafic autorisé n'est inspecté par aucun profil (antivirus, filtrage web, IPS, contrôle
+  applicatif) : les menaces véhiculées par des flux légitimes ne sont pas bloquées.
+referential: fortinet
+reference:
+  document: "FortiOS Administration Guide — Security profiles"
+  version: "FortiOS 7.4"
+  section: "Applying security profiles to firewall policies"
+reference_a_verifier: true
+severity: medium
+vendors: [fortinet]
+condition:
+  subject: security_rule
+  match:
+    all:
+      - {fact: enabled, is: true}
+      - {fact: action, eq: allow}
+      - {fact: has_profiles, is: false}
+message: "La politique « {name} » autorise du trafic sans profil de sécurité."
+remediation:
+  generic: Associer des profils de sécurité à la règle.
+  fortinet: >-
+    Activer l'inspection (« set utm-status enable ») et associer les profils adaptés
+    (antivirus, filtrage web, IPS, contrôle applicatif) dans la politique.

@@ -85,7 +85,7 @@ def test_audit_pipeline_end_to_end(world: World) -> None:
     row = svc.create(config_import.id)
     db.commit()
     assert row.status == "queued"
-    assert row.packs == {"requested": {"anssi": "1.0.0", "paloalto": "1.0.0"}}
+    assert row.packs == {"requested": {"anssi": "1.0.0", "fortinet": "1.0.0", "paloalto": "1.0.0"}}
     job = db.get(JobRow, row.job_id)
     assert job is not None and job.kind == AUDIT_JOB
     assert job.perimeter_id == world.tree["a_site"].id
@@ -266,7 +266,7 @@ def test_api_audits(client: TestClient, world: World) -> None:
     _work(world.settings)
 
     packs = client.get("/api/v1/audit-packs").json()
-    assert [p["id"] for p in packs] == ["anssi", "paloalto"]
+    assert [p["id"] for p in packs] == ["anssi", "fortinet", "paloalto"]
     url = f"/api/v1/imports/{import_id}/audits"
     assert client.post(url, json={}).status_code == 400  # en-tête CSRF absent
     assert client.post(url, json={"packs": ["x"], "extra": 1}, headers=headers).status_code == 400

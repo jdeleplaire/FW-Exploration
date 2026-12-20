@@ -85,7 +85,9 @@ CANONICAL_ACTIONS: Final[dict[Action, str]] = {
 PORT_PROTOCOLS: Final[dict[str, int]] = {"tcp": 6, "udp": 17, "sctp": 132}
 PROTOCOL_NAMES: Final[dict[int, str]] = {number: name for name, number in PORT_PROTOCOLS.items()}
 
-#: Types de profils de sécurité cités par une politique (réglage → type).
+#: Types de profils de sécurité cités par une politique (réglage → type). Le profil
+#: d'inspection SSL (``ssl-ssh-profile``, souvent ``no-inspection``) n'en fait pas partie : il ne
+#: filtre rien seul ; il reste conservé tel quel dans les réglages de la politique.
 PROFILE_SETTINGS: Final = (
     "av-profile",
     "webfilter-profile",
@@ -94,7 +96,6 @@ PROFILE_SETTINGS: Final = (
     "ips-sensor",
     "application-list",
     "file-filter-profile",
-    "ssl-ssh-profile",
     "profile-group",
 )
 

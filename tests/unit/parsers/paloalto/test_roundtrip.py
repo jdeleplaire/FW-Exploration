@@ -52,6 +52,24 @@ def test_rendered_file_keeps_secret_markers_only() -> None:
     assert rendered.count("FWAUDIT-SECRET-REF:") == 4
 
 
+def test_virtual_router_without_routes_is_kept() -> None:
+    """Un routeur virtuel sans route, même en double, survit à l'aller-retour.
+
+    Régression trouvée par mutation : l'entrée vide était lue sans rien produire, et son doublon
+    disparaissait au second passage.
+    """
+    root = xml.parse_bytes((FIXTURES / "single_vsys.xml").read_bytes())
+    xml.strip_whitespace(root)
+    table = next(root.iter("routing-table"))
+    router = table.getparent()
+    assert router is not None
+    router.remove(table)
+    router.addnext(copy.deepcopy(router))
+    first, second, rendered = roundtrip(xml.to_text(root).encode())
+    assert nir_equivalent(first.document, second.document)
+    assert rendered.count(f'<entry name="{router.get("name")}"/>') == 2
+
+
 MUTATED_TEXTS = ["any", "", "x y", "0", "65536", "yes", "no", "192.0.2.5", "2001:db8::/129"]
 
 

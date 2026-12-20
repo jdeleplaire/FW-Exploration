@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from fwaudit.vendors import paloalto
+from fwaudit.vendors import fortinet, paloalto
 
 # Extension → origine neutre, par ordre de priorité.
 _ORIGIN_FLAGS: tuple[tuple[str, str], ...] = (
@@ -22,6 +22,11 @@ _ORIGIN_FLAGS: tuple[tuple[str, str], ...] = (
     # Objet poussé par une console centrale (Panorama) : son usage ne se juge pas sur un seul
     # pare-feu (ADR-0015).
     (paloalto.EXT_PANORAMA, "inherited"),
+    # FortiOS (ADR-0016) : objets par défaut, éléments implicites (zone d'interface, adresse
+    # interne d'une IP virtuelle, protocole d'un service composite) et noms non résolus.
+    (fortinet.EXT_PREDEFINED, "predefined"),
+    (fortinet.EXT_IMPLICIT, "implicit"),
+    (fortinet.EXT_UNRESOLVED, "unresolved"),
 )
 _SHARED: tuple[tuple[str, object], ...] = ((paloalto.EXT_SCOPE, paloalto.SHARED),)
 # Extensions signalant que les services du NIR ne sont qu'une approximation.
@@ -30,7 +35,7 @@ _APPROXIMATE_SERVICES: frozenset[str] = frozenset({paloalto.EXT_SERVICE})
 # signifie pas « absent de la configuration », le fait vaut donc « inconnu ».
 # Accès d'administration ne portant que les services d'interface (contextes secondaires) : les
 # paramètres globaux (NTP, SNMP, comptes…) sont dans le premier contexte.
-_SERVICES_ONLY: frozenset[str] = frozenset({paloalto.EXT_SERVICES_ONLY})
+_SERVICES_ONLY: frozenset[str] = frozenset({paloalto.EXT_SERVICES_ONLY, fortinet.EXT_SERVICES_ONLY})
 GLOBAL_ADMIN_FACTS: frozenset[str] = frozenset(
     {
         "ntp_count",

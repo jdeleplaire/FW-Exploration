@@ -103,6 +103,20 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
   - guide « Importer l'export d'une console centrale » ;
   - fixtures synthétiques `tests/fixtures/synthetic/parsers/panorama/` et test d'équivalence avec
     un pare-feu autonome de même contenu ; tests de robustesse par mutation.
+- Phase 5.2 — FortiOS et FortiManager (ADR-0016, à valider) :
+  - détection et parseur de la sauvegarde CLI FortiOS 7.2 à 7.6 (avec ou sans VDOM) vers le NIR :
+    interfaces, zones, adresses v4/v6 et groupes, services et groupes, horaires, politique,
+    VIP `static-nat` et NAT de règle, pools d'adresses, routes statiques, administration ;
+  - lecteur et écrivain CLI partagés (`vendors/fortinet_cli.py`), profondeur bornée, erreurs
+    d'analyse explicites ; secrets remplacés par une empreinte dès l'analyse ;
+  - renderer FortiOS : régénération d'une sauvegarde, réinsertion des blocs non analysés dans
+    l'ordre du document, aller-retour équivalent et stable sur trois fixtures synthétiques et sous
+    mutations (Hypothesis) ; conversion Palo Alto → Fortinet par le NIR ;
+  - FortiManager : import de la révision de configuration de chaque équipement géré ; gestion
+    centrale relevée et signalée ;
+  - pack d'audit `rules/fortinet` 1.0.0 (trois règles, `reference_a_verifier: true`) et indices
+    d'origine des objets Fortinet pour l'audit ;
+  - guide « Importer l'export d'une console centrale » : section FortiManager.
 - Guide de déploiement en lab : procédure de mise à jour (§ 6), en Docker Compose et en systemd, avec
   sauvegarde préalable, contrôles et retour arrière.
 - Guide de déploiement en lab : désinstallation et remise à zéro (§ 7), en Docker Compose et en
@@ -110,6 +124,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 
 ### Modifié
 - Périmètre v1 : Panorama y entre (prévu en v1.1), à la demande du responsable du projet.
+- Périmètre v1 : FortiManager couvert par import de la révision de chaque équipement géré.
 - Constante `paloalto.services_only` déplacée dans `vendors/paloalto.py` (partagée avec l'audit).
 - Tests d'intégration : fixtures `tree` et `client` mutualisées dans `conftest.py`.
 - Guide de déploiement en lab (`docs/guides/deploiement-lab.md`) ; Compose : sonde HTTP désactivée
@@ -129,6 +144,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 - Hook anti-données réelles : détection des adresses IPv6 hors plage de documentation.
 
 ### Corrigé
+- Parseur PAN-OS : un routeur virtuel sans route lue disparaissait sans être signalé (et son doublon à l'aller-retour) ; il est désormais conservé comme bloc non analysé. Trouvé par les tests de mutation.
 - Guide de déploiement en lab : sauvegarde par `docker compose exec` sans l'option `-T`, qui pouvait corrompre le fichier binaire produit par `pg_dump`.
 - Connexion impossible depuis un navigateur (« Origine refusée. ») : `Referrer-Policy: no-referrer` fait envoyer `Origin: null` sur les POST de formulaire, que le contrôle d'origine refuse. Politique passée à `same-origin` ; message 403 désormais servi en UTF-8.
 - Lab Docker : la configuration nginx n'était pas versionnée (motif `*.conf` de `.gitignore`), d'où l'échec du montage au démarrage. Fichier renommé `deploy/nginx/fwaudit.nginx`, test vérifiant que chaque fichier monté par Compose existe et est versionné.
