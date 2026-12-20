@@ -1,0 +1,117 @@
+"""Constats attendus des packs livrés sur les fixtures synthétiques.
+
+Chaque règle livrée doit être vérifiée par au moins un cas : sur la fixture d'audit PAN-OS, ou,
+pour les règles qu'un import PAN-OS ne permet pas d'évaluer (faits non modélisés par le parseur),
+sur un NIR modifié à la main.
+"""
+
+from datetime import timedelta
+
+import pytest
+
+from fwaudit.audit.engine import evaluate
+from fwaudit.audit.loader import RulePack
+from fwaudit.model.document import NirDocument
+
+from .conftest import IMPORTED_AT, NOW, PAN_FIXTURES, parse_file, replace_context, replace_meta
+
+EXPECTED_AUDIT_CASES = {
+    ("ANSSI-ADM-001", "ethernet1/2"),
+    ("ANSSI-ADM-002", "administration"),
+    ("ANSSI-ADM-003", "administration"),
+    ("ANSSI-FLT-001", "tout-ouvert"),
+    ("ANSSI-FLT-002", "web-tous-ports"),
+    ("ANSSI-FLT-003", "https-partout"),
+    ("ANSSI-FLT-004", "tout-ouvert"),
+    ("ANSSI-FLT-005", "security"),
+    ("ANSSI-FLT-006", "ancienne-regle"),
+    ("ANSSI-FLT-007", "tout-ouvert"),
+    ("ANSSI-FLT-009", "regle-masquee"),
+    ("ANSSI-FLT-010", "smb-entrant"),
+    ("ANSSI-FLT-010", "tout-ouvert"),
+    ("ANSSI-FLT-011", "adresse-inutilisee"),
+    ("ANSSI-FLT-012", "service-inutilise"),
+    ("PAN-BP-001", "tout-ouvert"),
+    ("PAN-BP-002", "tout-ouvert"),
+    ("PAN-BP-003", "web-tous-ports"),
+    ("PAN-BP-004", "admin"),
+    ("PAN-BP-005", "tout-ouvert"),
+}
+# Non évaluables sur un import PAN-OS (dates des plages horaires, AAA et syslog non modélisés).
+NOT_EVALUABLE_ON_PANOS = {"ANSSI-FLT-008", "ANSSI-ADM-004", "ANSSI-LOG-001"}
+
+
+def findings(document: NirDocument, packs: list[RulePack]) -> set[tuple[str, str]]:
+    result = evaluate(document, packs, now=NOW)
+    assert all(o.error is None for o in result.outcomes)
+    return {(f.rule_id, f.element_name) for f in result.findings}
+
+
+def test_audit_cases_fixture(packs: list[RulePack], audit_cases: NirDocument) -> None:
+    assert findings(audit_cases, packs) == EXPECTED_AUDIT_CASES
+
+
+def test_every_shipped_rule_is_exercised(packs: list[RulePack]) -> None:
+    shipped = {r.id for p in packs for r in p.rules}
+    exercised = {rule_id for rule_id, _ in EXPECTED_AUDIT_CASES}
+    assert shipped == exercised | NOT_EVALUABLE_ON_PANOS
+    assert not exercised & NOT_EVALUABLE_ON_PANOS
+
+
+def test_rules_not_evaluable_on_panos(packs: list[RulePack], audit_cases: NirDocument) -> None:
+    """Avec un parseur qui modélise AAA, syslog et dates de plages, ces règles se déclenchent."""
+    document = replace_meta(parse_file(PAN_FIXTURES / "multi_vsys.xml"), parser="synthetic")
+    context = next(c for c in document.devices[0].contexts if c.name == "vsys1")
+    schedules = tuple(
+        s.model_copy(update={"end": IMPORTED_AT - timedelta(days=30)}) for s in context.schedules
+    )
+    document = replace_context(document, "vsys1", schedules=schedules)
+    found = findings(document, packs)
+    assert ("ANSSI-FLT-008", "admin-interne") in found
+    assert ("ANSSI-ADM-004", "administration") in found
+    assert ("ANSSI-LOG-001", "administration") in found
+    assert not {r for r, _ in findings(audit_cases, packs)} & NOT_EVALUABLE_ON_PANOS
+
+
+@pytest.mark.parametrize(
+    ("fixture", "expected"),
+    [
+        (
+            "multi_vsys.xml",
+            {
+                ("PAN-BP-004", "admin"),
+                ("ANSSI-ADM-002", "administration"),
+                ("ANSSI-FLT-005", "security"),
+                ("ANSSI-FLT-006", "dns-sortant"),
+                ("ANSSI-FLT-007", "admin-interne"),
+                ("ANSSI-FLT-007", "rejet-final"),
+                ("ANSSI-FLT-007", "lab-dns"),
+                ("ANSSI-FLT-011", "grp-dynamique"),
+                ("ANSSI-FLT-011", "impairs"),
+                ("ANSSI-FLT-011", "lan-mal-ecrit"),
+                ("ANSSI-FLT-011", "site-mise-a-jour"),
+            },
+        ),
+        (
+            "single_vsys.xml",
+            {
+                ("ANSSI-ADM-003", "administration"),
+                ("ANSSI-FLT-005", "security"),
+                ("ANSSI-FLT-007", "snmp-supervision"),
+                ("ANSSI-FLT-007", "zone-fantome"),
+                ("ANSSI-FLT-012", "sg-vide-ref"),
+            },
+        ),
+    ],
+)
+def test_parser_fixtures(
+    packs: list[RulePack], fixture: str, expected: set[tuple[str, str]]
+) -> None:
+    assert findings(parse_file(PAN_FIXTURES / fixture), packs) == expected
+
+
+def test_secondary_vsys_is_not_reported_without_ntp(packs: list[RulePack]) -> None:
+    """Régression : l'administration globale PAN-OS n'est décrite que dans le premier vsys."""
+    result = evaluate(parse_file(PAN_FIXTURES / "edge_cases.xml"), packs, now=NOW)
+    ntp = [f for f in result.findings if f.rule_id == "ANSSI-ADM-003"]
+    assert [f.context for f in ntp] == ["vsys1"]

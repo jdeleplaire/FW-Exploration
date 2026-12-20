@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}{{ _("audits.detail") }} {{ row.id }}{% endblock %}
+{% block content %}
+<h1>{{ _("audits.detail") }} n° {{ row.id }}</h1>
+<dl class="facts">
+  <dt>{{ _("audits.import") }}</dt><dd><a href="/imports/{{ row.import_id }}">n° {{ row.import_id }} — {{ row.config_import.filename }}</a></dd>
+  <dt>{{ _("imports.perimeter") }}</dt><dd>{{ row.config_import.perimeter.name }}</dd>
+  <dt>{{ _("audits.requested") }}</dt><dd>{{ row.created_at.strftime("%Y-%m-%d %H:%M:%S") }}</dd>
+  <dt>{{ _("audits.packs") }}</dt><dd>{% for id, version in row.packs.get("requested", {}).items() %}{{ id }} {{ version }}{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+  <dt>{{ _("imports.status") }}</dt><dd class="status-{{ row.status }}">{{ _("audits.status." ~ row.status) }}{% if row.status == "queued" and job_state %} ({{ _("imports.job." ~ job_state) }}){% endif %}</dd>
+  {% if row.error %}<dt>{{ _("imports.error") }}</dt><dd>{{ row.error }}</dd>{% endif %}
+</dl>
+{% if row.status == "queued" %}<p class="alert notice" role="status">{{ _("audits.pending") }} <a href="/audits/{{ row.id }}">{{ _("imports.refresh") }}</a></p>{% endif %}
+{% if view %}
+{% set r = view.result %}
+{% if can_export %}
+<p>{{ _("audits.downloads") }} :
+{% for f in formats %}<a href="/audits/{{ row.id }}/report?format={{ f.value }}">{{ f.value | upper }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
+</p>
+{% endif %}
+<h2>{{ _("audits.summary") }}</h2>
+<table>
+  <thead><tr>{% for sev, label, count in view.summary %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+  <tbody><tr>{% for sev, label, count in view.summary %}<td class="audit-{{ sev.value }}">{{ count }}</td>{% endfor %}</tr></tbody>
+</table>
+<p>{{ view.counts.applicable }} {{ _("audits.rules") }}, {{ view.counts.with_findings }} {{ _("audits.with_findings") }}{% if view.counts.errors %}, <strong>{{ view.counts.errors }} {{ _("audits.errors") }}</strong>{% endif %}.</p>
+{% if view.errors or r.notes or view.to_verify %}
+<h2>{{ _("audits.warnings") }}</h2>
+{% if view.errors %}
+<div class="alert error"><p>{{ _("audits.rule_errors") }}</p>
+<ul>{% for o in view.errors %}<li><code>{{ o.rule_id }}</code> : {{ o.error }}</li>{% endfor %}</ul></div>
+{% endif %}
+{% if r.notes %}
+<div class="alert warning"><p>{{ _("audits.coverage") }}</p>
+<ul>{% for note in r.notes %}<li>{{ note }}</li>{% endfor %}</ul></div>
+{% endif %}
+{% if view.to_verify %}
+<div class="alert warning"><p>{{ _("audits.to_verify") }}</p>
+<ul>{% for rule_id, title in view.to_verify %}<li><code>{{ rule_id }}</code> — {{ title }}</li>{% endfor %}</ul></div>
+{% endif %}
+{% endif %}
+<h2>{{ _("audits.findings") }} ({{ r.findings | length }})</h2>
+{% if r.findings | length > max_findings %}<p><small>{{ _("audits.truncated") }} {{ max_findings }}.</small></p>{% endif %}
+{% if r.findings %}
+<table>
+  <thead><tr><th>{{ _("imports.severity") }}</th><th>{{ _("audits.rule") }}</th><th>{{ _("audits.element") }}</th><th>{{ _("audits.message") }}</th><th>{{ _("audits.reference") }}</th><th>{{ _("audits.remediation") }}</th></tr></thead>
+  <tbody>
+  {% for f in r.findings[:max_findings] %}
+    <tr>
+      <td class="audit-{{ f.severity.value }}">{{ _("audit_severity." ~ f.severity.value) }}</td>
+      <td><code>{{ f.rule_id }}</code><br>{{ f.title }}</td>
+      <td>{{ f.device }} / {{ f.context }} / {{ f.element_name }}</td>
+      <td>{{ f.message }}</td>
+      <td>{{ f.reference.document }}{% if f.reference.section %}, {{ f.reference.section }}{% endif %}{% if f.reference_a_verifier %} <span class="verify">({{ _("audits.verify") }})</span>{% endif %}</td>
+      <td>{{ f.remediation }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>{{ _("audits.no_findings") }}</p>
+{% endif %}
+{% endif %}
+<p><a href="/imports/{{ row.import_id }}#audits">{{ _("audits.back") }}</a></p>
+{% endblock %}

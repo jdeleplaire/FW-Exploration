@@ -203,3 +203,32 @@ class ConfigImportRow(Base):
     updated_at: Mapped[datetime]
 
     perimeter: Mapped[Perimeter] = relationship(lazy="joined")
+
+
+class AuditRunRow(Base):
+    """Audit d'un import par des packs de règles : résultat complet en JSON (phase 4).
+
+    Le résultat (:class:`fwaudit.audit.result.AuditResult`) est revalidé à chaque lecture ; la
+    synthèse par sévérité est dupliquée dans ``summary`` pour les listes. Un audit disparaît avec
+    son import.
+    """
+
+    __tablename__ = "audit_runs"
+    __table_args__ = (
+        Index("ix_audit_runs_import", "import_id", "created_at"),
+        CheckConstraint("status IN ('queued', 'succeeded', 'failed')", name="ck_audit_runs_status"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    import_id: Mapped[int] = mapped_column(ForeignKey("config_imports.id", ondelete="CASCADE"))
+    requested_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(16), default="queued")
+    packs: Mapped[dict[str, Any]]
+    result: Mapped[dict[str, Any] | None]
+    summary: Mapped[dict[str, Any] | None]
+    error: Mapped[str | None] = mapped_column(Text)
+    job_id: Mapped[int | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime]
+    updated_at: Mapped[datetime]
+
+    config_import: Mapped[ConfigImportRow] = relationship(lazy="joined")

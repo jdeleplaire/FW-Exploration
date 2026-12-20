@@ -24,6 +24,8 @@ RUN bash /usr/local/sbin/build-rootfs.sh /rootfs
 
 FROM scratch AS runtime
 COPY --from=build /rootfs /
+# Packs de règles d'audit (YAML, lecture seule pour l'utilisateur applicatif).
+COPY rules /opt/fwaudit/rules
 ENV PATH=/opt/fwaudit/bin:/usr/local/bin \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

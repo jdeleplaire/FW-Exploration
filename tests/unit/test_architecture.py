@@ -72,3 +72,49 @@ def test_parsers_and_renderers_only_meet_through_the_nir() -> None:
         if package == "renderers" and any(n.startswith("fwaudit.parsers") for n in imported):
             problems.append(str(path))
     assert problems == []
+
+
+# Le domaine (NIR, audit, durcissement) ne dépend ni de la base ni du web (§9, architecture
+# hexagonale) : il reste testable et réutilisable seul.
+DOMAIN_PACKAGES = {"model", "audit", "hardening", "reports"}
+INFRASTRUCTURE = (
+    "fwaudit.db",
+    "fwaudit.web",
+    "fwaudit.api",
+    "fwaudit.imports",
+    "fwaudit.cli",
+    "sqlalchemy",
+    "fastapi",
+    "starlette",
+    "psycopg",
+)
+UNSAFE_YAML = {"load", "load_all", "unsafe_load", "unsafe_load_all", "full_load", "full_load_all"}
+UNSAFE_YAML |= {"Loader", "UnsafeLoader", "FullLoader", "add_constructor", "add_multi_constructor"}
+
+
+def test_domain_does_not_depend_on_infrastructure() -> None:
+    problems = [
+        f"{path.relative_to(SRC).as_posix()} → {name}"
+        for path, tree in _modules()
+        if path.relative_to(SRC).parts[0] in DOMAIN_PACKAGES
+        for name in _imported(tree)
+        if name.startswith(INFRASTRUCTURE)
+    ]
+    assert problems == []
+
+
+def test_yaml_is_only_read_with_safe_load() -> None:
+    """Le chargeur YAML complet construit des objets Python arbitraires : seul ``safe_load``."""
+    problems: list[str] = []
+    for path, tree in _modules():
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Attribute)
+                and isinstance(node.value, ast.Name)
+                and node.value.id == "yaml"
+                and node.attr in UNSAFE_YAML
+            ):
+                problems.append(f"{path}:{node.lineno}: yaml.{node.attr}")
+            if isinstance(node, ast.ImportFrom) and node.module == "yaml":
+                problems.append(f"{path}:{node.lineno}: from yaml import …")
+    assert problems == []

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+{% set r = view.result %}
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ view.info.title }}</title>
+<style>
+body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 70rem; color: #1b1b1b; line-height: 1.45; padding: 0 1rem; }
+h1 { margin-bottom: .25rem; }
+h2 { border-bottom: 2px solid #ccc; padding-bottom: .25rem; margin-top: 2.5rem; }
+table { border-collapse: collapse; width: 100%; margin: .75rem 0; }
+th, td { border: 1px solid #ccc; padding: .35rem .5rem; text-align: left; vertical-align: top; }
+th { background: #f2f2f2; }
+dl.meta { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1rem; }
+dl.meta dt { font-weight: 600; }
+dl.meta dd { margin: 0; overflow-wrap: anywhere; }
+.sev { display: inline-block; min-width: 6.5rem; padding: .1rem .4rem; border-radius: .25rem; font-weight: 600; color: #fff; text-align: center; }
+.sev-critical { background: #7f1d1d; }
+.sev-high { background: #b91c1c; }
+.sev-medium { background: #b45309; }
+.sev-low { background: #1d4ed8; }
+.sev-info { background: #4b5563; }
+.finding { border: 1px solid #ccc; border-left-width: 6px; border-radius: .25rem; padding: .5rem 1rem; margin: 1rem 0; break-inside: avoid; }
+.finding-critical { border-left-color: #7f1d1d; }
+.finding-high { border-left-color: #b91c1c; }
+.finding-medium { border-left-color: #b45309; }
+.finding-low { border-left-color: #1d4ed8; }
+.finding-info { border-left-color: #4b5563; }
+.finding h3 { margin: .25rem 0 .5rem; font-size: 1.05rem; }
+.verify { background: #fef3c7; color: #78350f; padding: 0 .3rem; border-radius: .2rem; font-size: .9em; }
+.warning { background: #fef3c7; border: 1px solid #f59e0b; padding: .5rem 1rem; border-radius: .25rem; }
+.error { background: #fee2e2; border: 1px solid #b91c1c; padding: .5rem 1rem; border-radius: .25rem; }
+code { overflow-wrap: anywhere; }
+footer { margin-top: 3rem; color: #555; font-size: .9em; }
+@media print { body { margin: 0; max-width: none; } h2 { break-after: avoid; } }
+</style>
+</head>
+<body>
+<header>
+<h1>{{ view.info.title }}</h1>
+<p>Fichier audité : <strong>{{ view.info.source_name }}</strong></p>
+</header>
+
+<section>
+<h2>Contexte</h2>
+<dl class="meta">
+<dt>Empreinte SHA-256</dt><dd><code>{{ r.document.file_sha256 }}</code></dd>
+<dt>Constructeur</dt><dd>{{ r.document.vendor }}</dd>
+<dt>Équipements</dt><dd>{{ r.document.devices | join(", ") }}</dd>
+<dt>Analyseur</dt><dd>{{ r.document.parser }} {{ r.document.parser_version }}</dd>
+<dt>Importé le</dt><dd>{{ timestamp(r.document.imported_at) }}</dd>
+<dt>Audité le</dt><dd>{{ timestamp(r.evaluated_at) }} (moteur {{ r.engine_version }})</dd>
+<dt>Packs de règles</dt><dd>{% for p in r.packs %}{{ p.id }} {{ p.version }} ({{ p.title }}){% if not loop.last %}, {% endif %}{% endfor %}</dd>
+<dt>Rapport généré</dt><dd>{{ timestamp(view.info.generated_at) }} par {{ view.info.generated_by }}</dd>
+</dl>
+</section>
+
+<section>
+<h2>Synthèse</h2>
+<table>
+<thead><tr>{% for sev, label, count in view.summary %}<th>{{ label }}</th>{% endfor %}<th>Total</th></tr></thead>
+<tbody><tr>{% for sev, label, count in view.summary %}<td><span class="sev sev-{{ sev.value }}">{{ count }}</span></td>{% endfor %}<td>{{ r.findings | length }}</td></tr></tbody>
+</table>
+<p>{{ view.counts.total }} règles, dont {{ view.counts.applicable }} applicables à ce document ;
+{{ view.counts.with_findings }} ont produit au moins un constat{% if view.counts.errors %}, <strong>{{ view.counts.errors }} en erreur</strong>{% endif %}.</p>
+</section>
+
+{% if view.to_verify or r.notes or view.errors %}
+<section>
+<h2>Avertissements</h2>
+{% if view.errors %}
+<div class="error">
+<p><strong>Règles non évaluées (erreur)</strong> : leurs constats éventuels manquent à ce rapport.</p>
+<ul>{% for o in view.errors %}<li><code>{{ o.rule_id }}</code> — {{ o.title }} : {{ o.error }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% if r.notes %}
+<div class="warning">
+<p><strong>Couverture de l'analyse</strong> : certains points n'ont pas pu être examinés ; les règles qui en dépendent n'ont produit aucun constat à leur sujet.</p>
+<ul>{% for note in r.notes %}<li>{{ note }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% if view.to_verify %}
+<div class="warning">
+<p><strong>Références à vérifier</strong> : la référence exacte (document, section) de ces règles n'a pas encore été confirmée sur le document source.</p>
+<ul>{% for rule_id, title in view.to_verify %}<li><code>{{ rule_id }}</code> — {{ title }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+</section>
+{% endif %}
+
+<section>
+<h2>Constats ({{ r.findings | length }})</h2>
+{% for f in r.findings %}
+<article class="finding finding-{{ f.severity.value }}">
+<h3><span class="sev sev-{{ f.severity.value }}">{{ severity_label(f.severity) }}</span> <code>{{ f.rule_id }}</code> — {{ f.title }}</h3>
+<p>{{ f.message }}</p>
+<dl class="meta">
+<dt>Élément</dt><dd>{{ location(f) }} <small>({{ f.subject.value }})</small></dd>
+<dt>Référence</dt><dd>{{ reference_text(f.reference) }}{% if f.reference_a_verifier %} <span class="verify">{{ TO_VERIFY }}</span>{% endif %}</dd>
+<dt>Remédiation</dt><dd>{{ f.remediation }}</dd>
+</dl>
+</article>
+{% else %}
+<p>Aucun constat.</p>
+{% endfor %}
+</section>
+
+<section>
+<h2>Bilan par règle</h2>
+<table>
+<thead><tr><th>Règle</th><th>Pack</th><th>Titre</th><th>Sévérité</th><th>Applicable</th><th>Constats</th><th>Erreur</th></tr></thead>
+<tbody>
+{% for o in r.outcomes %}
+<tr><td><code>{{ o.rule_id }}</code></td><td>{{ o.pack_id }}</td><td>{{ o.title }}</td><td>{{ severity_label(o.severity) }}</td><td>{{ "oui" if o.applicable else "non" }}</td><td>{{ o.findings }}</td><td>{{ o.error or "" }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</section>
+
+<footer>
+<p>Rapport produit hors ligne par fwaudit. Les remédiations sont des recommandations : aucune configuration n'est appliquée aux équipements.</p>
+</footer>
+</body>
+</html>

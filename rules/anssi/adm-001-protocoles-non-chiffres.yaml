@@ -1,0 +1,19 @@
+id: ANSSI-ADM-001
+title: Protocole d'administration non chiffré activé sur une interface
+description: >-
+  Telnet ou HTTP permet d'administrer l'équipement sans chiffrement : identifiants et sessions
+  peuvent être interceptés.
+referential: anssi
+reference:
+  document: "Recommandations relatives à l'administration sécurisée des systèmes d'information"
+  version: "ANSSI-PA-022"
+  section: "Protocoles d'administration sécurisés"
+reference_a_verifier: true
+severity: high
+condition:
+  subject: admin_service
+  match: {fact: protocols, contains_any: [telnet, http]}
+message: "Administration non chiffrée (Telnet ou HTTP) activée sur l'interface « {name} »."
+remediation:
+  generic: Désactiver Telnet et HTTP ; n'utiliser que SSH et HTTPS, depuis un réseau d'administration.
+  paloalto: Retirer « telnet » et « http » du profil de gestion d'interface concerné.

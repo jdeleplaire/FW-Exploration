@@ -46,3 +46,10 @@ dl.facts dd { margin: 0; }
 .status-succeeded { color: var(--ok); }
 .status-failed, .severity-blocking td:first-child { color: var(--danger); font-weight: 600; }
 .severity-loss td:first-child { color: #8a4b00; font-weight: 600; }
+.alert.warning { background: #fef3c7; color: #78350f; }
+.audit-critical { color: #7f1d1d; font-weight: 700; }
+.audit-high { color: var(--danger); font-weight: 600; }
+.audit-medium { color: #8a4b00; font-weight: 600; }
+.audit-low { color: #1d4ed8; }
+.verify { background: #fef3c7; color: #78350f; padding: 0 .25rem; border-radius: 3px; }
+fieldset label { display: block; }

@@ -1,0 +1,72 @@
+"""Indications propres aux constructeurs utiles à l'audit générique.
+
+Le NIR ne modélise pas l'**origine** d'un objet (défini par l'utilisateur, partagé, prédéfini par
+le constructeur, créé à partir d'une adresse écrite en clair dans une règle…) ni les sémantiques
+approchées. Ces informations figurent dans les extensions des parseurs ; ce module les traduit en
+valeurs neutres, pour que les règles génériques (objets inutilisés, masquage) restent justes
+sans lire elles-mêmes une extension constructeur.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+
+from fwaudit.vendors import paloalto
+
+# Extension → origine neutre, par ordre de priorité.
+_ORIGIN_FLAGS: tuple[tuple[str, str], ...] = (
+    (paloalto.EXT_PREDEFINED, "predefined"),
+    (paloalto.EXT_IMPLICIT, "implicit"),
+    (paloalto.EXT_LITERAL, "literal"),
+    (paloalto.EXT_UNRESOLVED, "unresolved"),
+)
+_SHARED: tuple[tuple[str, object], ...] = ((paloalto.EXT_SCOPE, paloalto.SHARED),)
+# Extensions signalant que les services du NIR ne sont qu'une approximation.
+_APPROXIMATE_SERVICES: frozenset[str] = frozenset({paloalto.EXT_SERVICE})
+# Faits d'administration que le parseur ne renseigne pas encore : une liste vide dans le NIR n'y
+# signifie pas « absent de la configuration », le fait vaut donc « inconnu ».
+# Accès d'administration ne portant que les services d'interface (contextes secondaires) : les
+# paramètres globaux (NTP, SNMP, comptes…) sont dans le premier contexte.
+_SERVICES_ONLY: frozenset[str] = frozenset({paloalto.EXT_SERVICES_ONLY})
+GLOBAL_ADMIN_FACTS: frozenset[str] = frozenset(
+    {
+        "ntp_count",
+        "syslog_count",
+        "aaa_count",
+        "has_banner",
+        "session_timeout",
+        "snmp_versions",
+        "local_account_count",
+    }
+)
+_UNMODELED_ADMIN: dict[str, frozenset[str]] = {
+    paloalto.PARSER_NAME: frozenset({"syslog_count", "aaa_count"}),
+}
+
+
+def origin(extensions: Mapping[str, object]) -> str:
+    """Origine neutre d'un objet.
+
+    Valeurs : ``predefined``, ``implicit``, ``literal``, ``unresolved``, ``shared`` ou ``user``.
+    """
+    for key, value in _ORIGIN_FLAGS:
+        if extensions.get(key):
+            return value
+    if any(extensions.get(key) == value for key, value in _SHARED):
+        return "shared"
+    return "user"
+
+
+def service_approximated(extensions: Mapping[str, object]) -> bool:
+    """Vrai si les services de la règle ne sont qu'une approximation (``application-default``)."""
+    return any(key in extensions for key in _APPROXIMATE_SERVICES)
+
+
+def unmodeled_admin_facts(parser: str) -> frozenset[str]:
+    """Faits d'administration non renseignés par le parseur ``parser`` (valeur inconnue)."""
+    return _UNMODELED_ADMIN.get(parser, frozenset())
+
+
+def services_only(extensions: Mapping[str, object]) -> bool:
+    """Vrai si l'accès d'administration ne porte que les services d'interface."""
+    return any(extensions.get(key) for key in _SERVICES_ONLY)

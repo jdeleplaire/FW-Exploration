@@ -1,0 +1,23 @@
+id: ANSSI-FLT-005
+title: Absence de règle finale de rejet explicite et journalisée
+description: >-
+  La base de règles ne se termine pas par un rejet de tout trafic journalisé : les flux refusés
+  par défaut ne laissent aucune trace exploitable.
+referential: anssi
+reference:
+  document: "Recommandations pour la définition d'une politique de filtrage réseau d'un pare-feu"
+  version: "ANSSI, note technique, 2013"
+  section: "Règle de rejet par défaut"
+reference_a_verifier: true
+severity: medium
+condition:
+  subject: rulebase
+  match: {fact: final_deny_logged, is: false}
+message: "La base de règles « {name} » ({context}) n'a pas de rejet final journalisé."
+remediation:
+  generic: >-
+    Ajouter en fin de base une règle refusant tout trafic, avec journalisation, ou activer la
+    journalisation de l'action implicite si l'équipement le permet.
+  paloalto: >-
+    Ajouter une règle finale « deny » any/any journalisée, ou surcharger « interzone-default »
+    pour activer la journalisation.

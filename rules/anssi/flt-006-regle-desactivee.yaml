@@ -1,0 +1,18 @@
+id: ANSSI-FLT-006
+title: Règle désactivée conservée dans la politique
+description: >-
+  Une règle désactivée alourdit la politique et peut être réactivée par erreur. Les règles
+  inutiles doivent être retirées lors des revues périodiques.
+referential: anssi
+reference:
+  document: "Recommandations pour la définition d'une politique de filtrage réseau d'un pare-feu"
+  version: "ANSSI, note technique, 2013"
+  section: "Maintien en condition de sécurité de la politique (revue des règles)"
+reference_a_verifier: true
+severity: low
+condition:
+  subject: security_rule
+  match: {fact: enabled, is: false}
+message: "La règle « {name} » est désactivée."
+remediation:
+  generic: Supprimer la règle si elle n'a plus d'usage, ou documenter la raison de sa conservation.

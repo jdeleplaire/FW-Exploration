@@ -1,0 +1,10 @@
+# Pack de règles ANSSI (phase 4). Les références exactes (sections, identifiants de
+# recommandation) sont à vérifier : chaque règle porte reference_a_verifier: true.
+id: anssi
+title: Recommandations ANSSI — filtrage, administration et journalisation des pare-feux
+version: 1.0.0
+referential: anssi
+nir: [1]
+description: >-
+  Contrôles génériques, indépendants du constructeur, dérivés des guides publics de l'ANSSI.
+  Aucun contenu des guides n'est recopié : chaque règle cite sa source.

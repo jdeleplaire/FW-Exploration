@@ -1,0 +1,18 @@
+id: ANSSI-ADM-002
+title: SNMP v1 ou v2c activé
+description: >-
+  SNMP v1 et v2c n'authentifient que par une communauté transmise en clair. SNMPv3 avec
+  authentification et chiffrement doit être préféré.
+referential: anssi
+reference:
+  document: "Recommandations relatives à l'administration sécurisée des systèmes d'information"
+  version: "ANSSI-PA-022"
+  section: "Protocoles d'administration sécurisés"
+reference_a_verifier: true
+severity: medium
+condition:
+  subject: admin_access
+  match: {fact: snmp_versions, contains_any: [v1, v2c]}
+message: "SNMP v1 ou v2c est activé ({context})."
+remediation:
+  generic: Migrer vers SNMPv3 (authPriv) et supprimer les communautés v1/v2c.

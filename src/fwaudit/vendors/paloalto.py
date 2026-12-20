@@ -42,6 +42,7 @@ EXT_NAT_SOURCE: Final = "paloalto.source_translation"  # forme de traduction sou
 EXT_BIDIRECTIONAL: Final = "paloalto.bi_directional"
 EXT_RECURRENCE_XML: Final = "paloalto.schedule_xml"
 EXT_ROLE_PROFILE: Final = "paloalto.role_profile"
+EXT_SERVICES_ONLY: Final = "paloalto.services_only"  # accès d'admin réduit aux services
 
 SHARED: Final = "shared"
 ANY: Final = "any"

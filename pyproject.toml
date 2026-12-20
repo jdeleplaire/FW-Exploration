@@ -18,6 +18,7 @@ dependencies = [
     "psycopg[binary,pool]>=3.3.10",
     "cryptography>=51.0.1",
     "lxml>=6.2.1",
+    "pyyaml>=6.0.5",
 ]
 
 [project.scripts]
@@ -37,6 +38,7 @@ dev = [
     "cyclonedx-bom",
     "httpx2",  # client HTTP du TestClient de Starlette (ADR-0003, développement)
     "types-lxml>=2026.2.16",
+    "types-pyyaml>=6.0.12.20261220",
 ]
 
 [build-system]

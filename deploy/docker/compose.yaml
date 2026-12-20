@@ -40,6 +40,7 @@ services:
     <<: *app
     command: ["migrate"]
     restart: "no"
+    healthcheck: {disable: true}  # tâche ponctuelle : la sonde HTTP de l'image ne la concerne pas
     networks: [backend]
 
   web:
@@ -52,6 +53,7 @@ services:
   worker:
     <<: *app
     command: ["worker"]
+    healthcheck: {disable: true}  # aucun port HTTP : la sonde de l'image le marquerait « unhealthy »
     depends_on:
       migrate: {condition: service_completed_successfully}
     # Réseau interne uniquement : le worker traite des fichiers hostiles (ADR-0008).

@@ -1,0 +1,193 @@
+<?xml version="1.0"?>
+<!--
+  Configuration PAN-OS SYNTHÉTIQUE destinée aux tests d'audit : chaque règle des packs
+  « anssi » et « paloalto » évaluable sur PAN-OS doit y produire au moins un constat.
+  Adresses RFC 5737 uniquement, noms fictifs.
+-->
+<config version="11.1.0">
+  <mgt-config>
+    <users>
+      <entry name="admin">
+        <phash>$5$synthetic$NotARealHashValue000000000000000000000000000</phash>
+        <permissions>
+          <role-based>
+            <superuser>yes</superuser>
+          </role-based>
+        </permissions>
+      </entry>
+    </users>
+  </mgt-config>
+  <devices>
+    <entry name="localhost.localdomain">
+      <network>
+        <interface>
+          <ethernet>
+            <entry name="ethernet1/1">
+              <layer3>
+                <ip>
+                  <entry name="203.0.113.1/24"/>
+                </ip>
+              </layer3>
+            </entry>
+            <entry name="ethernet1/2">
+              <layer3>
+                <ip>
+                  <entry name="192.0.2.1/24"/>
+                </ip>
+                <interface-management-profile>mgmt-en-clair</interface-management-profile>
+              </layer3>
+            </entry>
+          </ethernet>
+        </interface>
+        <profiles>
+          <interface-management-profile>
+            <entry name="mgmt-en-clair">
+              <telnet>yes</telnet>
+              <http>yes</http>
+              <ping>yes</ping>
+            </entry>
+          </interface-management-profile>
+        </profiles>
+      </network>
+      <deviceconfig>
+        <system>
+          <hostname>fw-audit-lab</hostname>
+          <snmp-setting>
+            <access-setting>
+              <version>
+                <v2c>
+                  <snmp-community-string>synthetic-community</snmp-community-string>
+                </v2c>
+              </version>
+            </access-setting>
+          </snmp-setting>
+        </system>
+      </deviceconfig>
+      <vsys>
+        <entry name="vsys1">
+          <zone>
+            <entry name="untrust">
+              <network>
+                <layer3>
+                  <member>ethernet1/1</member>
+                </layer3>
+              </network>
+            </entry>
+            <entry name="trust">
+              <network>
+                <layer3>
+                  <member>ethernet1/2</member>
+                </layer3>
+              </network>
+            </entry>
+          </zone>
+          <address>
+            <entry name="srv-fichiers">
+              <ip-netmask>192.0.2.10</ip-netmask>
+            </entry>
+            <entry name="net-clients">
+              <ip-netmask>192.0.2.128/25</ip-netmask>
+            </entry>
+            <entry name="adresse-inutilisee">
+              <ip-netmask>192.0.2.99</ip-netmask>
+            </entry>
+          </address>
+          <service>
+            <entry name="tcp-445">
+              <protocol>
+                <tcp>
+                  <port>445</port>
+                </tcp>
+              </protocol>
+            </entry>
+            <entry name="service-inutilise">
+              <protocol>
+                <tcp>
+                  <port>8081</port>
+                </tcp>
+              </protocol>
+            </entry>
+          </service>
+          <profile-group>
+            <entry name="pg-standard">
+              <virus>
+                <member>default</member>
+              </virus>
+            </entry>
+          </profile-group>
+          <rulebase>
+            <security>
+              <rules>
+                <entry name="smb-entrant">
+                  <from><member>untrust</member></from>
+                  <to><member>trust</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>srv-fichiers</member></destination>
+                  <application><member>ms-ds-smb</member></application>
+                  <service><member>tcp-445</member></service>
+                  <action>allow</action>
+                  <profile-setting><group><member>pg-standard</member></group></profile-setting>
+                  <description>Partage de fichiers exposé (cas d'audit)</description>
+                </entry>
+                <entry name="web-tous-ports">
+                  <from><member>trust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>net-clients</member></source>
+                  <destination><member>any</member></destination>
+                  <application><member>web-browsing</member></application>
+                  <service><member>any</member></service>
+                  <action>allow</action>
+                  <profile-setting><group><member>pg-standard</member></group></profile-setting>
+                  <description>Navigation sur tous les ports (cas d'audit)</description>
+                </entry>
+                <entry name="https-partout">
+                  <from><member>trust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>any</member></destination>
+                  <application><member>ssl</member></application>
+                  <service><member>service-https</member></service>
+                  <action>allow</action>
+                  <profile-setting><group><member>pg-standard</member></group></profile-setting>
+                  <description>HTTPS sans restriction d'adresses (cas d'audit)</description>
+                </entry>
+                <entry name="ancienne-regle">
+                  <from><member>trust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>srv-fichiers</member></source>
+                  <destination><member>any</member></destination>
+                  <application><member>dns</member></application>
+                  <service><member>application-default</member></service>
+                  <action>allow</action>
+                  <disabled>yes</disabled>
+                  <description>Désactivée (cas d'audit)</description>
+                </entry>
+                <entry name="tout-ouvert">
+                  <from><member>any</member></from>
+                  <to><member>any</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>any</member></destination>
+                  <application><member>any</member></application>
+                  <service><member>any</member></service>
+                  <action>allow</action>
+                  <log-end>no</log-end>
+                </entry>
+                <entry name="regle-masquee">
+                  <from><member>trust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>net-clients</member></source>
+                  <destination><member>srv-fichiers</member></destination>
+                  <application><member>ssh</member></application>
+                  <service><member>application-default</member></service>
+                  <action>deny</action>
+                  <log-end>yes</log-end>
+                  <description>Jamais atteinte (cas d'audit)</description>
+                </entry>
+              </rules>
+            </security>
+          </rulebase>
+        </entry>
+      </vsys>
+    </entry>
+  </devices>
+</config>

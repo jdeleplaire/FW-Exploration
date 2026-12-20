@@ -13,4 +13,6 @@ max_upload_mb = 512
 max_config_mb = 64
 parse_timeout_seconds = 300
 parse_memory_mb = 2048
+# Audit (phase 4) : packs de règles YAML, un sous-répertoire par pack (copie de rules/ du dépôt).
+rules_dir = "/opt/fwaudit/rules"
 log_level = "INFO"
