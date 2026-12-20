@@ -20,6 +20,7 @@ de configurations de firewalls multi-constructeurs (Palo Alto, Fortinet, Check P
 ## Documentation
 - Cahier des charges / prompt de développement : [`docs/prompts/PROMPT_MAITRE.md`](docs/prompts/PROMPT_MAITRE.md)
 - Décisions d'architecture : [`docs/adr/`](docs/adr/)
+- Déploiement en lab : [`docs/guides/deploiement-lab.md`](docs/guides/deploiement-lab.md)
 - Ajouter un constructeur : [`docs/guides/ajout-constructeur.md`](docs/guides/ajout-constructeur.md)
 - Cadrage de la phase 0 : [`docs/phase0/`](docs/phase0/)
 - Modèle de menaces : [`docs/securite/modele-menaces.md`](docs/securite/modele-menaces.md)

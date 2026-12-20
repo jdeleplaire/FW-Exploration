@@ -60,6 +60,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
   - test de cohérence entre modèles ORM et migrations.
 
 ### Modifié
+- Guide de déploiement en lab (`docs/guides/deploiement-lab.md`) ; Compose : sonde HTTP désactivée
+  pour `migrate` et `worker`, qui n'exposent aucun port.
 - Paramètres `max_config_mb`, `parse_timeout_seconds`, `parse_memory_mb` ; unité systemd du worker :
   `setrlimit`/`prlimit64` réautorisés (abaissement des limites seulement) ; tmpfs `/tmp` de 160 Mio
   en Docker pour la réception des fichiers.
