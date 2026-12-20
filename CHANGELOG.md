@@ -87,7 +87,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
   - tests d'architecture : domaine (`model`, `audit`, `hardening`, `reports`) indépendant de
     l'infrastructure, YAML lu uniquement par `safe_load` ;
   - dépendances `pyyaml` et `types-pyyaml` (développement), fiches dans l'ADR-0003.
-- Phase 5.1 — import Panorama (ADR-0015, à valider) :
+- Phase 5.1 — import Panorama (ADR-0015) :
   - import d'un **fichier exporté** de Panorama, sans connexion à la console (C5) ; détection
     automatique, le parseur PAN-OS laissant désormais ces exports au parseur Panorama ;
   - une politique effective par pare-feu géré et par vsys : pré-règles de `shared`, des device

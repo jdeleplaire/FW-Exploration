@@ -1,6 +1,6 @@
 # ADR-0015 — Import d'un export Panorama : politique effective par pare-feu géré
 
-- **Statut :** proposé (phase 5.1, en attente de validation)
+- **Statut :** accepté (validé le 2026-12-20)
 - **Date :** 2026-12-20
 - **Décideurs :** responsable du projet (validation), agent de développement (proposition)
 

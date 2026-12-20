@@ -3,7 +3,7 @@
 Plateforme auto-hébergée, **fonctionnant hors ligne**, d'import, d'audit, de durcissement et de conversion
 de configurations de firewalls multi-constructeurs (Palo Alto, Fortinet, Check Point, Cisco, Juniper).
 
-> **Statut :** phase 5.1 — import Panorama livré, en attente de validation : politique effective par pare-feu géré, templates et variables (ADR-0015). Phases 0 à 4 livrées (socle, NIR, import PAN-OS, audit).
+> **Statut :** phase 5.1 — import Panorama livré et validé : politique effective par pare-feu géré, templates et variables (ADR-0015). Phases 0 à 4 livrées (socle, NIR, import PAN-OS, audit).
 
 ## Fonctionnalités cibles
 - Import de configurations des 5 constructeurs et normalisation dans un **modèle neutre (NIR)**.
