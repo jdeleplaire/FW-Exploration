@@ -108,5 +108,6 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 - Hook anti-données réelles : détection des adresses IPv6 hors plage de documentation.
 
 ### Corrigé
+- Lab Docker : la configuration nginx n'était pas versionnée (motif `*.conf` de `.gitignore`), d'où l'échec du montage au démarrage. Fichier renommé `deploy/nginx/fwaudit.nginx`, test vérifiant que chaque fichier monté par Compose existe et est versionné.
 - `pip-audit --strict` en CI échouait sur le paquet local : l'audit porte désormais sur l'ensemble figé par `uv.lock`.
 - Suppression de `src/__init__.py`, incompatible avec le layout `src/`.
