@@ -226,7 +226,7 @@ Dans cette section, `dc` désigne `docker compose -f deploy/docker/compose.yaml`
 | Intégrité du journal d'audit | `dc run --rm web verify-audit-log` | `sudo -u fwaudit … fwaudit verify-audit-log` |
 | Sauvegarde de la base | `dc exec -T postgres pg_dump -U fwaudit -Fc fwaudit > fwaudit.dump` | `sudo -u fwaudit pg_dump -Fc fwaudit > fwaudit.dump` |
 | Arrêt | `dc down` | `systemctl stop fwaudit-web fwaudit-worker` |
-| Remise à zéro complète | `dc down -v` (**efface** la base et les données) | `dropdb fwaudit` puis § 3.3 |
+| Remise à zéro complète | § 7.1 (`dc down -v` **efface** la base et les données) | § 7.2 |
 
 Sauvegardez la base **et** `master.key` ensemble : l'une est inutilisable sans l'autre.
 
@@ -354,7 +354,7 @@ Une fois la nouvelle version validée, supprimez les images de plus d'une versio
 
    Rechargez la page avec Ctrl+F5 si l'interface semble inchangée (cache du navigateur).
 
-En cas d'échec, consultez d'abord `dc logs migrate web worker`, puis le § 7. Si le problème ne se
+En cas d'échec, consultez d'abord `dc logs migrate web worker`, puis le § 8. Si le problème ne se
 corrige pas rapidement, revenez à la version précédente (§ 6.4).
 
 ### 6.4 Retour arrière
@@ -461,12 +461,123 @@ les commandes partent de la racine du dépôt à jour (`git pull --ff-only origi
    Une fois la nouvelle version validée, vous pouvez supprimer les répertoires `venv-*` et
    `rules-*` de plus d'une version d'écart.
 
-## 7. Dépannage
+## 7. Désinstallation et remise à zéro
+
+Cette section supprime une installation existante pour repartir d'un lab vierge. Elle s'applique
+aussi quand un essai précédent a laissé une base initialisée avec d'autres secrets : par exemple
+`migrate` en échec sur « password authentication failed for user "fwaudit" ».
+
+> **Irréversible.** La base, les imports, les rapports et le journal d'audit sont effacés. Si des
+> données doivent être conservées, sauvegardez-les d'abord (§ 6.2, étape 2). Une sauvegarde de la
+> base est **illisible sans la `master.key` correspondante** : conservez les deux ensemble, ou
+> détruisez les deux.
+
+### 7.1 Docker Compose
+Toutes les commandes partent de la racine du dépôt ; `dc` désigne
+`docker compose -f deploy/docker/compose.yaml`.
+
+1. **Supprimez les conteneurs, les réseaux et les volumes** (`pgdata` pour la base, `appdata` pour
+   les originaux chiffrés). L'option `-v` est indispensable : sans elle, l'ancienne base est
+   conservée avec son ancien mot de passe.
+   ```bash
+   dc down -v --remove-orphans
+   ```
+2. **Vérifiez qu'il ne reste rien.** Les deux commandes ne doivent rien afficher :
+   ```bash
+   docker ps -a --filter label=com.docker.compose.project=fwaudit --format '{{.Names}}'
+   ```
+   ```bash
+   docker volume ls --filter label=com.docker.compose.project=fwaudit --format '{{.Name}}'
+   ```
+   S'il reste des éléments (fichier `compose.yaml` absent ou modifié depuis l'installation),
+   supprimez-les directement :
+   ```bash
+   docker ps -aq --filter label=com.docker.compose.project=fwaudit | xargs -r docker rm -f
+   ```
+   ```bash
+   docker volume ls -q --filter label=com.docker.compose.project=fwaudit | xargs -r docker volume rm
+   ```
+   ```bash
+   docker network ls -q --filter label=com.docker.compose.project=fwaudit | xargs -r docker network rm
+   ```
+3. **Supprimez les secrets, le certificat et le fichier `.env`** propres au lab. Ils appartiennent
+   à d'autres comptes (§ 2.3), d'où `sudo`.
+   ```bash
+   sudo rm -rf deploy/docker/secrets deploy/docker/tls deploy/docker/.env
+   ```
+   Si un ancien essai a laissé un répertoire `deploy/nginx/fwaudit.conf` (§ 8), supprimez-le aussi :
+   `sudo rmdir deploy/nginx/fwaudit.conf`.
+4. **Supprimez les images fwaudit** (facultatif, mais recommandé pour être certain de reconstruire
+   depuis `main` à jour). Listez-les, puis supprimez chaque étiquette affichée :
+   ```bash
+   docker image ls fwaudit
+   ```
+   ```bash
+   docker image rm fwaudit:0.0.0
+   ```
+   Les images `postgres:19` et `nginx:stable` ne contiennent aucune donnée du lab : vous pouvez les
+   garder.
+5. **Contrôlez le dépôt.** Mettez-le à jour, puis listez les fichiers ignorés par Git : il ne doit
+   rester que des fichiers de développement (`.venv/`, caches). Une archive ou une sauvegarde
+   oubliée (`*.tar`, `*.tgz`, `*.dump`) se supprime à la main.
+   ```bash
+   git checkout main && git pull --ff-only origin main
+   ```
+   ```bash
+   git status --short --ignored
+   ```
+   Le plus simple reste souvent de supprimer le répertoire du dépôt et de le cloner à nouveau.
+6. **Réinstallez** depuis le § 2.1 : construction de l'image, **nouveaux** secrets (§ 2.3),
+   certificat (§ 2.4), démarrage (§ 2.5), puis premier administrateur (§ 2.6).
+
+### 7.2 Variante systemd
+1. Arrêtez et retirez les services :
+   ```bash
+   sudo systemctl disable --now fwaudit-web fwaudit-worker
+   ```
+   ```bash
+   sudo rm -f /etc/systemd/system/fwaudit-web.service /etc/systemd/system/fwaudit-worker.service && sudo systemctl daemon-reload
+   ```
+2. Supprimez la base et le rôle PostgreSQL :
+   ```bash
+   sudo -u postgres dropdb --if-exists fwaudit
+   ```
+   ```bash
+   sudo -u postgres dropuser --if-exists fwaudit
+   ```
+3. Supprimez le code, la configuration (dont `master.key`) et les données :
+   ```bash
+   sudo rm -rf /opt/fwaudit /etc/fwaudit /var/lib/fwaudit
+   ```
+4. Retirez la configuration nginx du lab : le fichier de site installé au § 3, étape 6 (par
+   exemple `/etc/nginx/conf.d/fwaudit.conf`) et le certificat placé sous `/etc/nginx/tls/`. Puis
+   vérifiez et rechargez nginx :
+   ```bash
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+5. Supprimez le compte de service :
+   ```bash
+   sudo userdel fwaudit
+   ```
+6. Réinstallez depuis le § 3, étape 1.
+
+### 7.3 Sauvegardes
+Les sauvegardes de `~/fwaudit-sauvegardes/` (§ 6) ne sont pas supprimées par les étapes
+précédentes. Supprimez-les si elles ne servent plus, avec la copie hors ligne de la `master.key`
+correspondante :
+```bash
+rm -rf ~/fwaudit-sauvegardes
+```
+Sur un disque SSD ou un système de fichiers journalisé, une suppression ne garantit pas
+l'effacement physique des données. Si le lab a reçu des données réelles, le chiffrement du disque
+(ADR-0008) et la procédure d'effacement de l'organisation s'appliquent.
+
+## 8. Dépannage
 
 | Symptôme | Cause probable | Correction |
 |---|---|---|
 | `migrate` termine en erreur « clé maîtresse illisible » ou « droits trop ouverts » | propriétaire ou droits de `master.key` | § 2.3 : `10001:10001`, `0400` |
-| `migrate` termine en erreur d'authentification PostgreSQL | `pgpass` ignoré (droits) ou mot de passe différent de `pg_password` | § 2.3 ; si la base a déjà été initialisée avec un autre mot de passe : `dc down -v` puis relancer |
+| `migrate` termine en erreur d'authentification PostgreSQL | `pgpass` ignoré (droits) ou mot de passe différent de `pg_password` | § 2.3 ; si la base a déjà été initialisée avec un autre mot de passe : remise à zéro (§ 7.1) |
 | nginx ne démarre pas : « error mounting … fwaudit.conf … not a directory » | copie antérieure à la correction : `fwaudit.conf` (ignoré par `.gitignore`) manquait, Docker a créé un répertoire vide appartenant à root | `sudo rmdir deploy/nginx/fwaudit.conf`, récupérer `deploy/nginx/fwaudit.nginx`, puis `dc down` et `dc up -d` |
 | « Origine refusée. » (403) à chaque connexion depuis un navigateur, même sur le port 443 | image antérieure au correctif : `Referrer-Policy: no-referrer` faisait envoyer `Origin: null` par le navigateur | reconstruire l'image depuis `main` à jour (§ 2.1, `docker build …`), puis `dc up -d --force-recreate` |
 | « Origine refusée. » (403) à la connexion, lab sur un autre port | lab publié sur un autre port que 443 (ex. `8443:443`) : l'en-tête `Origin` contient le port, pas `Host` | publier sur 443, ou remplacer `$host` par `$http_host` dans `deploy/nginx/fwaudit.nginx` |
@@ -475,7 +586,7 @@ les commandes partent de la racine du dépôt à jour (`git pull --ff-only origi
 | Import bloqué « en attente » | worker arrêté | `dc ps -a`, `dc logs worker` |
 | Worker en échec à chaque import (systemd), processus tué par `SIGSYS` | unité ancienne sans `SystemCallFilter=setrlimit prlimit64` | recopier `deploy/systemd/fwaudit-worker.service`, `systemctl daemon-reload` |
 
-## 8. Limites du lab
+## 9. Limites du lab
 - Certificat autosigné et mot de passe PostgreSQL généré localement : à remplacer par l'IGC et la
   gestion de secrets de l'organisation avant toute mise en production.
 - Un seul worker ; pour paralléliser l'analyse des imports, ajoutez des instances

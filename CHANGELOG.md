@@ -105,6 +105,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
     un pare-feu autonome de même contenu ; tests de robustesse par mutation.
 - Guide de déploiement en lab : procédure de mise à jour (§ 6), en Docker Compose et en systemd, avec
   sauvegarde préalable, contrôles et retour arrière.
+- Guide de déploiement en lab : désinstallation et remise à zéro (§ 7), en Docker Compose et en
+  systemd.
 
 ### Modifié
 - Périmètre v1 : Panorama y entre (prévu en v1.1), à la demande du responsable du projet.
