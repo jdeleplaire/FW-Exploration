@@ -60,6 +60,7 @@ class RuleOutcome(ResultModel):
         title: titre.
         severity: sévérité.
         applicable: la règle concerne au moins un équipement du document.
+        reference_a_verifier: la référence de la règle doit être vérifiée.
         findings: nombre de constats.
         error: erreur d'évaluation (la règle est alors ignorée, jamais l'audit entier).
     """
@@ -69,6 +70,7 @@ class RuleOutcome(ResultModel):
     title: str
     severity: Severity
     applicable: bool
+    reference_a_verifier: bool = False
     findings: int
     error: str | None = None
 

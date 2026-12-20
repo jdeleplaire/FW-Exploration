@@ -93,6 +93,7 @@ def evaluate_rule(
         title=rule.title,
         severity=rule.severity,
         applicable=applicable,
+        reference_a_verifier=rule.reference_a_verifier,
         findings=len(findings),
         error=error,
     )

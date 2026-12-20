@@ -76,7 +76,7 @@ def test_parsers_and_renderers_only_meet_through_the_nir() -> None:
 
 # Le domaine (NIR, audit, durcissement) ne dépend ni de la base ni du web (§9, architecture
 # hexagonale) : il reste testable et réutilisable seul.
-DOMAIN_PACKAGES = {"model", "audit", "hardening"}
+DOMAIN_PACKAGES = {"model", "audit", "hardening", "reports"}
 INFRASTRUCTURE = (
     "fwaudit.db",
     "fwaudit.web",
