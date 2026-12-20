@@ -1,0 +1,23 @@
+id: ANSSI-FLT-004
+title: Règle d'autorisation non journalisée
+description: >-
+  Une règle active autorise du trafic sans journalisation. Les flux qu'elle laisse passer ne
+  peuvent être ni analysés ni corrélés lors d'un incident.
+referential: anssi
+reference:
+  document: "Recommandations de sécurité pour la mise en œuvre d'un système de journalisation"
+  version: "ANSSI-PA-012"
+  section: "Journalisation des équipements de filtrage"
+reference_a_verifier: true
+severity: medium
+condition:
+  subject: security_rule
+  match:
+    all:
+      - {fact: enabled, is: true}
+      - {fact: action, eq: allow}
+      - {fact: logged, is: false}
+message: "La règle « {name} » autorise du trafic sans le journaliser."
+remediation:
+  generic: Activer la journalisation de la règle (au minimum en fin de session).
+  paloalto: Activer « Log at Session End » et associer un profil de transfert des journaux.

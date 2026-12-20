@@ -1,0 +1,24 @@
+id: PAN-BP-002
+title: Règle d'autorisation sans restriction d'application
+description: >-
+  La règle autorise toute application : l'identification applicative (App-ID), principal levier
+  de réduction de la surface d'attaque, n'est pas exploitée.
+referential: paloalto
+reference:
+  document: "PAN-OS Administrator's Guide — Security Policy Best Practices"
+  version: "PAN-OS 11.x"
+  section: "Use App-ID instead of port-based rules"
+reference_a_verifier: true
+severity: medium
+vendors: [paloalto]
+condition:
+  subject: security_rule
+  match:
+    all:
+      - {fact: enabled, is: true}
+      - {fact: action, eq: allow}
+      - {fact: application_is_any, is: true}
+message: "La règle « {name} » autorise toute application."
+remediation:
+  generic: Restreindre la règle aux applications nécessaires.
+  paloalto: Remplacer « any » par les applications requises (App-ID).

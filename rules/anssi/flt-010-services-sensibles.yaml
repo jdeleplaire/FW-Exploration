@@ -1,0 +1,36 @@
+id: ANSSI-FLT-010
+title: Services sensibles autorisés depuis toute source
+description: >-
+  Une règle active autorise depuis n'importe quelle source des services d'administration ou de
+  partage réputés sensibles (SMB, NetBIOS, RPC, RDP, Telnet).
+referential: anssi
+reference:
+  document: "Recommandations pour la définition d'une politique de filtrage réseau d'un pare-feu"
+  version: "ANSSI, note technique, 2013"
+  section: "Flux à proscrire ou à restreindre"
+reference_a_verifier: true
+severity: high
+condition:
+  subject: security_rule
+  match:
+    all:
+      - {fact: enabled, is: true}
+      - {fact: action, eq: allow}
+      - {fact: source_is_any, is: true}
+      - fact: services
+        overlaps:
+          - {protocol: tcp, ports: "445"}
+          - {protocol: tcp, ports: "135"}
+          - {protocol: tcp, ports: "139"}
+          - {protocol: udp, ports: "137-138"}
+          - {protocol: tcp, ports: "3389"}
+          - {protocol: tcp, ports: "23"}
+message: "La règle « {name} » expose des services sensibles à toute source."
+remediation:
+  generic: >-
+    Limiter ces services à des sources maîtrisées (postes d'administration, serveurs identifiés)
+    ou les interdire.
+false_positives:
+  - >-
+    Règles dont les services ne sont qu'approchés (ex. « application-default ») : non évaluées,
+    donc jamais signalées ici.

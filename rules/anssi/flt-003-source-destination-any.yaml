@@ -1,0 +1,24 @@
+id: ANSSI-FLT-003
+title: Règle autorisant un service de toute source vers toute destination
+description: >-
+  Une règle active autorise un service restreint, mais sans aucune restriction de source ni de
+  destination. Les extrémités des flux doivent être identifiées.
+referential: anssi
+reference:
+  document: "Recommandations pour la définition d'une politique de filtrage réseau d'un pare-feu"
+  version: "ANSSI, note technique, 2013"
+  section: "Principes de construction de la politique de filtrage (moindre privilège)"
+reference_a_verifier: true
+severity: high
+condition:
+  subject: security_rule
+  match:
+    all:
+      - {fact: enabled, is: true}
+      - {fact: action, eq: allow}
+      - {fact: source_is_any, is: true}
+      - {fact: destination_is_any, is: true}
+      - {fact: service_is_any, is: false}
+message: "La règle « {name} » n'a ni source ni destination restreintes."
+remediation:
+  generic: Restreindre les sources et les destinations aux réseaux ou hôtes concernés.

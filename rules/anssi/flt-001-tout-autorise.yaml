@@ -1,0 +1,31 @@
+id: ANSSI-FLT-001
+title: Règle autorisant tout trafic (source, destination et service « any »)
+description: >-
+  Une règle active autorise n'importe quel service de n'importe quelle source vers n'importe
+  quelle destination. Elle annule l'intérêt du filtrage pour les flux qu'elle atteint.
+referential: anssi
+reference:
+  document: "Recommandations pour la définition d'une politique de filtrage réseau d'un pare-feu"
+  version: "ANSSI, note technique, 2013"
+  section: "Principes de construction de la politique de filtrage (moindre privilège)"
+reference_a_verifier: true
+severity: critical
+condition:
+  subject: security_rule
+  match:
+    all:
+      - {fact: enabled, is: true}
+      - {fact: action, eq: allow}
+      - {fact: source_is_any, is: true}
+      - {fact: destination_is_any, is: true}
+      - {fact: service_is_any, is: true}
+message: "La règle « {name} » autorise tout trafic, de toute source vers toute destination."
+remediation:
+  generic: >-
+    Remplacer la règle par des règles limitées aux flux nécessaires (sources, destinations et
+    services explicitement identifiés), ou la supprimer.
+  paloalto: >-
+    Restreindre source, destination et applications ; préférer « application-default » aux
+    services « any ».
+false_positives:
+  - Règle de test temporaire, désactivée en production (la vérifier).

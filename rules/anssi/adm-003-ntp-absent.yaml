@@ -1,0 +1,18 @@
+id: ANSSI-ADM-003
+title: Aucune source de temps NTP configurée
+description: >-
+  Sans synchronisation horaire, les horodatages des journaux ne sont pas fiables et la
+  corrélation d'événements entre équipements devient impossible.
+referential: anssi
+reference:
+  document: "Recommandations de sécurité pour la mise en œuvre d'un système de journalisation"
+  version: "ANSSI-PA-012"
+  section: "Synchronisation des horloges"
+reference_a_verifier: true
+severity: medium
+condition:
+  subject: admin_access
+  match: {fact: ntp_count, eq: 0}
+message: "Aucun serveur NTP n'est configuré ({context})."
+remediation:
+  generic: Configurer au moins deux serveurs NTP internes de confiance.

@@ -1,0 +1,20 @@
+id: ANSSI-ADM-004
+title: Aucune authentification centralisée des administrateurs
+description: >-
+  Les comptes d'administration ne sont gérés que localement : traçabilité nominative, révocation
+  et politique de mots de passe sont plus difficiles à garantir.
+referential: anssi
+reference:
+  document: "Recommandations relatives à l'administration sécurisée des systèmes d'information"
+  version: "ANSSI-PA-022"
+  section: "Authentification des administrateurs"
+reference_a_verifier: true
+severity: low
+condition:
+  subject: admin_access
+  match: {fact: aaa_count, eq: 0}
+message: "Aucun serveur d'authentification centralisée n'est configuré ({context})."
+remediation:
+  generic: >-
+    Raccorder l'authentification des administrateurs à un annuaire ou serveur AAA, en conservant
+    un compte local de secours protégé.

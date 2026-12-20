@@ -12,7 +12,7 @@ tard fera l'objet d'un avenant à ce document ou d'un nouvel ADR.
 Les historiques CVE sont **résumés** de mémoire et doivent être revérifiés dans la base OSV au moment
 de l'acceptation (`reference_a_verifier: true`) ; le contrôle bloquant reste `pip-audit` en CI.
 
-## Liste retenue (10 dépendances directes)
+## Liste retenue (11 dépendances directes)
 
 État en phase 3 : toutes installées (`lxml` ajoutée avec le premier parseur XML).
 
@@ -111,9 +111,24 @@ hypothesis, bandit, pip-audit, pre-commit, cyclonedx-bom), plus :
   (projet `lxml-stubs` communautaire, suivi des versions de lxml).
 - **Livraison :** aucune (groupe `dev`, fichiers `.pyi` seulement, aucun code exécuté).
 
+### pyyaml (ajout phase 4)
+- **Besoin :** lecture des règles d'audit déclaratives (§9 du prompt maître). Uniquement
+  `yaml.safe_load` sur des fichiers bornés en taille ; le contenu est ensuite validé par le schéma
+  Pydantic des règles (ADR-0013). Aucune écriture YAML, aucun chargeur complet.
+- **Licence :** MIT. **Release :** 6.0.5 (2026-12-15). **Mainteneurs :** équipe YAML (projet
+  `yaml/pyyaml`), publications régulières. **CVE :** les CVE historiques (CVE-2017-18342,
+  CVE-2020-1747, CVE-2020-14343) visent le chargeur complet, jamais utilisé ici ; `safe_load`
+  uniquement, imposé par un test d'architecture.
+- **Hors ligne :** oui. Extension C facultative (`_yaml`, libyaml) ; repli pur Python sinon.
+
+### types-pyyaml (ajout phase 4)
+- **Besoin :** annotations de type de PyYAML, pour `mypy --strict` sans exception.
+- **Licence :** Apache-2.0. **Release :** 6.0.12.20261220. **Mainteneurs :** projet typeshed.
+- **Livraison :** aucune (groupe `dev`, fichiers `.pyi` seulement).
+
 ## Dépendances prévues plus tard (ADR à venir)
-- **PyYAML** (règles d'audit, `safe_load` uniquement) : phase d'audit.
-- **Bibliothèque PDF** : phase d'audit.
+- **Bibliothèque PDF** : non retenue en phase 4. reportlab et fpdf2 entraînent Pillow ; un
+  générateur PDF minimal interne est proposé à la place (ADR-0014, à valider).
 
 ## Écartées
 `defusedxml` (non maintenu), `itsdangerous` (inutile avec des sessions côté serveur), `pyotp` (Q11),

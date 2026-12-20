@@ -1,0 +1,20 @@
+id: ANSSI-FLT-008
+title: Règle associée à une plage horaire expirée
+description: >-
+  La plage horaire de la règle est terminée à la date d'import : la règle ne s'applique plus et
+  doit être retirée.
+referential: anssi
+reference:
+  document: "Recommandations pour la définition d'une politique de filtrage réseau d'un pare-feu"
+  version: "ANSSI, note technique, 2013"
+  section: "Maintien en condition de sécurité de la politique (revue des règles)"
+reference_a_verifier: true
+severity: medium
+condition:
+  subject: security_rule
+  match: {fact: expired, is: true}
+message: "La plage horaire de la règle « {name} » est expirée."
+remediation:
+  generic: Supprimer la règle et la plage horaire si elles ne sont plus nécessaires.
+false_positives:
+  - Plages horaires que le parseur ne sait pas interpréter (non signalées, voir la couverture).

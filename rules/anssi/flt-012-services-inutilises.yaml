@@ -1,0 +1,20 @@
+id: ANSSI-FLT-012
+title: Objet de service inutilisé
+description: >-
+  L'objet de service n'est référencé par aucune règle ni aucun groupe utilisé.
+referential: anssi
+reference:
+  document: "Recommandations pour la définition d'une politique de filtrage réseau d'un pare-feu"
+  version: "ANSSI, note technique, 2013"
+  section: "Maintien en condition de sécurité de la politique (revue des objets)"
+reference_a_verifier: true
+severity: low
+condition:
+  subject: service_object
+  match:
+    all:
+      - {fact: referenced, is: false}
+      - {fact: origin, in: [user, shared]}
+message: "L'objet de service « {name} » n'est pas utilisé."
+remediation:
+  generic: Supprimer l'objet s'il n'a plus d'usage.

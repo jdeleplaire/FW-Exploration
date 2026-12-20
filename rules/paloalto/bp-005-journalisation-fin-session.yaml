@@ -1,0 +1,24 @@
+id: PAN-BP-005
+title: Journalisation en fin de session désactivée
+description: >-
+  PAN-OS recommande de journaliser les sessions autorisées à leur fin, qui portent les volumes
+  et l'application identifiée.
+referential: paloalto
+reference:
+  document: "PAN-OS Administrator's Guide — Security Policy Best Practices"
+  version: "PAN-OS 11.x"
+  section: "Log at session end"
+reference_a_verifier: true
+severity: low
+vendors: [paloalto]
+condition:
+  subject: security_rule
+  match:
+    all:
+      - {fact: enabled, is: true}
+      - {fact: action, eq: allow}
+      - {fact: log_at_end, is: false}
+message: "La règle « {name} » ne journalise pas les sessions à leur fin."
+remediation:
+  generic: Activer la journalisation en fin de session.
+  paloalto: Cocher « Log at Session End » dans l'onglet Actions de la règle.

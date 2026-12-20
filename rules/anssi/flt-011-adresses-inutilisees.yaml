@@ -1,0 +1,23 @@
+id: ANSSI-FLT-011
+title: Objet d'adresse inutilisé
+description: >-
+  L'objet n'est référencé par aucune règle, aucun groupe utilisé ni aucune règle de NAT. Les
+  objets inutiles compliquent la lecture et la revue de la politique.
+referential: anssi
+reference:
+  document: "Recommandations pour la définition d'une politique de filtrage réseau d'un pare-feu"
+  version: "ANSSI, note technique, 2013"
+  section: "Maintien en condition de sécurité de la politique (revue des objets)"
+reference_a_verifier: true
+severity: low
+condition:
+  subject: address_object
+  match:
+    all:
+      - {fact: referenced, is: false}
+      - {fact: origin, in: [user, shared]}
+message: "L'objet d'adresse « {name} » n'est pas utilisé."
+remediation:
+  generic: Supprimer l'objet s'il n'a plus d'usage.
+false_positives:
+  - Objets utilisés par des fonctions non modélisées (VPN, routage dynamique, profils).

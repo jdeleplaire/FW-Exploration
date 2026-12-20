@@ -1,0 +1,22 @@
+id: PAN-BP-004
+title: Compte d'administration par défaut « admin » présent
+description: >-
+  Le compte « admin » est connu de tous les attaquants. Les bonnes pratiques recommandent des
+  comptes nominatifs et la suppression ou le renommage du compte par défaut.
+referential: paloalto
+reference:
+  document: "Best Practices for Securing Administrative Access"
+  version: "PAN-OS 11.x"
+  section: "Administrative accounts"
+reference_a_verifier: true
+severity: high
+vendors: [paloalto]
+condition:
+  subject: local_account
+  match: {fact: name, eq: admin}
+message: "Le compte d'administration par défaut « {name} » est présent."
+remediation:
+  generic: Créer des comptes nominatifs puis supprimer ou désactiver le compte par défaut.
+  paloalto: >-
+    Créer des comptes administrateurs nominatifs (idéalement via un serveur d'authentification),
+    puis supprimer le compte « admin » (Device › Administrators).

@@ -40,6 +40,7 @@ from fwaudit.vendors.paloalto import (
     EXT_IMPORT,
     EXT_PATH,
     EXT_POSITION,
+    EXT_SERVICES_ONLY,
     PARSER_NAME,
     PARSER_VERSION,
 )
@@ -49,7 +50,6 @@ _SIGNATURE: Final = re.compile(rb'<config\s[^>]{0,200}version="\d')
 #: Sections de premier niveau dont l'une au moins doit figurer dans une configuration PAN-OS.
 _SECTIONS: Final = (b"<devices>", b"<shared>", b"<mgt-config>")
 _HEAD: Final = 4096
-EXT_SERVICES_ONLY: Final = "paloalto.services_only"
 #: Début du message de refus quand le NIR produit serait incohérent (défaut du parseur).
 INCOHERENT: Final = "configuration PAN-OS incohérente"
 #: Rang, dans un chemin structuré, de devices/entry et de vsys/entry.
