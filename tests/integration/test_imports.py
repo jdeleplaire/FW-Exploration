@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -23,7 +22,6 @@ from fwaudit.imports.service import IMPORT_JOB, ImportService, blob_context
 from fwaudit.model import from_json, nir_equivalent
 from fwaudit.parsers.base import ParseRequest
 from fwaudit.parsers.paloalto import PanosParser
-from fwaudit.web.app import create_app
 
 from .helpers import full_login, make_user
 
@@ -36,31 +34,6 @@ KEYS = cli.worker_keys(bytes(range(32)))
 @pytest.fixture(autouse=True)
 def _wire(monkeypatch: pytest.MonkeyPatch, session_factory: sessionmaker[Session]) -> None:
     monkeypatch.setattr(cli, "session_factory_for", lambda _s: session_factory)
-
-
-def _perimeter(db: Session, name: str, parent: Perimeter | None = None) -> Perimeter:
-    kinds = {None: "client", "client": "site", "site": "project"}
-    row = Perimeter(
-        kind=kinds[parent.kind if parent else None],
-        name=name,
-        parent_id=parent.id if parent else None,
-        path="/en-cours-" + name,  # provisoire : le chemin dépend de l'id
-    )
-    db.add(row)
-    db.flush()
-    row.path = (parent.path if parent else "/") + f"{row.id}/"
-    db.flush()
-    return row
-
-
-@pytest.fixture
-def tree(db: Session) -> dict[str, Perimeter]:
-    client_a = _perimeter(db, "Client A")
-    return {
-        "a": client_a,
-        "a_site": _perimeter(db, "Site A1", client_a),
-        "b": _perimeter(db, "Client B"),
-    }
 
 
 def _ctx(
@@ -231,16 +204,6 @@ def test_perimeter_isolation_and_roles(
 
 
 # --- Interface web et API -------------------------------------------------------------------
-
-
-@pytest.fixture
-def client(
-    session_factory: sessionmaker[Session], settings: Settings, box: SecretBox, clock: FixedClock
-) -> Iterator[TestClient]:
-    small = settings.model_copy(update={"max_config_mb": 1})
-    app = create_app(small, session_factory, box, clock)
-    with TestClient(app, follow_redirects=False) as test_client:
-        yield test_client
 
 
 def _csrf(html: str) -> str:

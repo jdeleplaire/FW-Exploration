@@ -11,8 +11,10 @@ from __future__ import annotations
 import os
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -21,8 +23,11 @@ from fwaudit.core.config import Environment, Settings
 from fwaudit.core.crypto import SecretBox
 from fwaudit.db.engine import make_engine
 from fwaudit.db.migrate import upgrade
+from fwaudit.db.models import Perimeter
+from fwaudit.web.app import create_app
 
 DATABASE_URL = os.environ.get("FWAUDIT_TEST_DATABASE_URL", "")
+RULES_DIR = Path(__file__).resolve().parents[2] / "rules"
 
 
 @pytest.fixture(scope="session")
@@ -82,4 +87,43 @@ def settings() -> Settings:
         env=Environment.TEST,
         database_url=DATABASE_URL or "postgresql+psycopg://x@/x",
         cookie_secure=False,
+        rules_dir=RULES_DIR,
     )
+
+
+def perimeter(db: Session, name: str, parent: Perimeter | None = None) -> Perimeter:
+    """Crée un périmètre (client, site ou projet selon le parent) avec son chemin matérialisé."""
+    kinds = {None: "client", "client": "site", "site": "project"}
+    row = Perimeter(
+        kind=kinds[parent.kind if parent else None],
+        name=name,
+        parent_id=parent.id if parent else None,
+        path="/en-cours-" + name,  # provisoire : le chemin dépend de l'id
+    )
+    db.add(row)
+    db.flush()
+    row.path = (parent.path if parent else "/") + f"{row.id}/"
+    db.flush()
+    return row
+
+
+@pytest.fixture
+def tree(db: Session) -> dict[str, Perimeter]:
+    """Deux clients, dont l'un avec un site."""
+    client_a = perimeter(db, "Client A")
+    return {
+        "a": client_a,
+        "a_site": perimeter(db, "Site A1", client_a),
+        "b": perimeter(db, "Client B"),
+    }
+
+
+@pytest.fixture
+def client(
+    session_factory: sessionmaker[Session], settings: Settings, box: SecretBox, clock: FixedClock
+) -> Iterator[TestClient]:
+    """Client HTTP de l'application (taille d'import limitée à 1 Mio)."""
+    small = settings.model_copy(update={"max_config_mb": 1})
+    app = create_app(small, session_factory, box, clock)
+    with TestClient(app, follow_redirects=False) as test_client:
+        yield test_client

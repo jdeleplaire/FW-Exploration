@@ -12,6 +12,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, File, Form, Query, UploadFile
 from fastapi.responses import HTMLResponse, Response
 
+from fwaudit.audit_runs.service import AuditRunService, available_packs
 from fwaudit.auth.rbac import Permission
 from fwaudit.auth.service import AuthContext
 from fwaudit.core.config import Settings
@@ -55,20 +56,36 @@ def import_url(import_id: int) -> str:
     return "/imports/" + str(int(import_id))
 
 
-def attachment(export: Export) -> Response:
-    """Réponse de téléchargement ; le nom est déjà assaini (voir ``clean_filename``)."""
-    safe = "".join(
-        c if c.isascii() and (c.isalnum() or c in "._-") else "_" for c in export.filename
-    )
+def download(content: str | bytes, filename: str, media_type: str) -> Response:
+    """Réponse de téléchargement ; le nom proposé est réduit à ``[A-Za-z0-9._-]``."""
+    safe = "".join(c if c.isascii() and (c.isalnum() or c in "._-") else "_" for c in filename)
     return Response(
-        export.content,
-        media_type=export.media_type,
+        content,
+        media_type=media_type,
         headers={"Content-Disposition": f'attachment; filename="{safe}"'},
     )
 
 
+def attachment(export: Export) -> Response:
+    """Réponse de téléchargement d'un export d'import."""
+    return download(export.content, export.filename, export.media_type)
+
+
 def _service(web: Web, ctx: AuthContext) -> ImportService:
     return ImportService(web.db, web.state.clock, ctx)
+
+
+def audit_panel(web: Web, ctx: AuthContext, row: ConfigImportRow) -> dict[str, Any]:
+    """Section « Audits » de la fiche : audits passés, packs installés, droit de lancer."""
+    if row.status != "succeeded":
+        return {"audits": [], "packs": [], "can_audit": False}
+    svc = AuditRunService(web.db, web.state.clock, ctx, web.state.settings.rules_dir)
+    can_audit = svc.can_run(row)
+    return {
+        "audits": svc.list_for_import(row.id),
+        "packs": available_packs(web.state.settings.rules_dir) if can_audit else [],
+        "can_audit": can_audit,
+    }
 
 
 def _list_page(web: Web, ctx: AuthContext, page: int = 1, **extra: Any) -> Response:
@@ -117,9 +134,10 @@ async def upload(
     return redirect(import_url(row.id))
 
 
-@router.get("/{import_id}", response_class=HTMLResponse)
-def detail(web: Web, ctx: Ctx, import_id: int) -> Response:
-    """Fiche d'un import : état, synthèse et rapport d'analyse."""
+def detail_page(
+    web: Web, ctx: AuthContext, import_id: int, *, audit_error: str | None = None
+) -> Response:
+    """Fiche d'un import ; ``audit_error`` signale un lancement d'audit refusé (statut 400)."""
     svc = _service(web, ctx)
     row = svc.get(import_id)
     issues = sorted(svc.report(row).issues, key=lambda i: SEVERITY_RANK[i.severity])
@@ -131,7 +149,16 @@ def detail(web: Web, ctx: Ctx, import_id: int) -> Response:
         issues=issues[:MAX_ISSUES_SHOWN],
         issues_total=len(issues),
         can_delete=ctx.can(Permission.CONFIG_DELETE, row.perimeter.path),
+        audit_error=audit_error,
+        status_code=400 if audit_error else 200,
+        **audit_panel(web, ctx, row),
     )
+
+
+@router.get("/{import_id}", response_class=HTMLResponse)
+def detail(web: Web, ctx: Ctx, import_id: int) -> Response:
+    """Fiche d'un import : état, synthèse, rapport d'analyse et audits."""
+    return detail_page(web, ctx, import_id)
 
 
 @router.get("/{import_id}/nir")

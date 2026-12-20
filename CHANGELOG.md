@@ -59,7 +59,38 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
     d'ajout d'un constructeur ; dépendances `lxml` et `types-lxml` (développement) ;
   - test de cohérence entre modèles ORM et migrations.
 
+- Phase 4 — audit :
+  - moteur de règles déclaratif (`audit/`, ADR-0013) :
+    - règles YAML validées par un schéma (champs inconnus refusés, profondeur bornée) et des
+      contrôles de cohérence (faits connus, opérateurs compatibles, identifiants uniques) ;
+    - faits calculés sur le NIR, prudents (inconnu ≠ faux) ;
+    - analyse de masquage par opérations d'ensembles ;
+    - erreurs isolées par règle ;
+    - moteur pur, sans base ni web ;
+  - packs `anssi` 1.0.0 (17 règles : filtrage, administration, journalisation) et `paloalto` 1.0.0
+    (5 règles), **toutes marquées `reference_a_verifier`** ;
+  - jeu synthétique `tests/fixtures/synthetic/audit/audit_cases.xml` : chaque règle livrée est
+    vérifiée par un cas ;
+  - rapports (`reports/`) :
+    - HTML autonome (CSS en ligne, aucun script, CSP intégrée) ;
+    - PDF par un générateur interne sans dépendance (ADR-0014, à valider) ;
+    - CSV protégé contre l'injection de formules ;
+    - JSON revalidable ;
+  - exécution :
+    - table `audit_runs` (migration 0003) et tâche `audit.run` ;
+    - lancement depuis la fiche d'un import, page de résultat, téléchargement des rapports ;
+    - API `/api/v1/audit-packs`, `/api/v1/imports/{id}/audits`, `/api/v1/audits/{id}` et
+      `/api/v1/audits/{id}/report` ;
+    - contrôles par périmètre (`audit.run`, `report.export`) et journal d'audit ;
+  - paramètre `rules_dir` (`/opt/fwaudit/rules`), règles copiées dans l'image Docker ;
+  - guide « Écrire une règle d'audit » ;
+  - tests d'architecture : domaine (`model`, `audit`, `hardening`, `reports`) indépendant de
+    l'infrastructure, YAML lu uniquement par `safe_load` ;
+  - dépendances `pyyaml` et `types-pyyaml` (développement), fiches dans l'ADR-0003.
+
 ### Modifié
+- Constante `paloalto.services_only` déplacée dans `vendors/paloalto.py` (partagée avec l'audit).
+- Tests d'intégration : fixtures `tree` et `client` mutualisées dans `conftest.py`.
 - Guide de déploiement en lab (`docs/guides/deploiement-lab.md`) ; Compose : sonde HTTP désactivée
   pour `migrate` et `worker`, qui n'exposent aucun port.
 - Paramètres `max_config_mb`, `parse_timeout_seconds`, `parse_memory_mb` ; unité systemd du worker :

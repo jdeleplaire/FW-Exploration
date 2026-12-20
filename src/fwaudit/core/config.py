@@ -48,6 +48,7 @@ class Settings(BaseModel):
         max_config_mb: Taille maximale d'un fichier de configuration importé.
         parse_timeout_seconds: Durée maximale (temps réel et CPU) de l'analyse isolée d'un fichier.
         parse_memory_mb: Mémoire virtuelle maximale du sous-processus d'analyse.
+        rules_dir: Répertoire des packs de règles d'audit (un sous-répertoire par pack).
         log_level: Niveau de journalisation technique.
     """
 
@@ -64,6 +65,7 @@ class Settings(BaseModel):
     max_config_mb: int = Field(default=64, ge=1, le=1024)
     parse_timeout_seconds: int = Field(default=300, ge=5, le=3600)
     parse_memory_mb: int = Field(default=2048, ge=256, le=65_536)
+    rules_dir: Path = Path("/opt/fwaudit/rules")
     log_level: str = "INFO"
 
     @field_validator("database_url")

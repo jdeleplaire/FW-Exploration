@@ -23,6 +23,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session, sessionmaker
 
+from fwaudit.audit_runs.job import AUDIT_JOB, run_audit_job
 from fwaudit.auth.admin import create_initial_admin
 from fwaudit.core.clock import SystemClock
 from fwaudit.core.config import Settings, load_settings
@@ -37,7 +38,10 @@ from fwaudit.model import NIR_VERSION, json_schema_text
 
 log = logging.getLogger("fwaudit.cli")
 # Gestionnaires de tâches par type ; complétés par les phases suivantes (logs, rapports).
-JOB_HANDLERS: dict[str, jobs.JobHandler] = {IMPORT_JOB: run_import_job}
+JOB_HANDLERS: dict[str, jobs.JobHandler] = {
+    IMPORT_JOB: run_import_job,
+    AUDIT_JOB: run_audit_job,
+}
 FINGERPRINT_PURPOSE = "secret-fingerprint"
 
 

@@ -37,6 +37,39 @@
   </tbody>
 </table>
 {% endif %}
+{% if row.status == "succeeded" %}
+<h2 id="audits">{{ _("audits.title") }}</h2>
+{% if audit_error %}<p class="alert error" role="alert">{{ audit_error }}</p>{% endif %}
+{% if can_audit %}
+<form method="post" action="/imports/{{ row.id }}/audits">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <fieldset>
+    <legend>{{ _("audits.packs") }}</legend>
+    {% for pack in packs %}
+    <label><input type="checkbox" name="packs" value="{{ pack.id }}" checked> {{ pack.title }} <small>({{ pack.id }} {{ pack.version }})</small></label>
+    {% endfor %}
+  </fieldset>
+  <button type="submit">{{ _("audits.run") }}</button>
+</form>
+{% endif %}
+{% if audits %}
+<table>
+  <thead><tr><th>n°</th><th>{{ _("imports.when") }}</th><th>{{ _("imports.status") }}</th>{% for sev in ["critical", "high", "medium", "low", "info"] %}<th>{{ _("audit_severity." ~ sev) }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for audit in audits %}
+    <tr>
+      <td><a href="/audits/{{ audit.id }}">{{ audit.id }}</a></td>
+      <td>{{ audit.created_at.strftime("%Y-%m-%d %H:%M:%S") }}</td>
+      <td class="status-{{ audit.status }}">{{ _("audits.status." ~ audit.status) }}</td>
+      {% for sev in ["critical", "high", "medium", "low", "info"] %}<td>{{ audit.summary[sev] if audit.summary else "" }}</td>{% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>{{ _("audits.none") }}</p>
+{% endif %}
+{% endif %}
 {% if can_delete %}
 <form method="post" action="/imports/{{ row.id }}/delete" class="inline">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

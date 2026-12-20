@@ -145,6 +145,10 @@ docker compose -f deploy/docker/compose.yaml run --rm -it web create-admin --use
    ```bash
    sudo uv pip install --python /opt/fwaudit/venv/bin/python --no-deps .
    ```
+   Puis les packs de règles d'audit (lecture seule pour le compte de service) :
+   ```bash
+   sudo install -d -m 0755 /opt/fwaudit/rules && sudo cp -r rules/. /opt/fwaudit/rules/
+   ```
 3. PostgreSQL local, authentification `peer` par socket Unix (aucun mot de passe) :
    ```bash
    sudo -u postgres createuser fwaudit && sudo -u postgres createdb -O fwaudit fwaudit
@@ -191,12 +195,23 @@ docker compose -f deploy/docker/compose.yaml run --rm -it web create-admin --use
    - la synthèse (équipements, contextes, règles) ;
    - le rapport d'analyse ;
    - le téléchargement du NIR (JSON) et de la configuration régénérée.
-6. **Refus attendus.** Déposez un fichier texte quelconque : refus immédiat, « format de
+6. **Audit.** Déposez `tests/fixtures/synthetic/audit/audit_cases.xml`, conçue pour déclencher
+   les règles des packs livrés. Une fois l'import analysé, la section *Audits* de la fiche propose
+   les packs `anssi` et `paloalto` : laissez-les cochés, puis cliquez sur *Lancer l'audit*.
+   La page de l'audit doit afficher :
+   - 20 constats : 1 critique, 6 élevés, 7 moyens, 6 faibles ;
+   - les avertissements : couverture (AAA et syslog non analysés pour PAN-OS) et références à
+     vérifier.
+
+   Téléchargez ensuite les rapports HTML, PDF, CSV et JSON. Le rapport HTML s'ouvre hors ligne,
+   sans aucune requête externe.
+7. **Refus attendus.** Déposez un fichier texte quelconque : refus immédiat, « format de
    configuration non reconnu ». Avec `single_vsys.xml`, le rapport doit lister des points
    BLOQUANTS (règle incomplète, action inconnue).
-7. **Journal.** En `admin`, *Journal d'audit* montre :
+8. **Journal.** En `admin`, *Journal d'audit* montre :
    - les connexions ;
    - les événements `config.import.requested` et `config.import.succeeded` ;
+   - les événements `audit.run.requested`, `audit.run.succeeded` et `audit.report.exported` ;
    - les exports.
 
    *Vérifier l'intégrité de la chaîne* doit conclure « Chaîne intègre ».
