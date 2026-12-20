@@ -7,6 +7,8 @@ peuvent tourner sans se gêner ni traiter deux fois la même tâche. Une réserv
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
@@ -14,10 +16,53 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from fwaudit.core.clock import Clock
+from fwaudit.core.config import Settings
+from fwaudit.core.crypto import SecretBox
 from fwaudit.db.models import JobRow
 
 DEFAULT_LEASE = timedelta(minutes=10)
 RETRY_DELAY = timedelta(seconds=30)
+
+
+@dataclass(frozen=True, slots=True)
+class WorkerKeys:
+    """Clés détenues par le worker.
+
+    Attributes:
+        box: Boîte de la clé maîtresse (déchiffrement des fichiers importés).
+        fingerprint_key: Clé dérivée d'empreinte des secrets, seule clé transmise aux
+            sous-processus d'analyse.
+    """
+
+    box: SecretBox
+    fingerprint_key: bytes
+
+
+@dataclass(frozen=True, slots=True)
+class JobContext:
+    """Ce dont un gestionnaire de tâche dispose : base, horloge, paramètres, clés, tâche.
+
+    Attributes:
+        session: Session de base dans la transaction de la tâche.
+        clock: Horloge.
+        settings: Paramètres de l'application.
+        keys: Clés du worker.
+        job: Tâche en cours.
+    """
+
+    session: Session
+    clock: Clock
+    settings: Settings
+    keys: WorkerKeys
+    job: JobRow
+
+    @property
+    def params(self) -> dict[str, Any]:
+        """Paramètres de la tâche."""
+        return self.job.params
+
+
+JobHandler = Callable[[JobContext], dict[str, Any]]
 
 
 def enqueue(  # noqa: PLR0913 - paramètres explicites d'une tâche

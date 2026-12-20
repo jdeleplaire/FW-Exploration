@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ _("imports.title") }}{% endblock %}
+{% block content %}
+<h1>{{ _("imports.title") }}</h1>
+{% if perimeters %}
+<form method="post" action="/imports" enctype="multipart/form-data" class="card narrow">
+  <h2>{{ _("imports.new") }}</h2>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label for="perimeter_id">{{ _("imports.perimeter") }}</label>
+  <select id="perimeter_id" name="perimeter_id" required>
+    {% for p in perimeters %}<option value="{{ p.id }}">{{ p.path }} — {{ p.name }}</option>{% endfor %}
+  </select>
+  <label for="file">{{ _("imports.file") }} <small>({{ _("imports.max") }} {{ max_mb }} Mio)</small></label>
+  <input id="file" name="file" type="file" required>
+  <p><small>{{ _("imports.help") }}</small></p>
+  <button type="submit">{{ _("imports.submit") }}</button>
+</form>
+{% endif %}
+{% if imports %}
+<table>
+  <thead><tr><th>#</th><th>{{ _("imports.when") }}</th><th>{{ _("imports.filename") }}</th><th>{{ _("imports.perimeter") }}</th><th>{{ _("imports.parser") }}</th><th>{{ _("imports.status") }}</th><th>{{ _("imports.issues") }}</th></tr></thead>
+  <tbody>
+  {% for i in imports %}
+    <tr>
+      <td><a href="/imports/{{ i.id }}">{{ i.id }}</a></td>
+      <td>{{ i.created_at.strftime("%Y-%m-%d %H:%M") }}</td>
+      <td><a href="/imports/{{ i.id }}">{{ i.filename }}</a></td>
+      <td>{{ i.perimeter.name }}</td>
+      <td>{{ i.parser }}</td>
+      <td class="status-{{ i.status }}">{{ _("imports.status." ~ i.status) }}</td>
+      <td>{% if i.stats %}{{ i.stats.issues.blocking }} / {{ i.stats.issues.loss }} / {{ i.stats.issues.warning }}{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p><small>{{ _("imports.issues_legend") }}</small></p>
+{% else %}
+<p>{{ _("imports.none") }}</p>
+{% endif %}
+<nav class="pager">
+  {% if page > 1 %}<a href="/imports?page={{ page - 1 }}">{{ _("pager.previous") }}</a>{% endif %}
+  {% if has_next %}<a href="/imports?page={{ page + 1 }}">{{ _("pager.next") }}</a>{% endif %}
+</nav>
+{% endblock %}

@@ -80,17 +80,18 @@ def test_worker_once(
 ) -> None:
     from fwaudit.core.errors import ValidationError  # noqa: PLC0415
 
-    assert not cli.run_worker_once(settings, "w")
+    keys = cli.worker_keys(bytes(range(32)))
+    assert not cli.run_worker_once(settings, "w", keys)
 
-    def boom(_p: dict[str, object]) -> dict[str, object]:
+    def boom(_c: jobs.JobContext) -> dict[str, object]:
         raise ValidationError("échec")
 
-    monkeypatch.setitem(cli.JOB_HANDLERS, "ok", lambda p: {"echo": p})
+    monkeypatch.setitem(cli.JOB_HANDLERS, "ok", lambda c: {"echo": c.params})
     monkeypatch.setitem(cli.JOB_HANDLERS, "ko", boom)
     for kind in ("ok", "ko", "inconnu"):
         jobs.enqueue(db, clock, kind=kind, params={"k": kind})  # type: ignore[arg-type]
     db.commit()
-    while cli.run_worker_once(settings, "w"):
+    while cli.run_worker_once(settings, "w", keys):
         pass
     states = {j.kind: (j.state, j.error) for j in db.scalars(select(JobRow))}
     assert states["ok"] == ("succeeded", None)

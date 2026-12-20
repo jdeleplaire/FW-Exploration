@@ -3,7 +3,7 @@
 Plateforme auto-hébergée, **fonctionnant hors ligne**, d'import, d'audit, de durcissement et de conversion
 de configurations de firewalls multi-constructeurs (Palo Alto, Fortinet, Check Point, Cisco, Juniper).
 
-> **Statut :** phase 2 — modèle neutre (NIR 1.0.0) livré, en attente de validation. Pas encore de parseur constructeur (phase 3).
+> **Statut :** phase 3 — premier constructeur (PAN-OS) livré, en attente de validation : import isolé, NIR, rapport d'analyse, export régénéré. Autres constructeurs : phases suivantes.
 
 ## Fonctionnalités cibles
 - Import de configurations des 5 constructeurs et normalisation dans un **modèle neutre (NIR)**.
@@ -20,6 +20,7 @@ de configurations de firewalls multi-constructeurs (Palo Alto, Fortinet, Check P
 ## Documentation
 - Cahier des charges / prompt de développement : [`docs/prompts/PROMPT_MAITRE.md`](docs/prompts/PROMPT_MAITRE.md)
 - Décisions d'architecture : [`docs/adr/`](docs/adr/)
+- Ajouter un constructeur : [`docs/guides/ajout-constructeur.md`](docs/guides/ajout-constructeur.md)
 - Cadrage de la phase 0 : [`docs/phase0/`](docs/phase0/)
 - Modèle de menaces : [`docs/securite/modele-menaces.md`](docs/securite/modele-menaces.md)
 - Sécurité et signalement de vulnérabilités : [`SECURITY.md`](SECURITY.md)

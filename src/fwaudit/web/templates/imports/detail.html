@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ _("imports.detail") }} {{ row.id }}{% endblock %}
+{% block content %}
+<h1>{{ _("imports.detail") }} n° {{ row.id }} — {{ row.filename }}</h1>
+<dl class="facts">
+  <dt>{{ _("imports.perimeter") }}</dt><dd>{{ row.perimeter.name }} <small>({{ row.perimeter.path }})</small></dd>
+  <dt>{{ _("imports.when") }}</dt><dd>{{ row.created_at.strftime("%Y-%m-%d %H:%M:%S") }} UTC</dd>
+  <dt>{{ _("imports.size") }}</dt><dd>{{ row.size }} octets</dd>
+  <dt>SHA-256</dt><dd><code>{{ row.sha256 }}</code></dd>
+  <dt>{{ _("imports.parser") }}</dt><dd>{{ row.parser }}{% if row.parser_version %} {{ row.parser_version }}{% endif %}</dd>
+  <dt>{{ _("imports.status") }}</dt><dd class="status-{{ row.status }}">{{ _("imports.status." ~ row.status) }}{% if row.status == "queued" and job_state %} ({{ _("imports.job." ~ job_state) }}){% endif %}</dd>
+  {% if row.error %}<dt>{{ _("imports.error") }}</dt><dd>{{ row.error }}</dd>{% endif %}
+</dl>
+{% if row.status == "queued" %}<p class="alert notice" role="status">{{ _("imports.pending") }} <a href="/imports/{{ row.id }}">{{ _("imports.refresh") }}</a></p>{% endif %}
+{% if row.stats %}
+<h2>{{ _("imports.summary") }}</h2>
+<table>
+  <tbody>
+  {% for key in ["devices", "contexts", "security_rules", "nat_rules", "addresses", "services", "unparsed"] %}
+    <tr><th>{{ _("imports.stats." ~ key) }}</th><td>{{ row.stats[key] }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p>
+  <a href="/imports/{{ row.id }}/nir">{{ _("imports.download_nir") }}</a> ·
+  <a href="/imports/{{ row.id }}/export">{{ _("imports.download_native") }}</a>
+</p>
+<p><small>{{ _("imports.export_note") }}</small></p>
+<h2>{{ _("imports.report") }} ({{ issues_total }})</h2>
+{% if issues_total > issues|length %}<p><small>{{ _("imports.truncated") }} {{ issues|length }}.</small></p>{% endif %}
+<table>
+  <thead><tr><th>{{ _("imports.severity") }}</th><th>{{ _("imports.feature") }}</th><th>{{ _("imports.element") }}</th><th>{{ _("imports.explanation") }}</th><th>{{ _("imports.action") }}</th></tr></thead>
+  <tbody>
+  {% for issue in issues %}
+    <tr class="severity-{{ issue.severity.value }}"><td>{{ _("severity." ~ issue.severity.value) }}</td><td><code>{{ issue.feature }}</code></td><td>{% if issue.element_id %}<code>{{ issue.element_id }}</code>{% endif %}</td><td>{{ issue.explanation }}</td><td>{{ issue.proposed_action or "" }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if can_delete %}
+<form method="post" action="/imports/{{ row.id }}/delete" class="inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button type="submit" class="danger">{{ _("imports.delete") }}</button>
+</form>
+{% endif %}
+<p><a href="/imports">{{ _("imports.back") }}</a></p>
+{% endblock %}

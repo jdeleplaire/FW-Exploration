@@ -1,0 +1,1 @@
+<config version="11.1.0"><shared><address><entry name="a"><ip-netmask>192.0.2.1</ip-netmask></entry></address></shared><devices><entry name="localhost.localdomain"/></devices></config>

@@ -8,4 +8,9 @@ master_key_file = "/etc/fwaudit/master.key"
 session_idle_minutes = 15
 session_absolute_hours = 8
 max_upload_mb = 512
+# Imports de configurations (phase 3) : taille maximale, puis bornes du sous-processus d'analyse.
+# parse_memory_mb doit rester sous la limite mémoire du worker (MemoryMax=4G en systemd).
+max_config_mb = 64
+parse_timeout_seconds = 300
+parse_memory_mb = 2048
 log_level = "INFO"

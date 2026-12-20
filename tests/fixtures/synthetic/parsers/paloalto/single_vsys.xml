@@ -1,0 +1,290 @@
+<?xml version="1.0"?>
+<!-- Configuration PAN-OS SYNTHÉTIQUE minimale : un vsys sans import, version 10.2. -->
+<config version="10.2.0">
+  <devices>
+    <entry name="localhost.localdomain">
+      <network>
+        <interface>
+          <aggregate-ethernet>
+            <entry name="ae1">
+              <layer3>
+                <ip>
+                  <entry name="192.0.2.1/26"/>
+                  <entry name="obj-ip-interface"/>
+                </ip>
+              </layer3>
+            </entry>
+          </aggregate-ethernet>
+          <ethernet>
+            <entry name="ethernet1/5">
+              <aggregate-group>ae1</aggregate-group>
+            </entry>
+          </ethernet>
+          <tunnel>
+            <units>
+              <entry name="tunnel.1">
+                <comment>Tunnel de laboratoire</comment>
+              </entry>
+            </units>
+          </tunnel>
+        </interface>
+        <virtual-router>
+          <entry name="vr-lab">
+            <routing-table>
+              <ip>
+                <static-route>
+                  <entry name="par-objet">
+                    <destination>obj-reseau-distant</destination>
+                    <interface>tunnel.1</interface>
+                  </entry>
+                  <entry name="lab">
+                    <destination>198.51.100.0/24</destination>
+                    <interface>tunnel.1</interface>
+                  </entry>
+                </static-route>
+              </ip>
+            </routing-table>
+          </entry>
+        </virtual-router>
+      </network>
+      <vsys>
+        <entry name="vsys1">
+          <zone>
+            <entry name="interne">
+              <network>
+                <layer3>
+                  <member>ae1</member>
+                  <member>ethernet1/9</member>
+                </layer3>
+              </network>
+            </entry>
+            <entry name="vpn">
+              <network>
+                <tunnel/>
+              </network>
+            </entry>
+            <entry name="sans-reseau"/>
+          </zone>
+          <address>
+            <entry name="hote-32">
+              <ip-netmask>192.0.2.9/32</ip-netmask>
+            </entry>
+            <entry name="net-v6">
+              <ip-netmask>2001:db8:20::/48</ip-netmask>
+            </entry>
+            <entry name="sans-valeur">
+              <description>Objet incomplet</description>
+            </entry>
+          </address>
+          <service>
+            <entry name="udp-161">
+              <protocol>
+                <udp>
+                  <port>161-162</port>
+                </udp>
+              </protocol>
+            </entry>
+            <entry name="deux-protocoles">
+              <protocol>
+                <tcp>
+                  <port>1</port>
+                </tcp>
+                <udp>
+                  <port>1</port>
+                </udp>
+              </protocol>
+            </entry>
+            <entry name="port-invalide">
+              <protocol>
+                <tcp>
+                  <port>99999</port>
+                </tcp>
+              </protocol>
+            </entry>
+          </service>
+          <service-group>
+            <entry name="sg-vide-ref">
+              <members>
+                <member>service-inexistant</member>
+              </members>
+            </entry>
+          </service-group>
+          <rulebase>
+            <security>
+              <rules>
+                <entry name="snmp-supervision">
+                  <from>
+                    <member>interne</member>
+                  </from>
+                  <to>
+                    <member>vpn</member>
+                  </to>
+                  <source>
+                    <member>hote-32</member>
+                  </source>
+                  <negate-source>yes</negate-source>
+                  <destination>
+                    <member>net-v6</member>
+                  </destination>
+                  <source-user>
+                    <member>known-user</member>
+                  </source-user>
+                  <application>
+                    <member>snmp</member>
+                  </application>
+                  <service>
+                    <member>udp-161</member>
+                  </service>
+                  <action>reset-client</action>
+                  <log-end>no</log-end>
+                  <schedule>plage-inexistante</schedule>
+                  <category>
+                    <member>business-systems</member>
+                  </category>
+                </entry>
+                <entry name="action-inconnue">
+                  <from>
+                    <member>interne</member>
+                  </from>
+                  <to>
+                    <member>vpn</member>
+                  </to>
+                  <source>
+                    <member>any</member>
+                  </source>
+                  <destination>
+                    <member>any</member>
+                  </destination>
+                  <application>
+                    <member>any</member>
+                  </application>
+                  <service>
+                    <member>any</member>
+                  </service>
+                  <action>teleport</action>
+                </entry>
+                <entry name="regle-incomplete">
+                  <from>
+                    <member>interne</member>
+                  </from>
+                  <action>allow</action>
+                </entry>
+                <entry name="zone-fantome">
+                  <from>
+                    <member>dmz-absente</member>
+                  </from>
+                  <to>
+                    <member>any</member>
+                  </to>
+                  <source>
+                    <member>any</member>
+                  </source>
+                  <destination>
+                    <member>any</member>
+                  </destination>
+                  <application>
+                    <member>any</member>
+                  </application>
+                  <service>
+                    <member>any</member>
+                  </service>
+                  <action>deny</action>
+                </entry>
+              </rules>
+            </security>
+            <nat>
+              <rules>
+                <entry name="pool-dynamique">
+                  <from>
+                    <member>interne</member>
+                  </from>
+                  <to>
+                    <member>vpn</member>
+                  </to>
+                  <source>
+                    <member>hote-32</member>
+                  </source>
+                  <destination>
+                    <member>any</member>
+                  </destination>
+                  <service>udp-161</service>
+                  <source-translation>
+                    <dynamic-ip>
+                      <translated-address>
+                        <member>198.51.100.200</member>
+                      </translated-address>
+                    </dynamic-ip>
+                  </source-translation>
+                  <description>Pool dynamique</description>
+                </entry>
+                <entry name="statique-simple">
+                  <from>
+                    <member>interne</member>
+                  </from>
+                  <to>
+                    <member>vpn</member>
+                  </to>
+                  <source>
+                    <member>any</member>
+                  </source>
+                  <destination>
+                    <member>any</member>
+                  </destination>
+                  <source-translation>
+                    <static-ip>
+                      <translated-address>198.51.100.201</translated-address>
+                    </static-ip>
+                  </source-translation>
+                </entry>
+                <entry name="multi-adresses">
+                  <from>
+                    <member>interne</member>
+                  </from>
+                  <to>
+                    <member>vpn</member>
+                  </to>
+                  <source>
+                    <member>any</member>
+                  </source>
+                  <destination>
+                    <member>any</member>
+                  </destination>
+                  <source-translation>
+                    <dynamic-ip-and-port>
+                      <translated-address>
+                        <member>198.51.100.202</member>
+                        <member>198.51.100.203</member>
+                      </translated-address>
+                    </dynamic-ip-and-port>
+                  </source-translation>
+                </entry>
+                <entry name="dnat-dynamique">
+                  <from>
+                    <member>interne</member>
+                  </from>
+                  <to>
+                    <member>vpn</member>
+                  </to>
+                  <source>
+                    <member>any</member>
+                  </source>
+                  <destination>
+                    <member>any</member>
+                  </destination>
+                  <dynamic-destination-translation>
+                    <translated-address>net-v6</translated-address>
+                  </dynamic-destination-translation>
+                </entry>
+                <entry name="nat-incomplete">
+                  <from>
+                    <member>interne</member>
+                  </from>
+                </entry>
+              </rules>
+            </nat>
+          </rulebase>
+        </entry>
+      </vsys>
+    </entry>
+  </devices>
+</config>

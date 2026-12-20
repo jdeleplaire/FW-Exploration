@@ -40,7 +40,30 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
   - schéma JSON exporté (`docs/nir/schema-1.0.0.json`, commande `fwaudit export-nir-schema`) ;
   - tests par propriétés (hypothesis), profil CI à 300 exemples par propriété.
 
+- Phase 3 — premier constructeur, PAN-OS :
+  - XML sûr (`core/xml.py`, lxml, ADR-0003) : DOCTYPE refusé, profondeur bornée, commentaires
+    retirés ; lxml importé nulle part ailleurs (test d'architecture) ;
+  - parseur PAN-OS → NIR (`parsers/paloalto`) : détection par le contenu, multi-vsys, objets
+    partagés, interfaces, zones, routes, règles de sécurité et NAT, administration ; secrets
+    masqués avant analyse (empreinte HMAC, clé dérivée) ; éléments non compris conservés sans
+    perte ; aucune règle élargie par une lecture ambiguë (point BLOQUANT) ;
+  - renderer NIR → PAN-OS (`renderers/paloalto`) : export seulement, blocs non analysés réinsérés à
+    leur position, rapport des pertes ; aller-retour équivalent sur les jeux synthétiques ;
+  - pipeline d'import : table `config_imports` (migration 0002), original chiffré par enveloppe,
+    tâche `config.import` analysée dans un sous-processus borné (`python -I`, `setrlimit`, délai,
+    JSON uniquement), journal d'audit ;
+  - interface (dépôt, liste, fiche avec rapport, téléchargement du NIR et de la configuration
+    régénérée, suppression) et API `/api/v1/imports` (en-tête `X-CSRF-Token`, jeton fourni par
+    `/api/v1/me`), contrôlées par périmètre ;
+  - ADR-0012 (correspondance PAN-OS ↔ NIR, points à vérifier), amendement de l'ADR-0008, guide
+    d'ajout d'un constructeur ; dépendances `lxml` et `types-lxml` (développement) ;
+  - test de cohérence entre modèles ORM et migrations.
+
 ### Modifié
+- Paramètres `max_config_mb`, `parse_timeout_seconds`, `parse_memory_mb` ; unité systemd du worker :
+  `setrlimit`/`prlimit64` réautorisés (abaissement des limites seulement) ; tmpfs `/tmp` de 160 Mio
+  en Docker pour la réception des fichiers.
+- Gestionnaires de tâches : reçoivent un `JobContext` (base, horloge, paramètres, clés du worker).
 - Image Docker d'exécution minimale construite depuis `scratch` (ADR-0009, amendement 2) : plus de
   shell ni de gestionnaire de paquets, seuls les paquets Debian nécessaires, inventoriés pour le scan.
 - CodeQL : permission `actions: read` (dépôt privé).

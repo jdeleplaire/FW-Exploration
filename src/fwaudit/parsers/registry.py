@@ -1,0 +1,35 @@
+"""Registre des parseurs et détection automatique du format (contenu, jamais extension)."""
+
+from __future__ import annotations
+
+from fwaudit.core.errors import ValidationError
+from fwaudit.parsers.base import Parser
+from fwaudit.parsers.paloalto import PanosParser
+
+PARSERS: tuple[Parser, ...] = (PanosParser(),)
+
+
+def detect_parser(data: bytes) -> Parser:
+    """Retourne le parseur qui reconnaît ``data``.
+
+    Raises:
+        ValidationError: aucun parseur ne reconnaît le contenu.
+    """
+    for parser in PARSERS:
+        if parser.detect(data):
+            return parser
+    msg = "format de configuration non reconnu"
+    raise ValidationError(msg)
+
+
+def get_parser(name: str) -> Parser:
+    """Retourne le parseur nommé ``name``.
+
+    Raises:
+        ValidationError: parseur inconnu.
+    """
+    for parser in PARSERS:
+        if parser.name == name:
+            return parser
+    msg = f"parseur inconnu : {name}"
+    raise ValidationError(msg)

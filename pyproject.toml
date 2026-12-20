@@ -17,6 +17,7 @@ dependencies = [
     "alembic>=1.20.1",
     "psycopg[binary,pool]>=3.3.10",
     "cryptography>=51.0.1",
+    "lxml>=6.2.1",
 ]
 
 [project.scripts]
@@ -35,6 +36,7 @@ dev = [
     "pre-commit",
     "cyclonedx-bom",
     "httpx2",  # client HTTP du TestClient de Starlette (ADR-0003, développement)
+    "types-lxml>=2026.2.16",
 ]
 
 [build-system]
