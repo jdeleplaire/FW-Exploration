@@ -1,7 +1,8 @@
 """Protections web transverses : en-têtes de sécurité, contrôle d'origine, jetons CSRF, cookies.
 
 * En-têtes (ADR-0006) : CSP **sans** ``script-src`` (aucun script exécutable, même injecté), HSTS,
-  interdiction d'encadrement, pas de détection de type MIME, pas de référent, pas de cache.
+  interdiction d'encadrement, pas de détection de type MIME, référent limité au site lui-même,
+  pas de cache.
 * Requêtes modifiantes (POST) : l'en-tête ``Origin`` (ou à défaut ``Referer``), s'il est présent,
   doit désigner l'hôte servi ; le jeton CSRF du formulaire doit correspondre à la session.
 """
@@ -14,7 +15,7 @@ from urllib.parse import urlsplit
 
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import PlainTextResponse, Response
 
 CSP = (
     "default-src 'none'; style-src 'self'; img-src 'self' data:; form-action 'self'; "
@@ -25,7 +26,10 @@ SECURITY_HEADERS = {
     "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
+    # « same-origin » et non « no-referrer » : avec « no-referrer », les navigateurs envoient
+    # ``Origin: null`` sur tout POST de formulaire, que le contrôle d'origine doit refuser.
+    # « same-origin » ne transmet rien aux sites tiers et garde l'origine réelle pour le nôtre.
+    "Referrer-Policy": "same-origin",
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
@@ -41,7 +45,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         """Contrôle l'origine des requêtes modifiantes, puis complète les en-têtes de réponse."""
         if request.method in UNSAFE_METHODS and not same_origin(request):
-            response: Response = Response("Origine refusée.", status_code=403)
+            response: Response = PlainTextResponse("Origine refusée.", status_code=403)
         else:
             response = await call_next(request)
         for name, value in SECURITY_HEADERS.items():
