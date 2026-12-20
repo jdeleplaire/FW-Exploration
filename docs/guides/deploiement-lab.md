@@ -224,13 +224,244 @@ Dans cette section, `dc` désigne `docker compose -f deploy/docker/compose.yaml`
 |---|---|---|
 | Journaux | `dc logs -f web worker` | `journalctl -u fwaudit-web -u fwaudit-worker -f` |
 | Intégrité du journal d'audit | `dc run --rm web verify-audit-log` | `sudo -u fwaudit … fwaudit verify-audit-log` |
-| Sauvegarde de la base | `dc exec postgres pg_dump -U fwaudit -Fc fwaudit > fwaudit.dump` | `sudo -u fwaudit pg_dump -Fc fwaudit > fwaudit.dump` |
+| Sauvegarde de la base | `dc exec -T postgres pg_dump -U fwaudit -Fc fwaudit > fwaudit.dump` | `sudo -u fwaudit pg_dump -Fc fwaudit > fwaudit.dump` |
 | Arrêt | `dc down` | `systemctl stop fwaudit-web fwaudit-worker` |
 | Remise à zéro complète | `dc down -v` (**efface** la base et les données) | `dropdb fwaudit` puis § 3.3 |
 
 Sauvegardez la base **et** `master.key` ensemble : l'une est inutilisable sans l'autre.
 
-## 6. Dépannage
+## 6. Mise à jour (upgrade)
+
+Cette procédure installe une version plus récente de fwaudit (`main` à jour) sur un lab déjà
+déployé. Elle conserve la base, les imports et les secrets.
+
+La version déclarée dans `pyproject.toml` reste `0.0.0` tant qu'aucune version n'est publiée : la
+sonde `/api/v1/health` ne permet donc pas de distinguer deux builds. Les images sont repérées par
+le **commit** dont elles sont issues (étiquette `0.0.0-<commit>`).
+
+### 6.1 Avant de commencer
+1. **Lisez le `CHANGELOG.md`** entre la version installée et la nouvelle. Repérez en particulier :
+   - les migrations de schéma : le retour arrière (§ 6.4) passe alors par la restauration de la
+     base ;
+   - les changements dans `deploy/` (compose, nginx, unités systemd) ou dans la configuration ;
+   - les actions manuelles signalées.
+2. **Prévoyez une coupure** de quelques minutes : les services sont recréés et les migrations
+   s'appliquent avant le redémarrage de l'interface.
+3. **Préparez un répertoire de sauvegarde hors du dépôt** : une sauvegarde contient des données
+   d'imports, qui ne doivent jamais se retrouver dans le clone Git.
+   ```bash
+   mkdir -p ~/fwaudit-sauvegardes && chmod 0700 ~/fwaudit-sauvegardes
+   ```
+
+### 6.2 Docker Compose
+Rappel : `dc` désigne `docker compose -f deploy/docker/compose.yaml`.
+
+**Sur la machine connectée :** récupérez la nouvelle version, puis construisez une image étiquetée
+par commit. L'image précédente reste disponible pour le retour arrière.
+```bash
+git checkout main && git pull --ff-only origin main
+```
+```bash
+TAG="0.0.0-$(git rev-parse --short HEAD)" && echo "$TAG"
+```
+```bash
+docker build -f deploy/docker/Dockerfile -t "fwaudit:$TAG" .
+```
+Préparez le transfert : l'image, et le dossier `deploy/` **sans** les secrets, les certificats ni
+le fichier `.env` du lab.
+```bash
+docker save -o "fwaudit-$TAG.tar" "fwaudit:$TAG"
+```
+```bash
+tar -czf "fwaudit-deploy-$TAG.tgz" --exclude=deploy/docker/secrets --exclude=deploy/docker/tls --exclude=deploy/docker/.env deploy
+```
+Pensez aussi à rafraîchir régulièrement les images tierces (correctifs de sécurité) : `docker pull`
+puis `docker save` de `postgres:19` et `nginx:stable`, comme au § 2.2. **Ne changez pas la version
+majeure de PostgreSQL** (`postgres:19` → `postgres:20`) par cette procédure : un changement de
+version majeure exige un export puis une restauration de la base.
+
+**Sur le lab**, depuis la racine du dépôt, définissez la même étiquette (elle figure dans le nom
+des archives) :
+```bash
+TAG=0.0.0-abc1234
+```
+1. **Notez l'étiquette en service**, qui servira au retour arrière : `fwaudit:0.0.0` après
+   l'installation initiale, ou la valeur de `deploy/docker/.env` après une première mise à jour.
+   ```bash
+   dc config --images
+   ```
+2. **Sauvegardez la base**. L'option `-T` est indispensable : sans elle, le pseudo-terminal
+   corrompt le fichier binaire.
+   ```bash
+   dc exec -T postgres pg_dump -U fwaudit -Fc fwaudit > ~/fwaudit-sauvegardes/avant-$TAG.dump
+   ```
+   Vérifiez que vous disposez toujours d'une copie hors ligne de `deploy/docker/secrets/master.key`
+   (§ 2.3). La mise à jour ne touche pas au volume `appdata` (originaux chiffrés). Pour une
+   sauvegarde complète du lab, vous pouvez l'archiver aussi :
+   ```bash
+   docker run --rm -v fwaudit_appdata:/data:ro -v ~/fwaudit-sauvegardes:/sauvegarde postgres:19 tar -czf /sauvegarde/appdata-avant-$TAG.tgz -C /data .
+   ```
+3. **Chargez l'image et les fichiers de déploiement.** L'extraction remplace les fichiers suivis
+   par Git et laisse `secrets/`, `tls/` et `.env` intacts. Si le lab est un clone Git avec accès au
+   dépôt, un `git pull --ff-only` remplace cette extraction.
+   ```bash
+   docker load -i fwaudit-$TAG.tar
+   ```
+   ```bash
+   tar -xzf fwaudit-deploy-$TAG.tgz
+   ```
+4. **Basculez.** Compose lit `FWAUDIT_VERSION` dans `deploy/docker/.env` (fichier propre au lab,
+   ignoré par Git). Vérifiez l'image retenue, puis recréez les conteneurs. `migrate` s'exécute de
+   nouveau et applique les migrations avant le redémarrage de `web` et `worker`.
+   ```bash
+   echo "FWAUDIT_VERSION=$TAG" > deploy/docker/.env
+   ```
+   ```bash
+   dc config --images
+   ```
+   ```bash
+   dc up -d --force-recreate
+   ```
+5. **Contrôlez** (§ 6.3).
+
+Une fois la nouvelle version validée, supprimez les images de plus d'une version d'écart avec
+`docker image rm fwaudit:<étiquette>`. **Gardez la précédente** pour un retour arrière.
+
+### 6.3 Contrôles après mise à jour
+1. `migrate` s'est terminé avec le code 0, et les autres services sont `running` (`healthy` pour
+   `web`) :
+   ```bash
+   dc ps -a
+   ```
+   ```bash
+   dc logs migrate
+   ```
+   Le journal de `migrate` se termine par « Schéma à jour. ».
+2. Sonde de santé :
+   ```bash
+   curl -k https://fwaudit.lab.example/api/v1/health
+   ```
+3. Intégrité du journal d'audit, qui doit conclure que la chaîne est intègre :
+   ```bash
+   dc run --rm web verify-audit-log
+   ```
+4. Recette courte, dans le navigateur :
+   - connexion avec MFA ;
+   - ouverture d'un import existant (l'ancien contenu reste lisible) ;
+   - import d'une fixture synthétique, par exemple
+     `tests/fixtures/synthetic/parsers/panorama/panorama.xml` pour les imports Panorama, puis audit
+     (§ 4, étapes 4 à 6).
+
+   Rechargez la page avec Ctrl+F5 si l'interface semble inchangée (cache du navigateur).
+
+En cas d'échec, consultez d'abord `dc logs migrate web worker`, puis le § 7. Si le problème ne se
+corrige pas rapidement, revenez à la version précédente (§ 6.4).
+
+### 6.4 Retour arrière
+**Sans migration de schéma** dans la nouvelle version (d'après le CHANGELOG), il suffit de remettre
+l'étiquette précédente :
+```bash
+echo "FWAUDIT_VERSION=0.0.0" > deploy/docker/.env
+```
+Remplacez `0.0.0` par l'étiquette notée à l'étape 1 du § 6.2, puis recréez les conteneurs :
+```bash
+dc up -d --force-recreate
+```
+
+**Avec migration de schéma**, l'ancienne image ne connaît pas le nouveau schéma : restaurez d'abord
+la base sauvegardée. Les données créées depuis la sauvegarde sont perdues.
+1. Arrêtez les services applicatifs ; PostgreSQL reste démarré :
+   ```bash
+   dc stop nginx web worker
+   ```
+2. Restaurez la sauvegarde :
+   ```bash
+   dc exec -T postgres pg_restore -U fwaudit -d fwaudit --clean --if-exists < ~/fwaudit-sauvegardes/avant-$TAG.dump
+   ```
+3. Remettez l'étiquette précédente dans `deploy/docker/.env`, puis recréez les conteneurs :
+   ```bash
+   dc up -d --force-recreate
+   ```
+
+Si la mise à jour avait aussi modifié des fichiers de `deploy/`, restaurez leur version précédente
+(archive ou `git checkout <commit précédent> -- deploy`) avant de recréer les conteneurs.
+
+### 6.5 Variante systemd
+Les unités lancent `/opt/fwaudit/venv/bin/fwaudit` et lisent les règles dans `/opt/fwaudit/rules`.
+Pour basculer d'un coup et pouvoir revenir en arrière, chaque version est installée dans son propre
+répertoire, puis `venv` et `rules` deviennent des **liens symboliques** vers la version active. Un
+environnement Python ne se déplace pas sans précaution : seuls les liens changent, jamais les
+répertoires versionnés.
+
+Comme au § 3, la construction de l'environnement a besoin d'accéder à l'index de paquets. Toutes
+les commandes partent de la racine du dépôt à jour (`git pull --ff-only origin main`).
+
+1. **Définissez l'étiquette et sauvegardez** la base et la configuration :
+   ```bash
+   TAG="0.0.0-$(git rev-parse --short HEAD)" && echo "$TAG"
+   ```
+   ```bash
+   sudo -u fwaudit pg_dump -Fc fwaudit > ~/fwaudit-sauvegardes/avant-$TAG.dump
+   ```
+   ```bash
+   sudo tar -czf ~/fwaudit-sauvegardes/etc-fwaudit-avant-$TAG.tgz -C /etc fwaudit
+   ```
+2. **Installez la nouvelle version à côté de l'ancienne**, sans arrêter les services :
+   ```bash
+   sudo uv venv /opt/fwaudit/venv-$TAG --python 3.15
+   ```
+   ```bash
+   uv export --locked --no-dev --no-emit-project --format requirements-txt -o /tmp/req.txt
+   ```
+   ```bash
+   sudo uv pip install --python /opt/fwaudit/venv-$TAG/bin/python --require-hashes -r /tmp/req.txt
+   ```
+   ```bash
+   sudo uv pip install --python /opt/fwaudit/venv-$TAG/bin/python --no-deps .
+   ```
+   ```bash
+   sudo install -d -m 0755 /opt/fwaudit/rules-$TAG && sudo cp -r rules/. /opt/fwaudit/rules-$TAG/
+   ```
+3. **Première mise à jour uniquement** : l'installation du § 3 a créé `venv` et `rules` comme de
+   vrais répertoires. Arrêtez les services, puis renommez-les en version « initiale » :
+   ```bash
+   sudo systemctl stop fwaudit-web fwaudit-worker
+   ```
+   ```bash
+   sudo mv /opt/fwaudit/venv /opt/fwaudit/venv-initial && sudo mv /opt/fwaudit/rules /opt/fwaudit/rules-initial
+   ```
+4. **Basculez, migrez, redémarrez** :
+   ```bash
+   sudo systemctl stop fwaudit-web fwaudit-worker
+   ```
+   ```bash
+   sudo ln -sfn venv-$TAG /opt/fwaudit/venv && sudo ln -sfn rules-$TAG /opt/fwaudit/rules
+   ```
+   ```bash
+   sudo -u fwaudit FWAUDIT_CONFIG=/etc/fwaudit/fwaudit.toml /opt/fwaudit/venv/bin/fwaudit migrate
+   ```
+   Si le CHANGELOG signale une modification des unités, recopiez-les avant le redémarrage
+   (`sudo cp deploy/systemd/fwaudit-*.service /etc/systemd/system/ && sudo systemctl daemon-reload`).
+   Pour une modification de `deploy/nginx/fwaudit.nginx`, reportez-la dans la configuration nginx
+   (§ 3, étape 6) puis lancez `sudo systemctl reload nginx`.
+   ```bash
+   sudo systemctl start fwaudit-web fwaudit-worker
+   ```
+5. **Contrôlez** comme au § 6.3, avec `journalctl -u fwaudit-web -u fwaudit-worker` pour les
+   journaux et `sudo -u fwaudit FWAUDIT_CONFIG=/etc/fwaudit/fwaudit.toml /opt/fwaudit/venv/bin/fwaudit verify-audit-log`
+   pour le journal d'audit.
+6. **Retour arrière** :
+   - arrêtez les services ;
+   - si la version comportait une migration, restaurez la base :
+     `sudo -u fwaudit pg_restore --clean --if-exists -d fwaudit < ~/fwaudit-sauvegardes/avant-$TAG.dump` ;
+   - repointez les liens vers la version précédente (`venv-initial` et `rules-initial`, ou
+     l'étiquette précédente) avec `sudo ln -sfn` ;
+   - redémarrez les services.
+
+   Une fois la nouvelle version validée, vous pouvez supprimer les répertoires `venv-*` et
+   `rules-*` de plus d'une version d'écart.
+
+## 7. Dépannage
 
 | Symptôme | Cause probable | Correction |
 |---|---|---|
@@ -244,12 +475,11 @@ Sauvegardez la base **et** `master.key` ensemble : l'une est inutilisable sans l
 | Import bloqué « en attente » | worker arrêté | `dc ps -a`, `dc logs worker` |
 | Worker en échec à chaque import (systemd), processus tué par `SIGSYS` | unité ancienne sans `SystemCallFilter=setrlimit prlimit64` | recopier `deploy/systemd/fwaudit-worker.service`, `systemctl daemon-reload` |
 
-## 7. Limites du lab
+## 8. Limites du lab
 - Certificat autosigné et mot de passe PostgreSQL généré localement : à remplacer par l'IGC et la
   gestion de secrets de l'organisation avant toute mise en production.
 - Un seul worker ; pour paralléliser l'analyse des imports, ajoutez des instances
   (`dc up -d --scale worker=2`). La file de tâches le permet (ADR-0007).
 - Le chiffrement du disque (LUKS) est recommandé mais non configuré ici (ADR-0008).
-- Les mises à jour hors ligne signées (ADR-0005) arrivent dans une phase ultérieure : en lab, une
-  mise à jour consiste à reconstruire l'image puis à relancer `dc up -d`, qui réapplique les
-  migrations.
+- Les mises à jour hors ligne signées (ADR-0005) arrivent dans une phase ultérieure ; en
+  attendant, la mise à jour est manuelle (§ 6).

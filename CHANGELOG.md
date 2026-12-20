@@ -103,6 +103,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
   - guide « Importer l'export d'une console centrale » ;
   - fixtures synthétiques `tests/fixtures/synthetic/parsers/panorama/` et test d'équivalence avec
     un pare-feu autonome de même contenu ; tests de robustesse par mutation.
+- Guide de déploiement en lab : procédure de mise à jour (§ 6), en Docker Compose et en systemd, avec
+  sauvegarde préalable, contrôles et retour arrière.
 
 ### Modifié
 - Périmètre v1 : Panorama y entre (prévu en v1.1), à la demande du responsable du projet.
@@ -125,6 +127,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 - Hook anti-données réelles : détection des adresses IPv6 hors plage de documentation.
 
 ### Corrigé
+- Guide de déploiement en lab : sauvegarde par `docker compose exec` sans l'option `-T`, qui pouvait corrompre le fichier binaire produit par `pg_dump`.
 - Connexion impossible depuis un navigateur (« Origine refusée. ») : `Referrer-Policy: no-referrer` fait envoyer `Origin: null` sur les POST de formulaire, que le contrôle d'origine refuse. Politique passée à `same-origin` ; message 403 désormais servi en UTF-8.
 - Lab Docker : la configuration nginx n'était pas versionnée (motif `*.conf` de `.gitignore`), d'où l'échec du montage au démarrage. Fichier renommé `deploy/nginx/fwaudit.nginx`, test vérifiant que chaque fichier monté par Compose existe et est versionné.
 - `pip-audit --strict` en CI échouait sur le paquet local : l'audit porte désormais sur l'ensemble figé par `uv.lock`.
