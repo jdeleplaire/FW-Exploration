@@ -31,6 +31,7 @@ from fwaudit.vendors.paloalto import (
     EXT_IMPORT,
     EXT_PATH,
     EXT_POSITION,
+    PANORAMA_PARSER_NAME,
 )
 
 DEFAULT_CONFIG_VERSION: Final = "11.1.0"
@@ -48,10 +49,16 @@ class PanosRenderer:
         """Produit la configuration PAN-OS du document.
 
         Raises:
-            ValidationError: document sans équipement.
+            ValidationError: document sans équipement, ou issu d'un export Panorama.
         """
         if not document.devices:
             msg = "document NIR sans équipement"
+            raise ValidationError(msg)
+        if document.meta.parser == PANORAMA_PARSER_NAME:
+            msg = (
+                "export natif d'un import Panorama non disponible : la politique par pare-feu ne "
+                "permet pas de reconstituer les templates (ADR-0015)"
+            )
             raise ValidationError(msg)
         state = RenderState()
         root = _root(document.devices[0])

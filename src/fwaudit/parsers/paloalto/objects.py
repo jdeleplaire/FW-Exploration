@@ -153,6 +153,14 @@ def parse_objects(state: ParseState, ctx: ContextBuilder, container: Element, sh
     Les objets simples sont construits d'abord, puis tous les noms de groupes sont enregistrés
     avant la résolution des membres (un groupe peut citer un groupe défini plus loin).
     """
+    parse_simple_objects(state, ctx, container, shared)
+    parse_groups(state, ctx, container, shared)
+
+
+def parse_simple_objects(
+    state: ParseState, ctx: ContextBuilder, container: Element, shared: bool
+) -> None:
+    """Analyse les adresses, services et planifications d'un conteneur (sans les groupes)."""
     walker = state.walker
     names = ctx.address_names.shared if shared else ctx.address_names.local
     for entry in walker.entries(container, "address", attributes=True):
@@ -171,6 +179,15 @@ def parse_objects(state: ParseState, ctx: ContextBuilder, container: Element, sh
         schedule = parse_schedule(state, ctx, entry, shared)
         ctx.schedules.append(schedule)
         schedule_names[schedule.name] = schedule.id
+
+
+def parse_groups(state: ParseState, ctx: ContextBuilder, container: Element, shared: bool) -> None:
+    """Analyse les groupes d'adresses et de services d'un conteneur.
+
+    Les membres sont résolus dans l'espace de noms courant du contexte : appelée après les objets
+    simples de tous les niveaux (Panorama), elle résout comme le pare-feu, le niveau le plus bas
+    l'emportant.
+    """
     _parse_address_groups(state, ctx, container, shared)
     _parse_service_groups(state, ctx, container, shared)
 

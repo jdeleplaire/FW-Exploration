@@ -11,11 +11,16 @@ vie à ce moment-là).
 
 | Constructeur | Périmètre v1 | Formats de configuration | Formats de logs | Hors v1 |
 |--------------|--------------|--------------------------|-----------------|---------|
-| **Palo Alto** (1er, phase 3) | PAN-OS 10.2, 11.x, 12.x, pare-feu autonome, vsys multiples | `running-config.xml` (snapshot exporté) | Export CSV de l'interface ; syslog au format CSV | Panorama (device groups, templates) : v1.1 |
-| Fortinet | FortiOS 7.2, 7.4, 7.6, VDOM | Sauvegarde complète texte (`config … end`), **non chiffrée** | syslog ou export disque au format clé=valeur | FortiManager |
-| Check Point | Management R81.20 et R82 ; Gaia | Politique : JSON produit par l'outil d'export de paquet de politique (Management API), archive tar.gz ; Gaia : `show configuration` (clish) pour l'accès d'administration | Log Exporter : syslog, CEF ou JSON | Anciens formats `objects_5_0.C`, multi-domaine |
-| Cisco | ASA 9.x, contexte unique et multi-contexte | `show running-config` (et configuration système en multi-contexte) | syslog ASA | FTD (via export JSON du FMC), phase dédiée |
+| **Palo Alto** (1er, phase 3) | PAN-OS 10.2, 11.x, 12.x, pare-feu autonome, vsys multiples ; **Panorama** (phase 5.1, ADR-0015) : export de configuration, politique effective par pare-feu géré | `running-config.xml` (snapshot exporté) ; export de configuration Panorama | Export CSV de l'interface ; syslog au format CSV | Export natif d'un import Panorama |
+| Fortinet | FortiOS 7.2, 7.4, 7.6, VDOM | Sauvegarde complète texte (`config … end`), **non chiffrée** | syslog ou export disque au format clé=valeur | — (FortiManager : sous-phase 5.2) |
+| Check Point | Management R81.20 et R82 ; Gaia | Politique : JSON produit par l'outil d'export de paquet de politique (Management API), archive tar.gz ; Gaia : `show configuration` (clish) pour l'accès d'administration | Log Exporter : syslog, CEF ou JSON | Anciens formats `objects_5_0.C` (multi-domaine : sous-phase 5.3) |
+| Cisco | ASA 9.x, contexte unique et multi-contexte | `show running-config` (et configuration système en multi-contexte) | syslog ASA | — (FTD via export du FMC : sous-phase 5.4) |
 | Juniper | SRX sous Junos supporté | `show configuration \| display set` (prioritaire), XML (`\| display xml`), syntaxe à accolades | syslog structuré RFC 5424 (`RT_FLOW`) | VPN, instances de routage avancées |
+
+Consoles centrales (décision du 2026-12-20) : import d'un **fichier exporté** depuis la console,
+jamais de connexion à la console (C5). Une sous-phase par constructeur et sa console :
+Panorama (5.1), puis Fortinet et FortiManager, Check Point et son serveur de management
+(multi-domaine compris), Cisco ASA et FMC, Juniper SRX.
 
 Périmètre fonctionnel commun : objets et groupes, politique de sécurité, NAT, routes statiques, accès
 d'administration (services, AAA, NTP, syslog, SNMP, bannière). Hors v1 : VPN, routage dynamique,

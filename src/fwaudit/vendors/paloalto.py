@@ -44,6 +44,19 @@ EXT_RECURRENCE_XML: Final = "paloalto.schedule_xml"
 EXT_ROLE_PROFILE: Final = "paloalto.role_profile"
 EXT_SERVICES_ONLY: Final = "paloalto.services_only"  # accès d'admin réduit aux services
 
+# --- Panorama (ADR-0015) --------------------------------------------------------------------------
+PANORAMA_PARSER_NAME: Final = "paloalto.panorama"
+PANORAMA_PARSER_VERSION: Final = "1.0.0"
+EXT_PANORAMA: Final = "paloalto.panorama"  # objet ou règle poussé par Panorama
+EXT_DEVICE_GROUP: Final = "paloalto.device_group"  # device group d'origine
+EXT_RULEBASE_STAGE: Final = "paloalto.rulebase_stage"  # "pre" ou "post"
+EXT_ROLE: Final = "paloalto.role"  # "panorama" ou "managed-firewall"
+EXT_SERIAL: Final = "paloalto.serial"  # numéro de série d'un pare-feu géré
+EXT_TEMPLATE_STACK: Final = "paloalto.template_stack"  # pile (ou template) appliquée
+ROLE_PANORAMA: Final = "panorama"
+ROLE_MANAGED: Final = "managed-firewall"
+DEVICE_GROUP: Final = "device-group"
+
 SHARED: Final = "shared"
 ANY: Final = "any"
 APPLICATION_DEFAULT: Final = "application-default"

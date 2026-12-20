@@ -87,8 +87,25 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
   - tests d'architecture : domaine (`model`, `audit`, `hardening`, `reports`) indépendant de
     l'infrastructure, YAML lu uniquement par `safe_load` ;
   - dépendances `pyyaml` et `types-pyyaml` (développement), fiches dans l'ADR-0003.
+- Phase 5.1 — import Panorama (ADR-0015) :
+  - import d'un **fichier exporté** de Panorama, sans connexion à la console (C5) ; détection
+    automatique, le parseur PAN-OS laissant désormais ces exports au parseur Panorama ;
+  - une politique effective par pare-feu géré et par vsys : pré-règles de `shared`, des device
+    groups de la racine vers la feuille, post-règles en sens inverse, ciblage des règles
+    (`target`, `negate`) ; origine de chaque règle en extension ;
+  - objets résolus comme sur le pare-feu (le device group le plus bas l'emporte) ;
+  - zones, interfaces, routes et administration tirées de la pile de templates superposée,
+    variables résolues (valeur propre à l'équipement, de la pile, puis du template) ; références
+    d'origine pointant dans le template ;
+  - Panorama audité comme un équipement (comptes, bannière, réglages système) ;
+  - objets hérités exclus du constat « objet inutilisé » par pare-feu (origine `inherited`) ;
+  - export natif refusé pour un import Panorama (lien masqué, message explicite) ;
+  - guide « Importer l'export d'une console centrale » ;
+  - fixtures synthétiques `tests/fixtures/synthetic/parsers/panorama/` et test d'équivalence avec
+    un pare-feu autonome de même contenu ; tests de robustesse par mutation.
 
 ### Modifié
+- Périmètre v1 : Panorama y entre (prévu en v1.1), à la demande du responsable du projet.
 - Constante `paloalto.services_only` déplacée dans `vendors/paloalto.py` (partagée avec l'audit).
 - Tests d'intégration : fixtures `tree` et `client` mutualisées dans `conftest.py`.
 - Guide de déploiement en lab (`docs/guides/deploiement-lab.md`) ; Compose : sonde HTTP désactivée

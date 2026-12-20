@@ -92,8 +92,8 @@ en garantir la référence exacte pour chaque version : **validation demandée**
   test par mutation (suppression, duplication, texte) vérifie qu'aucune entrée ne fait planter le
   parseur ni n'élargit une règle.
 - (+) Les blocs non analysés sont réinsérés à leur position : l'export régénéré reste fidèle.
-- (−) Panorama (device-group, template) n'est pas couvert. Ses éléments restent des blocs non
-  analysés, à reprendre dans une phase ultérieure.
+- (−) Panorama (device-group, template) n'est pas couvert par ce parseur : depuis la phase 5.1,
+  un export Panorama est détecté et confié au parseur Panorama (ADR-0015).
 - (−) Le cas résiduel connu, `<network>` dupliqué contenant `<ethernet>`, ne vaut que pour une
   entrée doublement pathologique : il est accepté et documenté par les tests.
 - Révision : à chaque nouvelle version majeure de PAN-OS couverte, ou si l'un des points à vérifier

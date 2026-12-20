@@ -306,3 +306,42 @@ def test_api_imports(
 def test_imports_require_authentication(client: TestClient) -> None:
     assert client.get("/imports").headers["location"] == "/login"
     assert client.get("/api/v1/imports").status_code == 401
+
+
+PANORAMA = Path("tests/fixtures/synthetic/parsers/panorama/panorama.xml").read_bytes()
+
+
+def test_panorama_export_import_and_audit(
+    client: TestClient,
+    db: Session,
+    clock: FixedClock,
+    settings: Settings,
+    tree: dict[str, Perimeter],
+) -> None:
+    """Un export Panorama s'importe par le worker isolé, puis s'audite pare-feu par pare-feu."""
+    make_user(db, "auditeur", role=Role.AUDITOR, perimeter_id=tree["a"].id)
+    db.commit()
+    csrf = _web_login(client, clock, "auditeur")
+    files = {"file": ("panorama.xml", PANORAMA, "application/xml")}
+    form = {"perimeter_id": str(tree["a"].id), "csrf_token": csrf}
+    location = client.post("/imports", data=form, files=files).headers["location"]
+    import_id = int(location.rsplit("/", 1)[1])
+    _work(settings)
+    row = db.get(ConfigImportRow, import_id)
+    assert row is not None
+    db.refresh(row)
+    assert (row.status, row.parser) == ("succeeded", "paloalto.panorama"), row.error
+    assert row.stats is not None and row.stats["devices"] == 3
+    detail = client.get(location).text
+    assert "Export natif indisponible" in detail
+    assert f'href="/imports/{import_id}/export"' not in detail
+    refused = client.get(f"{location}/export")
+    assert refused.status_code == 400 and "Panorama" in refused.text
+
+    audit = client.post(
+        f"{location}/audits", data={"csrf_token": csrf, "packs": ["anssi", "paloalto"]}
+    )
+    assert audit.status_code == 303
+    _work(settings)
+    page = client.get(audit.headers["location"]).text
+    assert "fw-site-a-01" in page and "panorama-lab" in page

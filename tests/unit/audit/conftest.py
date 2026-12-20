@@ -12,7 +12,7 @@ import yaml
 from fwaudit.audit.loader import RulePack, load_packs
 from fwaudit.model.document import NirDocument
 from fwaudit.parsers.base import ParseRequest
-from fwaudit.parsers.paloalto import PanosParser
+from fwaudit.parsers.registry import detect_parser
 
 ROOT = Path(__file__).resolve().parents[3]
 RULES = ROOT / "rules"
@@ -24,9 +24,10 @@ NOW = datetime(2026, 12, 20, 8, 0, tzinfo=UTC)
 
 
 def parse_file(path: Path) -> NirDocument:
-    """Analyse une fixture PAN-OS synthétique."""
-    request = ParseRequest(path.read_bytes(), path.name, IMPORTED_AT, bytes(range(32)))
-    return PanosParser().parse(request).document
+    """Analyse une fixture synthétique avec le parseur détecté (PAN-OS ou Panorama)."""
+    data = path.read_bytes()
+    request = ParseRequest(data, path.name, IMPORTED_AT, bytes(range(32)))
+    return detect_parser(data).parse(request).document
 
 
 def rule_data(**overrides: Any) -> dict[str, Any]:

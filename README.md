@@ -3,7 +3,7 @@
 Plateforme auto-hébergée, **fonctionnant hors ligne**, d'import, d'audit, de durcissement et de conversion
 de configurations de firewalls multi-constructeurs (Palo Alto, Fortinet, Check Point, Cisco, Juniper).
 
-> **Statut :** phase 4 — audit livré, en attente de validation : moteur de règles déclaratif, packs ANSSI et PAN-OS (références à vérifier), rapports HTML, PDF, CSV et JSON. Phases 0 à 3 validées (socle, NIR, import PAN-OS).
+> **Statut :** phase 5.1 — import Panorama livré et validé : politique effective par pare-feu géré, templates et variables (ADR-0015). Phases 0 à 4 livrées (socle, NIR, import PAN-OS, audit).
 
 ## Fonctionnalités cibles
 - Import de configurations des 5 constructeurs et normalisation dans un **modèle neutre (NIR)**.
@@ -21,6 +21,7 @@ de configurations de firewalls multi-constructeurs (Palo Alto, Fortinet, Check P
 - Cahier des charges / prompt de développement : [`docs/prompts/PROMPT_MAITRE.md`](docs/prompts/PROMPT_MAITRE.md)
 - Décisions d'architecture : [`docs/adr/`](docs/adr/)
 - Déploiement en lab : [`docs/guides/deploiement-lab.md`](docs/guides/deploiement-lab.md)
+- Importer l'export d'une console centrale (Panorama) : [`docs/guides/import-console-centrale.md`](docs/guides/import-console-centrale.md)
 - Ajouter un constructeur : [`docs/guides/ajout-constructeur.md`](docs/guides/ajout-constructeur.md)
 - Écrire une règle d'audit : [`docs/guides/ecrire-regle-audit.md`](docs/guides/ecrire-regle-audit.md)
 - Cadrage de la phase 0 : [`docs/phase0/`](docs/phase0/)

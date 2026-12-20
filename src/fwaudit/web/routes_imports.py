@@ -18,7 +18,7 @@ from fwaudit.auth.service import AuthContext
 from fwaudit.core.config import Settings
 from fwaudit.core.errors import ValidationError
 from fwaudit.db.models import ConfigImportRow, JobRow
-from fwaudit.imports.service import Export, ImportService
+from fwaudit.imports.service import Export, ImportService, native_export_available
 from fwaudit.model.report import Severity
 from fwaudit.web.deps import Ctx, Web
 from fwaudit.web.render import CsrfForm, check_csrf, redirect
@@ -149,6 +149,7 @@ def detail_page(
         issues=issues[:MAX_ISSUES_SHOWN],
         issues_total=len(issues),
         can_delete=ctx.can(Permission.CONFIG_DELETE, row.perimeter.path),
+        native_export=native_export_available(row),
         audit_error=audit_error,
         status_code=400 if audit_error else 200,
         **audit_panel(web, ctx, row),

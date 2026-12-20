@@ -19,6 +19,9 @@ _ORIGIN_FLAGS: tuple[tuple[str, str], ...] = (
     (paloalto.EXT_IMPLICIT, "implicit"),
     (paloalto.EXT_LITERAL, "literal"),
     (paloalto.EXT_UNRESOLVED, "unresolved"),
+    # Objet poussé par une console centrale (Panorama) : son usage ne se juge pas sur un seul
+    # pare-feu (ADR-0015).
+    (paloalto.EXT_PANORAMA, "inherited"),
 )
 _SHARED: tuple[tuple[str, object], ...] = ((paloalto.EXT_SCOPE, paloalto.SHARED),)
 # Extensions signalant que les services du NIR ne sont qu'une approximation.
@@ -41,13 +44,15 @@ GLOBAL_ADMIN_FACTS: frozenset[str] = frozenset(
 )
 _UNMODELED_ADMIN: dict[str, frozenset[str]] = {
     paloalto.PARSER_NAME: frozenset({"syslog_count", "aaa_count"}),
+    paloalto.PANORAMA_PARSER_NAME: frozenset({"syslog_count", "aaa_count"}),
 }
 
 
 def origin(extensions: Mapping[str, object]) -> str:
     """Origine neutre d'un objet.
 
-    Valeurs : ``predefined``, ``implicit``, ``literal``, ``unresolved``, ``shared`` ou ``user``.
+    Valeurs : ``predefined``, ``implicit``, ``literal``, ``unresolved``, ``inherited``,
+    ``shared`` ou ``user``.
     """
     for key, value in _ORIGIN_FLAGS:
         if extensions.get(key):
