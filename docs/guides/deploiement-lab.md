@@ -168,7 +168,7 @@ docker compose -f deploy/docker/compose.yaml run --rm -it web create-admin --use
    sudo -u fwaudit FWAUDIT_CONFIG=/etc/fwaudit/fwaudit.toml /opt/fwaudit/venv/bin/fwaudit create-admin --username admin --display-name "Administrateur lab"
    ```
 6. Services et reverse proxy. Les deux unités sont durcies (pas de réseau IP pour le worker,
-   système de fichiers en lecture seule). Dans `deploy/nginx/fwaudit.conf`, remplacez
+   système de fichiers en lecture seule). Dans `deploy/nginx/fwaudit.nginx`, remplacez
    `http://web:8000` par `http://127.0.0.1:8000` et placez le certificat du § 2.4 sous
    `/etc/nginx/tls/`.
    ```bash
@@ -236,7 +236,8 @@ Sauvegardez la base **et** `master.key` ensemble : l'une est inutilisable sans l
 |---|---|---|
 | `migrate` termine en erreur « clé maîtresse illisible » ou « droits trop ouverts » | propriétaire ou droits de `master.key` | § 2.3 : `10001:10001`, `0400` |
 | `migrate` termine en erreur d'authentification PostgreSQL | `pgpass` ignoré (droits) ou mot de passe différent de `pg_password` | § 2.3 ; si la base a déjà été initialisée avec un autre mot de passe : `dc down -v` puis relancer |
-| « Origine refusée. » (403) à la connexion | lab publié sur un autre port que 443 (ex. `8443:443`) : l'en-tête `Origin` contient le port, pas `Host` | publier sur 443, ou remplacer `$host` par `$http_host` dans `deploy/nginx/fwaudit.conf` |
+| nginx ne démarre pas : « error mounting … fwaudit.conf … not a directory » | copie antérieure à la correction : `fwaudit.conf` (ignoré par `.gitignore`) manquait, Docker a créé un répertoire vide appartenant à root | `sudo rmdir deploy/nginx/fwaudit.conf`, récupérer `deploy/nginx/fwaudit.nginx`, puis `dc down` et `dc up -d` |
+| « Origine refusée. » (403) à la connexion | lab publié sur un autre port que 443 (ex. `8443:443`) : l'en-tête `Origin` contient le port, pas `Host` | publier sur 443, ou remplacer `$host` par `$http_host` dans `deploy/nginx/fwaudit.nginx` |
 | Import refusé : « Fichier trop volumineux » | `max_config_mb` (64 Mio par défaut) | `FWAUDIT_MAX_CONFIG_MB` dans `compose.yaml`, en restant sous le tmpfs `/tmp` (160 Mio) et sous `client_max_body_size` de nginx |
 | Import « refusé » avec « délai … dépassé » ou « ressources dépassées » | fichier très volumineux ou pathologique | `FWAUDIT_PARSE_TIMEOUT_SECONDS`, `FWAUDIT_PARSE_MEMORY_MB` (sous `MemoryMax` en systemd) |
 | Import bloqué « en attente » | worker arrêté | `dc ps -a`, `dc logs worker` |
