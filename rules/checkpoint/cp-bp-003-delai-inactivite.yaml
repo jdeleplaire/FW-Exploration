@@ -1,0 +1,20 @@
+id: CP-BP-003
+title: Délai d'inactivité de session Gaia supérieur à 10 minutes
+description: >-
+  Une session d'administration laissée ouverte sur un poste non verrouillé donne accès au
+  système. Le délai proposé par défaut par Gaia est de 10 minutes ; il a été allongé.
+referential: checkpoint
+reference:
+  document: "Gaia Administration Guide"
+  version: "R81.20"
+  section: "System Management — Session"
+reference_a_verifier: true
+severity: low
+vendors: [checkpoint]
+condition:
+  subject: admin_access
+  match: {fact: session_timeout, gt: 10}
+message: "Les sessions d'administration ne se ferment qu'après plus de 10 minutes d'inactivité."
+remediation:
+  generic: Limiter à 10 minutes ou moins l'inactivité d'une session d'administration.
+  checkpoint: Exécuter « set inactivity-timeout 10 » puis « save config » dans clish.

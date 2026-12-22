@@ -1,0 +1,2293 @@
+{
+ "package": {
+  "uid": "17e93754-7359-5ca2-ab36-ddca19cb7c67",
+  "name": "Standard",
+  "type": "package",
+  "domain": {
+   "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+   "name": "SMC User",
+   "domain-type": "domain"
+  },
+  "access": true,
+  "access-layers": [
+   {
+    "uid": "76d5a72a-c3e0-5bf4-823e-52fbd86c0bf1",
+    "name": "Network",
+    "type": "access-layer",
+    "domain": {
+     "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+     "name": "SMC User",
+     "domain-type": "domain"
+    }
+   },
+   {
+    "uid": "d84aa277-50a2-5031-b240-17f1d4e3fa8e",
+    "name": "Application",
+    "type": "access-layer",
+    "domain": {
+     "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+     "name": "SMC User",
+     "domain-type": "domain"
+    }
+   }
+  ],
+  "nat-policy": true,
+  "installation-targets": [
+   "d9f0c56b-1f14-5e29-945f-1cf7295c4453",
+   {
+    "uid": "05aec387-03a2-5fa5-a878-0ea91c5c20e9",
+    "name": "gw-agence",
+    "type": "simple-cluster"
+   }
+  ],
+  "threat-prevention": true,
+  "comments": "Politique synthétique"
+ },
+ "gateways-and-servers": {
+  "objects": [
+   {
+    "uid": "d9f0c56b-1f14-5e29-945f-1cf7295c4453",
+    "name": "gw-siege",
+    "type": "simple-gateway",
+    "domain": {
+     "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+     "name": "SMC User",
+     "domain-type": "domain"
+    },
+    "ipv4-address": "203.0.113.1",
+    "version": "R81.20",
+    "hardware": "Open server",
+    "sic-state": "communicating",
+    "one-time-password": "NotARealSicPassword",
+    "policy": {
+     "access-policy-installed": true,
+     "access-policy-name": "Standard"
+    },
+    "interfaces": [
+     {
+      "name": "eth0",
+      "ipv4-address": "203.0.113.1",
+      "ipv4-mask-length": 24,
+      "topology": "automatic"
+     },
+     {
+      "name": "eth1",
+      "ipv4-address": "198.51.100.1",
+      "ipv4-mask-length": 24,
+      "topology": "automatic"
+     }
+    ],
+    "network-security-blades": {
+     "firewall": true,
+     "ips": false
+    }
+   },
+   {
+    "uid": "05aec387-03a2-5fa5-a878-0ea91c5c20e9",
+    "name": "gw-agence",
+    "type": "simple-cluster",
+    "domain": {
+     "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+     "name": "SMC User",
+     "domain-type": "domain"
+    },
+    "ipv4-address": "203.0.113.11",
+    "version": "R82",
+    "cluster-members": [
+     {
+      "name": "gw-agence-1"
+     }
+    ]
+   }
+  ],
+  "from": 1,
+  "to": 2,
+  "total": 2
+ },
+ "access-rulebases": [
+  {
+   "uid": "76d5a72a-c3e0-5bf4-823e-52fbd86c0bf1",
+   "name": "Network",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "implicit-cleanup-action": "drop",
+   "applications-and-url-filtering": false,
+   "rulebase": [
+    {
+     "uid": "3278058f-59a8-5257-9a29-f018f88ee40d",
+     "type": "access-rule",
+     "domain": {
+      "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+      "name": "SMC User",
+      "domain-type": "domain"
+     },
+     "rule-number": 1,
+     "enabled": true,
+     "comments": "",
+     "source": [
+      "e708e334-f396-5396-9b83-7bd56c1e494a"
+     ],
+     "source-negate": false,
+     "destination": [
+      "d9f0c56b-1f14-5e29-945f-1cf7295c4453",
+      "05aec387-03a2-5fa5-a878-0ea91c5c20e9"
+     ],
+     "destination-negate": false,
+     "service": [
+      "13995941-9617-5c5c-a43c-39474dfc72c3",
+      "6206a31d-2b8c-5fb0-9f58-f5d9bd096ea9"
+     ],
+     "service-negate": false,
+     "vpn": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content-direction": "any",
+     "content-negate": false,
+     "time": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "install-on": [
+      "9efffdf0-39a3-5b43-8787-d803aa0981be"
+     ],
+     "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+     "action-settings": {},
+     "track": {
+      "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+      "per-session": false,
+      "per-connection": true,
+      "accounting": false,
+      "alert": "none"
+     },
+     "custom-fields": {
+      "field-1": "",
+      "field-2": "",
+      "field-3": ""
+     },
+     "meta-info": {
+      "creator": "admin"
+     },
+     "name": "Accès admin"
+    },
+    {
+     "uid": "f5c39379-72d4-52f8-b7ae-3eeb6e480207",
+     "name": "Administration",
+     "type": "access-section",
+     "from": 2,
+     "rulebase": [
+      {
+       "uid": "07d837b2-8c4c-5ec0-8f13-5ceb11450975",
+       "type": "access-rule",
+       "domain": {
+        "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+        "name": "SMC User",
+        "domain-type": "domain"
+       },
+       "rule-number": 2,
+       "enabled": true,
+       "comments": "",
+       "source": [
+        "c8a3371e-0f10-5654-8b05-1414434b4ccd"
+       ],
+       "source-negate": false,
+       "destination": [
+        "6ff87012-e05a-572a-b9ac-fa661dddd09d"
+       ],
+       "destination-negate": false,
+       "service": [
+        "13995941-9617-5c5c-a43c-39474dfc72c3",
+        "6206a31d-2b8c-5fb0-9f58-f5d9bd096ea9"
+       ],
+       "service-negate": false,
+       "vpn": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content-direction": "any",
+       "content-negate": false,
+       "time": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "install-on": [
+        "9efffdf0-39a3-5b43-8787-d803aa0981be"
+       ],
+       "action": "a3c7c9b6-8f8e-5f94-be32-2c37cd855f10",
+       "action-settings": {},
+       "track": {
+        "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+        "per-session": false,
+        "per-connection": true,
+        "accounting": false,
+        "alert": "none"
+       },
+       "custom-fields": {
+        "field-1": "",
+        "field-2": "",
+        "field-3": ""
+       },
+       "meta-info": {
+        "creator": "admin"
+       },
+       "name": "Vers couche admin",
+       "inline-layer": "5e4eebb4-6346-53d2-8948-0c97a0f274be"
+      },
+      {
+       "uid": "de0319cc-96e5-5709-9a1f-4b2943d41392",
+       "type": "access-rule",
+       "domain": {
+        "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+        "name": "SMC User",
+        "domain-type": "domain"
+       },
+       "rule-number": 3,
+       "enabled": true,
+       "comments": "",
+       "source": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "source-negate": false,
+       "destination": [
+        "d9f0c56b-1f14-5e29-945f-1cf7295c4453"
+       ],
+       "destination-negate": false,
+       "service": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "service-negate": false,
+       "vpn": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content-direction": "any",
+       "content-negate": false,
+       "time": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "install-on": [
+        "9efffdf0-39a3-5b43-8787-d803aa0981be"
+       ],
+       "action": "cbb2b777-ed5d-5605-9886-4f36fc9834c2",
+       "action-settings": {},
+       "track": {
+        "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+        "per-session": false,
+        "per-connection": true,
+        "accounting": false,
+        "alert": "none"
+       },
+       "custom-fields": {
+        "field-1": "",
+        "field-2": "",
+        "field-3": ""
+       },
+       "meta-info": {
+        "creator": "admin"
+       },
+       "name": "Furtivité"
+      }
+     ]
+    },
+    {
+     "uid": "7f4f1d26-e299-50fe-8604-407e665c32dd",
+     "name": "Services",
+     "type": "access-section",
+     "from": 4,
+     "rulebase": [
+      {
+       "uid": "e0d2c1aa-fb5e-5f40-a222-9498a96eb57a",
+       "type": "access-rule",
+       "domain": {
+        "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+        "name": "SMC User",
+        "domain-type": "domain"
+       },
+       "rule-number": 4,
+       "enabled": true,
+       "comments": "",
+       "source": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "source-negate": false,
+       "destination": [
+        "6ff87012-e05a-572a-b9ac-fa661dddd09d"
+       ],
+       "destination-negate": false,
+       "service": [
+        "9bacaf02-a7b8-547b-920e-802d61d6ef2a",
+        "64850deb-7120-5e4c-a379-2b0910cbde5c"
+       ],
+       "service-negate": false,
+       "vpn": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content-direction": "any",
+       "content-negate": false,
+       "time": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "install-on": [
+        "9efffdf0-39a3-5b43-8787-d803aa0981be"
+       ],
+       "action": "a3c7c9b6-8f8e-5f94-be32-2c37cd855f10",
+       "action-settings": {},
+       "track": {
+        "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+        "per-session": false,
+        "per-connection": true,
+        "accounting": false,
+        "alert": "none"
+       },
+       "custom-fields": {
+        "field-1": "",
+        "field-2": "",
+        "field-3": ""
+       },
+       "meta-info": {
+        "creator": "admin"
+       },
+       "name": "Vers couche web",
+       "inline-layer": "a59b38f4-875b-527c-8eaa-518cdca33f5d"
+      },
+      {
+       "uid": "30b6d887-1135-5ed6-80da-59d1b923aad3",
+       "type": "access-rule",
+       "domain": {
+        "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+        "name": "SMC User",
+        "domain-type": "domain"
+       },
+       "rule-number": 5,
+       "enabled": true,
+       "comments": "",
+       "source": [
+        "56858d2b-83e2-5ab2-9f43-050da3cd3cd6"
+       ],
+       "source-negate": false,
+       "destination": [
+        "950700ba-eee7-5c22-be06-46721950f4b2"
+       ],
+       "destination-negate": false,
+       "service": [
+        "83d7e57d-3c5e-5013-a6b5-4a2ea6e111f4",
+        "83aba59c-d39e-5239-8651-ae7ff162c4c0",
+        "40a287e3-ab26-53dc-b308-56aa2a81202e"
+       ],
+       "service-negate": false,
+       "vpn": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content-direction": "any",
+       "content-negate": false,
+       "time": [
+        "6fd6d497-e71d-537d-a468-dcfc3009e769",
+        "991d9e67-27c9-52c5-ac5b-fbacade6e51a"
+       ],
+       "install-on": [
+        "9efffdf0-39a3-5b43-8787-d803aa0981be"
+       ],
+       "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+       "action-settings": {},
+       "track": {
+        "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+        "per-session": false,
+        "per-connection": true,
+        "accounting": false,
+        "alert": "none"
+       },
+       "custom-fields": {
+        "field-1": "",
+        "field-2": "",
+        "field-3": ""
+       },
+       "meta-info": {
+        "creator": "admin"
+       },
+       "name": "Zones"
+      },
+      {
+       "uid": "cc38b7d5-232e-5216-be2c-3b4fdf99a4f8",
+       "type": "access-rule",
+       "domain": {
+        "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+        "name": "SMC User",
+        "domain-type": "domain"
+       },
+       "rule-number": 6,
+       "enabled": true,
+       "comments": "",
+       "source": [
+        "56858d2b-83e2-5ab2-9f43-050da3cd3cd6",
+        "c8a3371e-0f10-5654-8b05-1414434b4ccd"
+       ],
+       "source-negate": false,
+       "destination": [
+        "517322d6-32b0-50c7-8fa9-5edbcb1adcd5",
+        "d2bd0294-a456-571c-9d7e-f34b52e4f310",
+        "6bf80c66-916b-54d4-bc6e-64d235193488"
+       ],
+       "destination-negate": false,
+       "service": [
+        "d022e4a6-8e7e-53c5-8034-25f37b06ab45",
+        "0e1b7a22-042c-5c8e-a3f7-83417f8f6d37"
+       ],
+       "service-negate": false,
+       "vpn": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content-direction": "any",
+       "content-negate": false,
+       "time": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "install-on": [
+        "9efffdf0-39a3-5b43-8787-d803aa0981be"
+       ],
+       "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+       "action-settings": {},
+       "track": {
+        "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+        "per-session": false,
+        "per-connection": true,
+        "accounting": false,
+        "alert": "none"
+       },
+       "custom-fields": {
+        "field-1": "",
+        "field-2": "",
+        "field-3": ""
+       },
+       "meta-info": {
+        "creator": "admin"
+       },
+       "name": "Zone et réseau"
+      },
+      {
+       "uid": "c22f9192-d67d-5a9e-8196-4e6597c660e4",
+       "type": "access-rule",
+       "domain": {
+        "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+        "name": "SMC User",
+        "domain-type": "domain"
+       },
+       "rule-number": 7,
+       "enabled": true,
+       "comments": "",
+       "source": [
+        "c8a3371e-0f10-5654-8b05-1414434b4ccd"
+       ],
+       "source-negate": true,
+       "destination": [
+        "9a5281d4-b36e-5a45-9ac6-497b417f7238",
+        "8b54d9d2-7151-50e0-859f-3aaf24f0a2c7",
+        "4c911627-f3fb-5c72-856d-238b59caa19b",
+        "c88f9dc0-c60e-5a88-b016-32743d21cb4c"
+       ],
+       "destination-negate": false,
+       "service": [
+        "6206a31d-2b8c-5fb0-9f58-f5d9bd096ea9",
+        "fc458e57-ee34-5496-b7ae-c6e0a377bba5"
+       ],
+       "service-negate": false,
+       "vpn": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content-direction": "any",
+       "content-negate": false,
+       "time": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "install-on": [
+        "9efffdf0-39a3-5b43-8787-d803aa0981be"
+       ],
+       "action": "796dc749-2069-5960-a979-4f0020e49233",
+       "action-settings": {},
+       "track": {
+        "type": "524d5237-da5c-5a31-bc9f-eb0dc5351dac",
+        "per-session": false,
+        "per-connection": false,
+        "accounting": false,
+        "alert": "none"
+       },
+       "custom-fields": {
+        "field-1": "",
+        "field-2": "",
+        "field-3": ""
+       },
+       "meta-info": {
+        "creator": "admin"
+       },
+       "name": "Sauf LAN"
+      },
+      {
+       "uid": "90bc40ac-396a-5658-8b1d-1c19fd29b6f9",
+       "type": "access-rule",
+       "domain": {
+        "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+        "name": "SMC User",
+        "domain-type": "domain"
+       },
+       "rule-number": 8,
+       "enabled": true,
+       "comments": "",
+       "source": [
+        "68c5ad01-a160-5f4b-ba8a-de7df4eeb1d3"
+       ],
+       "source-negate": false,
+       "destination": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "destination-negate": false,
+       "service": [
+        "79fa653c-2f75-5b1f-809b-a575d949c166"
+       ],
+       "service-negate": false,
+       "vpn": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content-direction": "any",
+       "content-negate": false,
+       "time": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "install-on": [
+        "05aec387-03a2-5fa5-a878-0ea91c5c20e9"
+       ],
+       "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+       "action-settings": {},
+       "track": {
+        "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+        "per-session": false,
+        "per-connection": true,
+        "accounting": false,
+        "alert": "none"
+       },
+       "custom-fields": {
+        "field-1": "",
+        "field-2": "",
+        "field-3": ""
+       },
+       "meta-info": {
+        "creator": "admin"
+       },
+       "name": "Agence seule"
+      },
+      {
+       "uid": "8322618b-f8dc-5602-ba89-5701ca486b37",
+       "type": "access-rule",
+       "domain": {
+        "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+        "name": "SMC User",
+        "domain-type": "domain"
+       },
+       "rule-number": 9,
+       "enabled": true,
+       "comments": "",
+       "source": [
+        "68c5ad01-a160-5f4b-ba8a-de7df4eeb1d3"
+       ],
+       "source-negate": false,
+       "destination": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "destination-negate": false,
+       "service": [
+        "6206a31d-2b8c-5fb0-9f58-f5d9bd096ea9"
+       ],
+       "service-negate": false,
+       "vpn": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content-direction": "any",
+       "content-negate": false,
+       "time": [
+        "6fd6d497-e71d-537d-a468-dcfc3009e769"
+       ],
+       "install-on": [
+        "9341c209-5843-5509-a50e-eebe5dd7d4c4"
+       ],
+       "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+       "action-settings": {},
+       "track": {
+        "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+        "per-session": false,
+        "per-connection": true,
+        "accounting": false,
+        "alert": "none"
+       },
+       "custom-fields": {
+        "field-1": "",
+        "field-2": "",
+        "field-3": ""
+       },
+       "meta-info": {
+        "creator": "admin"
+       },
+       "name": "Siège seul"
+      },
+      {
+       "uid": "f801d683-10f5-5a2b-9afa-e9c39f4394da",
+       "type": "access-rule",
+       "domain": {
+        "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+        "name": "SMC User",
+        "domain-type": "domain"
+       },
+       "rule-number": 10,
+       "enabled": true,
+       "comments": "",
+       "source": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "source-negate": false,
+       "destination": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "destination-negate": false,
+       "service": [
+        "6206a31d-2b8c-5fb0-9f58-f5d9bd096ea9"
+       ],
+       "service-negate": false,
+       "vpn": [
+        "fb6f862d-f233-57f1-ac1e-2ce31b4d5616"
+       ],
+       "content": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content-direction": "any",
+       "content-negate": false,
+       "time": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "install-on": [
+        "9efffdf0-39a3-5b43-8787-d803aa0981be"
+       ],
+       "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+       "action-settings": {},
+       "track": {
+        "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+        "per-session": false,
+        "per-connection": true,
+        "accounting": false,
+        "alert": "none"
+       },
+       "custom-fields": {
+        "field-1": "",
+        "field-2": "",
+        "field-3": ""
+       },
+       "meta-info": {
+        "creator": "admin"
+       },
+       "name": "VPN"
+      },
+      {
+       "uid": "cc0f6abc-b943-5325-9b7a-5867452448da",
+       "type": "access-rule",
+       "domain": {
+        "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+        "name": "SMC User",
+        "domain-type": "domain"
+       },
+       "rule-number": 11,
+       "enabled": true,
+       "comments": "",
+       "source": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "source-negate": false,
+       "destination": [
+        "d7451ed9-a551-51e2-a09c-ac458cdd1260"
+       ],
+       "destination-negate": false,
+       "service": [
+        "6206a31d-2b8c-5fb0-9f58-f5d9bd096ea9"
+       ],
+       "service-negate": false,
+       "vpn": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content-direction": "any",
+       "content-negate": false,
+       "time": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "install-on": [
+        "9efffdf0-39a3-5b43-8787-d803aa0981be"
+       ],
+       "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+       "action-settings": {},
+       "track": {
+        "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+        "per-session": false,
+        "per-connection": true,
+        "accounting": false,
+        "alert": "none"
+       },
+       "custom-fields": {
+        "field-1": "",
+        "field-2": "",
+        "field-3": ""
+       },
+       "meta-info": {
+        "creator": "admin"
+       },
+       "name": "Absent"
+      },
+      {
+       "uid": "8be4f62d-6ce6-56ab-8668-1eb66b35a13e",
+       "type": "access-rule",
+       "domain": {
+        "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+        "name": "SMC User",
+        "domain-type": "domain"
+       },
+       "rule-number": 12,
+       "enabled": false,
+       "comments": "",
+       "source": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "source-negate": false,
+       "destination": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "destination-negate": false,
+       "service": [
+        "13995941-9617-5c5c-a43c-39474dfc72c3"
+       ],
+       "service-negate": true,
+       "vpn": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content-direction": "any",
+       "content-negate": false,
+       "time": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "install-on": [
+        "9efffdf0-39a3-5b43-8787-d803aa0981be"
+       ],
+       "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+       "action-settings": {},
+       "track": {
+        "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+        "per-session": false,
+        "per-connection": true,
+        "accounting": false,
+        "alert": "none"
+       },
+       "custom-fields": {
+        "field-1": "",
+        "field-2": "",
+        "field-3": ""
+       },
+       "meta-info": {
+        "creator": "admin"
+       },
+       "name": "Service exclu"
+      },
+      {
+       "uid": "9e2ff238-8585-5271-a198-afa6f330ec58",
+       "type": "access-rule",
+       "domain": {
+        "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+        "name": "SMC User",
+        "domain-type": "domain"
+       },
+       "rule-number": 13,
+       "enabled": true,
+       "comments": "",
+       "source": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "source-negate": false,
+       "destination": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "destination-negate": false,
+       "service": [
+        "98edc7d7-3d70-5e42-b99c-4b9799c607a8"
+       ],
+       "service-negate": false,
+       "vpn": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content-direction": "any",
+       "content-negate": false,
+       "time": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "install-on": [
+        "9efffdf0-39a3-5b43-8787-d803aa0981be"
+       ],
+       "action": "e899a385-7bd4-589b-94b1-15636abb7ba3",
+       "action-settings": {},
+       "track": {
+        "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+        "per-session": false,
+        "per-connection": true,
+        "accounting": false,
+        "alert": "none"
+       },
+       "custom-fields": {
+        "field-1": "",
+        "field-2": "",
+        "field-3": ""
+       },
+       "meta-info": {
+        "creator": "admin"
+       },
+       "name": "Demande"
+      },
+      {
+       "uid": "9a14f047-c5ba-53f2-8a02-f3c607da1e86",
+       "type": "access-rule",
+       "domain": {
+        "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+        "name": "SMC User",
+        "domain-type": "domain"
+       },
+       "rule-number": 14,
+       "enabled": true,
+       "comments": "",
+       "source": [
+        "c8a3371e-0f10-5654-8b05-1414434b4ccd"
+       ],
+       "source-negate": false,
+       "destination": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "destination-negate": false,
+       "service": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "service-negate": false,
+       "vpn": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content-direction": "any",
+       "content-negate": false,
+       "time": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "install-on": [
+        "9efffdf0-39a3-5b43-8787-d803aa0981be"
+       ],
+       "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+       "action-settings": {},
+       "track": {
+        "type": "524d5237-da5c-5a31-bc9f-eb0dc5351dac",
+        "per-session": false,
+        "per-connection": false,
+        "accounting": false,
+        "alert": "none"
+       },
+       "custom-fields": {
+        "field-1": "",
+        "field-2": "",
+        "field-3": ""
+       },
+       "meta-info": {
+        "creator": "admin"
+       },
+       "name": "Tout autoriser"
+      },
+      {
+       "uid": "f1ab2893-deb4-5db6-a269-e240af40b810",
+       "type": "access-rule",
+       "domain": {
+        "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+        "name": "SMC User",
+        "domain-type": "domain"
+       },
+       "rule-number": 15,
+       "enabled": true,
+       "comments": "",
+       "source": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "source-negate": false,
+       "destination": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "destination-negate": false,
+       "service": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "service-negate": false,
+       "vpn": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "content-direction": "any",
+       "content-negate": false,
+       "time": [
+        "3dded79b-9403-5470-9675-1945cc0bdc48"
+       ],
+       "install-on": [
+        "9efffdf0-39a3-5b43-8787-d803aa0981be"
+       ],
+       "action": "cbb2b777-ed5d-5605-9886-4f36fc9834c2",
+       "action-settings": {},
+       "track": {
+        "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+        "per-session": false,
+        "per-connection": true,
+        "accounting": false,
+        "alert": "none"
+       },
+       "custom-fields": {
+        "field-1": "",
+        "field-2": "",
+        "field-3": ""
+       },
+       "meta-info": {
+        "creator": "admin"
+       },
+       "name": "Nettoyage"
+      }
+     ]
+    }
+   ],
+   "from": 1,
+   "to": 15,
+   "total": 15
+  },
+  {
+   "uid": "d84aa277-50a2-5031-b240-17f1d4e3fa8e",
+   "name": "Application",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "applications-and-url-filtering": true,
+   "implicit-cleanup-action": "accept",
+   "rulebase": [
+    {
+     "uid": "85db0f0f-3be1-5ded-a162-01ab113a5bc7",
+     "type": "access-rule",
+     "domain": {
+      "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+      "name": "SMC User",
+      "domain-type": "domain"
+     },
+     "rule-number": 1,
+     "enabled": true,
+     "comments": "",
+     "source": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "source-negate": false,
+     "destination": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "destination-negate": false,
+     "service": [
+      "98edc7d7-3d70-5e42-b99c-4b9799c607a8"
+     ],
+     "service-negate": false,
+     "vpn": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content-direction": "any",
+     "content-negate": false,
+     "time": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "install-on": [
+      "9efffdf0-39a3-5b43-8787-d803aa0981be"
+     ],
+     "action": "cbb2b777-ed5d-5605-9886-4f36fc9834c2",
+     "action-settings": {},
+     "track": {
+      "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+      "per-session": false,
+      "per-connection": true,
+      "accounting": false,
+      "alert": "none"
+     },
+     "custom-fields": {
+      "field-1": "",
+      "field-2": "",
+      "field-3": ""
+     },
+     "meta-info": {
+      "creator": "admin"
+     },
+     "name": "Sites interdits"
+    },
+    {
+     "uid": "92c9b54c-210f-5bb5-a497-7458f2daf950",
+     "type": "access-rule",
+     "domain": {
+      "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+      "name": "SMC User",
+      "domain-type": "domain"
+     },
+     "rule-number": 2,
+     "enabled": true,
+     "comments": "",
+     "source": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "source-negate": false,
+     "destination": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "destination-negate": false,
+     "service": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "service-negate": false,
+     "vpn": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content-direction": "any",
+     "content-negate": false,
+     "time": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "install-on": [
+      "9efffdf0-39a3-5b43-8787-d803aa0981be"
+     ],
+     "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+     "action-settings": {},
+     "track": {
+      "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+      "per-session": false,
+      "per-connection": true,
+      "accounting": false,
+      "alert": "none"
+     },
+     "custom-fields": {
+      "field-1": "",
+      "field-2": "",
+      "field-3": ""
+     },
+     "meta-info": {
+      "creator": "admin"
+     },
+     "name": "Le reste"
+    }
+   ],
+   "from": 1,
+   "to": 2,
+   "total": 2
+  },
+  {
+   "uid": "a59b38f4-875b-527c-8eaa-518cdca33f5d",
+   "name": "Couche Web",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "implicit-cleanup-action": "drop",
+   "rulebase": [
+    {
+     "uid": "5d5b145a-9252-5cde-a49c-10e476e79e6c",
+     "type": "access-rule",
+     "domain": {
+      "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+      "name": "SMC User",
+      "domain-type": "domain"
+     },
+     "rule-number": 1,
+     "enabled": true,
+     "comments": "",
+     "source": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "source-negate": false,
+     "destination": [
+      "cfd685b1-d77c-5d9b-8635-821852609529"
+     ],
+     "destination-negate": false,
+     "service": [
+      "6206a31d-2b8c-5fb0-9f58-f5d9bd096ea9"
+     ],
+     "service-negate": false,
+     "vpn": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content-direction": "any",
+     "content-negate": false,
+     "time": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "install-on": [
+      "9efffdf0-39a3-5b43-8787-d803aa0981be"
+     ],
+     "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+     "action-settings": {},
+     "track": {
+      "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+      "per-session": false,
+      "per-connection": true,
+      "accounting": false,
+      "alert": "none"
+     },
+     "custom-fields": {
+      "field-1": "",
+      "field-2": "",
+      "field-3": ""
+     },
+     "meta-info": {
+      "creator": "admin"
+     },
+     "name": "Web public"
+    },
+    {
+     "uid": "9eee6119-f93e-568b-9e4e-357ca7e2dc34",
+     "type": "access-rule",
+     "domain": {
+      "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+      "name": "SMC User",
+      "domain-type": "domain"
+     },
+     "rule-number": 2,
+     "enabled": true,
+     "comments": "",
+     "source": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "source-negate": false,
+     "destination": [
+      "8e19633b-8d2e-5100-ac7c-12115927528e"
+     ],
+     "destination-negate": false,
+     "service": [
+      "e79f457d-286f-59e9-b3d2-737d20e03fa4",
+      "79fa653c-2f75-5b1f-809b-a575d949c166"
+     ],
+     "service-negate": false,
+     "vpn": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content-direction": "any",
+     "content-negate": false,
+     "time": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "install-on": [
+      "9efffdf0-39a3-5b43-8787-d803aa0981be"
+     ],
+     "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+     "action-settings": {},
+     "track": {
+      "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+      "per-session": false,
+      "per-connection": true,
+      "accounting": false,
+      "alert": "none"
+     },
+     "custom-fields": {
+      "field-1": "",
+      "field-2": "",
+      "field-3": ""
+     },
+     "meta-info": {
+      "creator": "admin"
+     },
+     "name": "Serveurs partiels"
+    },
+    {
+     "uid": "5555e2a7-843b-585c-9b7b-f25c223ff243",
+     "type": "access-rule",
+     "domain": {
+      "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+      "name": "SMC User",
+      "domain-type": "domain"
+     },
+     "rule-number": 3,
+     "enabled": true,
+     "comments": "",
+     "source": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "source-negate": false,
+     "destination": [
+      "c8a3371e-0f10-5654-8b05-1414434b4ccd"
+     ],
+     "destination-negate": false,
+     "service": [
+      "6206a31d-2b8c-5fb0-9f58-f5d9bd096ea9"
+     ],
+     "service-negate": false,
+     "vpn": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content-direction": "any",
+     "content-negate": false,
+     "time": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "install-on": [
+      "9efffdf0-39a3-5b43-8787-d803aa0981be"
+     ],
+     "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+     "action-settings": {},
+     "track": {
+      "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+      "per-session": false,
+      "per-connection": true,
+      "accounting": false,
+      "alert": "none"
+     },
+     "custom-fields": {
+      "field-1": "",
+      "field-2": "",
+      "field-3": ""
+     },
+     "meta-info": {
+      "creator": "admin"
+     },
+     "name": "Hors périmètre"
+    },
+    {
+     "uid": "88eb7559-9669-554d-9902-9c02ec453da6",
+     "type": "access-rule",
+     "domain": {
+      "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+      "name": "SMC User",
+      "domain-type": "domain"
+     },
+     "rule-number": 4,
+     "enabled": true,
+     "comments": "",
+     "source": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "source-negate": false,
+     "destination": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "destination-negate": false,
+     "service": [
+      "fc458e57-ee34-5496-b7ae-c6e0a377bba5"
+     ],
+     "service-negate": false,
+     "vpn": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content-direction": "any",
+     "content-negate": false,
+     "time": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "install-on": [
+      "9efffdf0-39a3-5b43-8787-d803aa0981be"
+     ],
+     "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+     "action-settings": {},
+     "track": {
+      "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+      "per-session": false,
+      "per-connection": true,
+      "accounting": false,
+      "alert": "none"
+     },
+     "custom-fields": {
+      "field-1": "",
+      "field-2": "",
+      "field-3": ""
+     },
+     "meta-info": {
+      "creator": "admin"
+     },
+     "name": "Webmail"
+    }
+   ],
+   "from": 1,
+   "to": 4,
+   "total": 4
+  },
+  {
+   "uid": "5e4eebb4-6346-53d2-8948-0c97a0f274be",
+   "name": "Couche Admin",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "implicit-cleanup-action": "drop",
+   "rulebase": [
+    {
+     "uid": "855edc22-4ba6-5b04-ba41-45ff01caecdc",
+     "type": "access-rule",
+     "domain": {
+      "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+      "name": "SMC User",
+      "domain-type": "domain"
+     },
+     "rule-number": 1,
+     "enabled": true,
+     "comments": "",
+     "source": [
+      "5e0a5a93-8513-59dc-be0c-e8ef29d2818b"
+     ],
+     "source-negate": false,
+     "destination": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "destination-negate": false,
+     "service": [
+      "13995941-9617-5c5c-a43c-39474dfc72c3"
+     ],
+     "service-negate": false,
+     "vpn": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content-direction": "any",
+     "content-negate": false,
+     "time": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "install-on": [
+      "9efffdf0-39a3-5b43-8787-d803aa0981be"
+     ],
+     "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+     "action-settings": {},
+     "track": {
+      "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+      "per-session": false,
+      "per-connection": true,
+      "accounting": false,
+      "alert": "none"
+     },
+     "custom-fields": {
+      "field-1": "",
+      "field-2": "",
+      "field-3": ""
+     },
+     "meta-info": {
+      "creator": "admin"
+     },
+     "name": "SSH admin"
+    },
+    {
+     "uid": "6175037f-669f-5b5e-bb0f-ce68744c179a",
+     "type": "access-rule",
+     "domain": {
+      "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+      "name": "SMC User",
+      "domain-type": "domain"
+     },
+     "rule-number": 2,
+     "enabled": true,
+     "comments": "Nettoyage de la couche",
+     "source": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "source-negate": false,
+     "destination": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "destination-negate": false,
+     "service": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "service-negate": false,
+     "vpn": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content-direction": "any",
+     "content-negate": false,
+     "time": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "install-on": [
+      "9efffdf0-39a3-5b43-8787-d803aa0981be"
+     ],
+     "action": "cbb2b777-ed5d-5605-9886-4f36fc9834c2",
+     "action-settings": {},
+     "track": {
+      "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+      "per-session": false,
+      "per-connection": true,
+      "accounting": false,
+      "alert": "none"
+     },
+     "custom-fields": {
+      "field-1": "",
+      "field-2": "",
+      "field-3": ""
+     },
+     "meta-info": {
+      "creator": "admin"
+     }
+    }
+   ],
+   "from": 1,
+   "to": 2,
+   "total": 2
+  },
+  {
+   "uid": "22993165-fa55-5629-ae9f-fc2d3ca93eb0",
+   "name": "Couche inutilisée",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "rulebase": [
+    {
+     "uid": "e3c94791-2109-52ab-892f-88d57c45f701",
+     "type": "access-rule",
+     "domain": {
+      "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+      "name": "SMC User",
+      "domain-type": "domain"
+     },
+     "rule-number": 1,
+     "enabled": true,
+     "comments": "",
+     "source": [
+      "c8a3371e-0f10-5654-8b05-1414434b4ccd"
+     ],
+     "source-negate": false,
+     "destination": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "destination-negate": false,
+     "service": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "service-negate": false,
+     "vpn": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content-direction": "any",
+     "content-negate": false,
+     "time": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "install-on": [
+      "9efffdf0-39a3-5b43-8787-d803aa0981be"
+     ],
+     "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+     "action-settings": {},
+     "track": {
+      "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+      "per-session": false,
+      "per-connection": true,
+      "accounting": false,
+      "alert": "none"
+     },
+     "custom-fields": {
+      "field-1": "",
+      "field-2": "",
+      "field-3": ""
+     },
+     "meta-info": {
+      "creator": "admin"
+     },
+     "name": "Ancienne"
+    }
+   ],
+   "from": 1,
+   "to": 1,
+   "total": 1
+  }
+ ],
+ "nat-rulebase": {
+  "uid": "3504c584-5071-5f86-a819-bcaa33b88e99",
+  "rulebase": [
+   {
+    "uid": "18b3db39-465d-5726-b8d9-4a9a0bffd0cb",
+    "name": "Règles manuelles",
+    "type": "nat-section",
+    "from": 1,
+    "to": 5,
+    "rulebase": [
+     {
+      "uid": "9f8c2683-ddf1-576e-b850-4d74d1298acc",
+      "type": "nat-rule",
+      "rule-number": 1,
+      "enabled": true,
+      "method": "static",
+      "auto-generated": false,
+      "original-source": "3dded79b-9403-5470-9675-1945cc0bdc48",
+      "original-destination": "d9f0c56b-1f14-5e29-945f-1cf7295c4453",
+      "original-service": "6206a31d-2b8c-5fb0-9f58-f5d9bd096ea9",
+      "translated-source": "c81db7a2-688a-5b84-9f04-a371aa6c7a82",
+      "translated-destination": "cfd685b1-d77c-5d9b-8635-821852609529",
+      "translated-service": "c81db7a2-688a-5b84-9f04-a371aa6c7a82",
+      "install-on": [
+       "9efffdf0-39a3-5b43-8787-d803aa0981be"
+      ],
+      "comments": "",
+      "name": "Publication web"
+     },
+     {
+      "uid": "514f31cb-44ec-5388-82cc-b892bd82a64a",
+      "type": "nat-rule",
+      "rule-number": 2,
+      "enabled": true,
+      "method": "hide",
+      "auto-generated": false,
+      "original-source": "c8a3371e-0f10-5654-8b05-1414434b4ccd",
+      "original-destination": "3dded79b-9403-5470-9675-1945cc0bdc48",
+      "original-service": "3dded79b-9403-5470-9675-1945cc0bdc48",
+      "translated-source": "d9f0c56b-1f14-5e29-945f-1cf7295c4453",
+      "translated-destination": "c81db7a2-688a-5b84-9f04-a371aa6c7a82",
+      "translated-service": "c81db7a2-688a-5b84-9f04-a371aa6c7a82",
+      "install-on": [
+       "9efffdf0-39a3-5b43-8787-d803aa0981be"
+      ],
+      "comments": "",
+      "name": "Sortie LAN"
+     },
+     {
+      "uid": "2b0e079b-dbdb-5bf4-bbdf-e09c6d45cf5b",
+      "type": "nat-rule",
+      "rule-number": 3,
+      "enabled": false,
+      "method": "static",
+      "auto-generated": false,
+      "original-source": "cfd685b1-d77c-5d9b-8635-821852609529",
+      "original-destination": "3dded79b-9403-5470-9675-1945cc0bdc48",
+      "original-service": "3dded79b-9403-5470-9675-1945cc0bdc48",
+      "translated-source": "68c5ad01-a160-5f4b-ba8a-de7df4eeb1d3",
+      "translated-destination": "c81db7a2-688a-5b84-9f04-a371aa6c7a82",
+      "translated-service": "c81db7a2-688a-5b84-9f04-a371aa6c7a82",
+      "install-on": [
+       "9efffdf0-39a3-5b43-8787-d803aa0981be"
+      ],
+      "comments": ""
+     },
+     {
+      "uid": "3d2439a6-bc90-54d3-9894-6bcf93df5829",
+      "type": "nat-rule",
+      "rule-number": 4,
+      "enabled": true,
+      "method": "hide",
+      "auto-generated": false,
+      "original-source": "2ef3a7ff-f474-5fa8-b13d-c40fed933365",
+      "original-destination": "3dded79b-9403-5470-9675-1945cc0bdc48",
+      "original-service": "3dded79b-9403-5470-9675-1945cc0bdc48",
+      "translated-source": "05aec387-03a2-5fa5-a878-0ea91c5c20e9",
+      "translated-destination": "c81db7a2-688a-5b84-9f04-a371aa6c7a82",
+      "translated-service": "c81db7a2-688a-5b84-9f04-a371aa6c7a82",
+      "install-on": [
+       "05aec387-03a2-5fa5-a878-0ea91c5c20e9"
+      ],
+      "comments": "",
+      "name": "NAT agence"
+     }
+    ]
+   },
+   {
+    "uid": "71311f90-75b2-5e98-aaec-1448e4453365",
+    "type": "nat-rule",
+    "rule-number": 5,
+    "enabled": true,
+    "method": "hide",
+    "auto-generated": true,
+    "original-source": "c8a3371e-0f10-5654-8b05-1414434b4ccd",
+    "original-destination": "c8a3371e-0f10-5654-8b05-1414434b4ccd",
+    "original-service": "3dded79b-9403-5470-9675-1945cc0bdc48",
+    "translated-source": "c81db7a2-688a-5b84-9f04-a371aa6c7a82",
+    "translated-destination": "c81db7a2-688a-5b84-9f04-a371aa6c7a82",
+    "translated-service": "c81db7a2-688a-5b84-9f04-a371aa6c7a82",
+    "install-on": [
+     "9efffdf0-39a3-5b43-8787-d803aa0981be"
+    ],
+    "comments": "",
+    "name": "Auto"
+   }
+  ],
+  "from": 1,
+  "to": 5,
+  "total": 5
+ },
+ "threat-rulebase": {
+  "uid": "04f7bed9-1df1-55f4-a1a5-56f978438fbf",
+  "name": "Standard Threat Prevention",
+  "rulebase": [
+   {
+    "uid": "8750ad76-e81d-5d02-beb2-153a1caa2af8",
+    "type": "threat-rule",
+    "name": "Protection",
+    "action": "Optimized"
+   }
+  ],
+  "from": 1,
+  "to": 1,
+  "total": 1
+ },
+ "objects": [
+  {
+   "uid": "3dded79b-9403-5470-9675-1945cc0bdc48",
+   "name": "Any",
+   "type": "CpmiAnyObject",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+   "name": "Accept",
+   "type": "RulebaseAction",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "cbb2b777-ed5d-5605-9886-4f36fc9834c2",
+   "name": "Drop",
+   "type": "RulebaseAction",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "796dc749-2069-5960-a979-4f0020e49233",
+   "name": "Reject",
+   "type": "RulebaseAction",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "a3c7c9b6-8f8e-5f94-be32-2c37cd855f10",
+   "name": "Apply Layer",
+   "type": "Global",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "e899a385-7bd4-589b-94b1-15636abb7ba3",
+   "name": "Ask",
+   "type": "RulebaseAction",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+   "name": "Log",
+   "type": "Track",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "524d5237-da5c-5a31-bc9f-eb0dc5351dac",
+   "name": "None",
+   "type": "Track",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "9efffdf0-39a3-5b43-8787-d803aa0981be",
+   "name": "Policy Targets",
+   "type": "Global",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "c81db7a2-688a-5b84-9f04-a371aa6c7a82",
+   "name": "Original",
+   "type": "Global",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "cfd685b1-d77c-5d9b-8635-821852609529",
+   "name": "srv-web",
+   "type": "host",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "ipv4-address": "192.0.2.10",
+   "comments": "Serveur web",
+   "color": "blue",
+   "nat-settings": {
+    "auto-rule": false
+   },
+   "tags": [
+    {
+     "uid": "a3b2f9fe-a3aa-5b4c-9d5f-9f7819b74901",
+     "name": "perimetre-web",
+     "type": "tag",
+     "domain": {
+      "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+      "name": "SMC User",
+      "domain-type": "domain"
+     }
+    }
+   ]
+  },
+  {
+   "uid": "2ef3a7ff-f474-5fa8-b13d-c40fed933365",
+   "name": "srv-dual",
+   "type": "host",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "ipv4-address": "192.0.2.20",
+   "ipv6-address": "2001:db8::20"
+  },
+  {
+   "uid": "c8a3371e-0f10-5654-8b05-1414434b4ccd",
+   "name": "net-lan",
+   "type": "network",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "subnet4": "198.51.100.0",
+   "mask-length4": 24,
+   "subnet-mask": "255.255.255.0",
+   "broadcast": "allow"
+  },
+  {
+   "uid": "5e0a5a93-8513-59dc-be0c-e8ef29d2818b",
+   "name": "net-admin",
+   "type": "network",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "subnet4": "198.51.100.0",
+   "mask-length4": 28,
+   "subnet-mask": "255.255.255.240"
+  },
+  {
+   "uid": "4c911627-f3fb-5c72-856d-238b59caa19b",
+   "name": "net-v6",
+   "type": "network",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "subnet6": "2001:db8:1::",
+   "mask-length6": 48
+  },
+  {
+   "uid": "68c5ad01-a160-5f4b-ba8a-de7df4eeb1d3",
+   "name": "plage-imprimantes",
+   "type": "address-range",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "ipv4-address-first": "198.51.100.200",
+   "ipv4-address-last": "198.51.100.220"
+  },
+  {
+   "uid": "8b54d9d2-7151-50e0-859f-3aaf24f0a2c7",
+   "name": "masque-pair",
+   "type": "wildcard",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "ipv4-address": "203.0.113.0",
+   "ipv4-mask-wildcard": "0.0.0.0"
+  },
+  {
+   "uid": "517322d6-32b0-50c7-8fa9-5edbcb1adcd5",
+   "name": ".example.com",
+   "type": "dns-domain",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "is-sub-domain": true
+  },
+  {
+   "uid": "6ff87012-e05a-572a-b9ac-fa661dddd09d",
+   "name": "grp-serveurs",
+   "type": "group",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "members": [
+    "cfd685b1-d77c-5d9b-8635-821852609529",
+    "2ef3a7ff-f474-5fa8-b13d-c40fed933365"
+   ]
+  },
+  {
+   "uid": "8e19633b-8d2e-5100-ac7c-12115927528e",
+   "name": "grp-partiel",
+   "type": "group",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "members": [
+    "68c5ad01-a160-5f4b-ba8a-de7df4eeb1d3",
+    "cfd685b1-d77c-5d9b-8635-821852609529"
+   ]
+  },
+  {
+   "uid": "9a5281d4-b36e-5a45-9ac6-497b417f7238",
+   "name": "lan-sauf-admin",
+   "type": "group-with-exclusion",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "include": "c8a3371e-0f10-5654-8b05-1414434b4ccd",
+   "except": "5e0a5a93-8513-59dc-be0c-e8ef29d2818b"
+  },
+  {
+   "uid": "c88f9dc0-c60e-5a88-b016-32743d21cb4c",
+   "name": "hote-invalide",
+   "type": "host",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "ipv4-address": "pas-une-adresse"
+  },
+  {
+   "uid": "6bf80c66-916b-54d4-bc6e-64d235193488",
+   "name": "objet-dynamique",
+   "type": "dynamic-object",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   }
+  },
+  {
+   "uid": "d2bd0294-a456-571c-9d7e-f34b52e4f310",
+   "name": "Service en ligne",
+   "type": "updatable-object",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   },
+   "uid-in-updatable-objects-repository": "x"
+  },
+  {
+   "uid": "3f3155b8-9dcf-5508-9f7b-6b714d32284b",
+   "name": "srv-ancien",
+   "type": "host",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "ipv4-address": "203.0.113.99"
+  },
+  {
+   "uid": "56858d2b-83e2-5ab2-9f43-050da3cd3cd6",
+   "name": "InternalZone",
+   "type": "security-zone",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   }
+  },
+  {
+   "uid": "950700ba-eee7-5c22-be06-46721950f4b2",
+   "name": "ExternalZone",
+   "type": "security-zone",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   }
+  },
+  {
+   "uid": "e708e334-f396-5396-9b83-7bd56c1e494a",
+   "name": "role-admins",
+   "type": "access-role",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "networks": "any",
+   "users": [
+    {
+     "name": "admins",
+     "type": "adgroup"
+    }
+   ],
+   "machines": "any"
+  },
+  {
+   "uid": "6206a31d-2b8c-5fb0-9f58-f5d9bd096ea9",
+   "name": "https",
+   "type": "service-tcp",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   },
+   "port": "443",
+   "keep-connections-open-after-policy-installation": false
+  },
+  {
+   "uid": "79fa653c-2f75-5b1f-809b-a575d949c166",
+   "name": "http",
+   "type": "service-tcp",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   },
+   "port": "80"
+  },
+  {
+   "uid": "13995941-9617-5c5c-a43c-39474dfc72c3",
+   "name": "ssh",
+   "type": "service-tcp",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   },
+   "port": "22"
+  },
+  {
+   "uid": "e79f457d-286f-59e9-b3d2-737d20e03fa4",
+   "name": "tcp-hauts",
+   "type": "service-tcp",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "port": ">1023",
+   "source-port": "1024-65535"
+  },
+  {
+   "uid": "64850deb-7120-5e4c-a379-2b0910cbde5c",
+   "name": "tcp-bas",
+   "type": "service-tcp",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "port": "<1024"
+  },
+  {
+   "uid": "83d7e57d-3c5e-5013-a6b5-4a2ea6e111f4",
+   "name": "domain-udp",
+   "type": "service-udp",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   },
+   "port": "53"
+  },
+  {
+   "uid": "83aba59c-d39e-5239-8651-ae7ff162c4c0",
+   "name": "echo-request",
+   "type": "service-icmp",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   },
+   "icmp-type": 8,
+   "icmp-code": 0
+  },
+  {
+   "uid": "40a287e3-ab26-53dc-b308-56aa2a81202e",
+   "name": "gre",
+   "type": "service-other",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   },
+   "ip-protocol": 47
+  },
+  {
+   "uid": "0e1b7a22-042c-5c8e-a3f7-83417f8f6d37",
+   "name": "proto-inspecte",
+   "type": "service-other",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "ip-protocol": 17,
+   "match": "dport=5000"
+  },
+  {
+   "uid": "405deddc-9440-5ef5-a03a-968ee1c48fe9",
+   "name": "dce-test",
+   "type": "service-dce-rpc",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "interface-uuid": "97aeb460-9aea-11d5-bd16-0090272ccb30"
+  },
+  {
+   "uid": "9bacaf02-a7b8-547b-920e-802d61d6ef2a",
+   "name": "web",
+   "type": "service-group",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "members": [
+    "79fa653c-2f75-5b1f-809b-a575d949c166",
+    "6206a31d-2b8c-5fb0-9f58-f5d9bd096ea9"
+   ]
+  },
+  {
+   "uid": "d022e4a6-8e7e-53c5-8034-25f37b06ab45",
+   "name": "grp-rpc",
+   "type": "service-group",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "members": [
+    "405deddc-9440-5ef5-a03a-968ee1c48fe9",
+    "6206a31d-2b8c-5fb0-9f58-f5d9bd096ea9"
+   ]
+  },
+  {
+   "uid": "fc458e57-ee34-5496-b7ae-c6e0a377bba5",
+   "name": "Messagerie web",
+   "type": "application-site-category",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "98edc7d7-3d70-5e42-b99c-4b9799c607a8",
+   "name": "site-interdit",
+   "type": "application-site",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "url-list": [
+    "www.example.net"
+   ]
+  },
+  {
+   "uid": "6fd6d497-e71d-537d-a468-dcfc3009e769",
+   "name": "maintenance",
+   "type": "time",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "start-now": true,
+   "end-never": false,
+   "end": {
+    "date": "01-Jan-2026",
+    "iso-8601": "2026-01-01T00:00+0000",
+    "posix": 1767225600000,
+    "time": "00:00"
+   }
+  },
+  {
+   "uid": "991d9e67-27c9-52c5-ac5b-fbacade6e51a",
+   "name": "heures-ouvrees",
+   "type": "time",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "start-now": true,
+   "end-never": true,
+   "hours-ranges": [
+    {
+     "index": 1,
+     "enabled": true,
+     "from": "08:00",
+     "to": "18:00"
+    }
+   ],
+   "recurrence": {
+    "pattern": "Weekly",
+    "weekdays": [
+     "Mon",
+     "Tue"
+    ]
+   }
+  },
+  {
+   "uid": "a3b2f9fe-a3aa-5b4c-9d5f-9f7819b74901",
+   "name": "perimetre-web",
+   "type": "tag",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   }
+  },
+  {
+   "uid": "fb6f862d-f233-57f1-ac1e-2ce31b4d5616",
+   "name": "vpn-agences",
+   "type": "vpn-community-meshed",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   }
+  },
+  {
+   "uid": "9c291185-a21e-5559-9a3c-0589c8037b72",
+   "name": "gw-agence-1",
+   "type": "cluster-member",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "ipv4-address": "203.0.113.12"
+  },
+  {
+   "uid": "0b426168-ea9f-5c69-9cd9-3d1b2ec2eae8",
+   "name": "smc",
+   "type": "checkpoint-host",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "ipv4-address": "203.0.113.5",
+   "management-blades": {
+    "network-policy-management": true
+   }
+  },
+  {
+   "uid": "9341c209-5843-5509-a50e-eebe5dd7d4c4",
+   "name": "grp-passerelles",
+   "type": "group",
+   "domain": {
+    "uid": "40dade6f-b492-5155-9a3d-c40c373c3dc7",
+    "name": "SMC User",
+    "domain-type": "domain"
+   },
+   "members": [
+    "d9f0c56b-1f14-5e29-945f-1cf7295c4453"
+   ]
+  }
+ ]
+}

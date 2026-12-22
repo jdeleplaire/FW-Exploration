@@ -1,0 +1,46 @@
+#
+# Configuration of gw-siege
+# Language version: 14.1v1
+#
+# Exported by admin on Sun Dec 20 10:00:00 2026
+#
+set installer policy check-for-updates-period 3
+set inactivity-timeout 30
+set hostname gw-siege
+set timezone Europe / Paris
+set password-controls min-password-length 8
+add allowed-client host any-host
+set net-access telnet on
+set message banner on
+set message banner on msgvalue "Acces reserve aux administrateurs"
+set message motd off
+set ntp active on
+set ntp server primary 192.0.2.123 version 4
+set ntp server secondary 192.0.2.124 version 4
+add syslog log-remote-address 192.0.2.50 level info
+set snmp agent on
+set snmp agent-version any
+set snmp community synthetic-community read-only
+set snmp traps receiver 192.0.2.51 version v2 community synthetic-trap
+add aaa radius-servers priority 1 host 192.0.2.60 port 1812 prompt-secret secret NotARealRadiusSecret timeout 3
+add aaa tacacs-servers priority 2 server 192.0.2.61 key NotARealTacacsKey timeout 5
+add user auditeur uid 103 homedir /home/auditeur
+set user admin password-hash $6$NotARealHashValue1
+set user auditeur password-hash $6$NotARealHashValue2
+set user admin shell /etc/cli.sh
+add rba user admin roles adminRole
+add rba user auditeur roles monitorRole
+set expert-password-hash $6$NotARealHashValue3
+set interface eth0 comments "Vers Internet"
+set interface eth0 state on
+set interface eth0 mtu 1500
+set interface eth0 ipv4-address 203.0.113.1 mask-length 24
+set interface eth0 ipv6-address 2001:db8::1 mask-length 64
+set interface eth1 state off
+set interface eth1 ipv4-address 198.51.100.1 subnet-mask 255.255.255.0
+set interface lo ipv4-address 127.0.0.1 mask-length 8
+set static-route default nexthop gateway address 203.0.113.254 on
+set static-route 192.0.2.0/24 nexthop gateway address 198.51.100.254 priority 2 on
+set static-route 192.0.2.128/25 nexthop gateway logical eth1 on
+set static-route 192.0.2.64/26 nexthop blackhole
+set ipv6 static-route default nexthop gateway 2001:db8::ffff on

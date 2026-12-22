@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from fwaudit.vendors import fortinet, paloalto
+from fwaudit.vendors import checkpoint, fortinet, paloalto
 
 # Extension → origine neutre, par ordre de priorité.
 _ORIGIN_FLAGS: tuple[tuple[str, str], ...] = (
@@ -27,10 +27,19 @@ _ORIGIN_FLAGS: tuple[tuple[str, str], ...] = (
     (fortinet.EXT_PREDEFINED, "predefined"),
     (fortinet.EXT_IMPLICIT, "implicit"),
     (fortinet.EXT_UNRESOLVED, "unresolved"),
+    # Check Point (ADR-0017).
+    (checkpoint.EXT_PREDEFINED, "predefined"),
+    (checkpoint.EXT_IMPLICIT, "implicit"),
+    (checkpoint.EXT_UNRESOLVED, "unresolved"),
+    # Cité hors du contexte (« Install On », règle parente, couche ou base non analysée) : son
+    # usage ne se juge pas sur les seules règles du contexte.
+    (checkpoint.EXT_REFERENCED, "inherited"),
 )
 _SHARED: tuple[tuple[str, object], ...] = ((paloalto.EXT_SCOPE, paloalto.SHARED),)
 # Extensions signalant que les services du NIR ne sont qu'une approximation.
-_APPROXIMATE_SERVICES: frozenset[str] = frozenset({paloalto.EXT_SERVICE})
+_APPROXIMATE_SERVICES: frozenset[str] = frozenset(
+    {paloalto.EXT_SERVICE, checkpoint.EXT_APPROXIMATED}
+)
 # Faits d'administration que le parseur ne renseigne pas encore : une liste vide dans le NIR n'y
 # signifie pas « absent de la configuration », le fait vaut donc « inconnu ».
 # Accès d'administration ne portant que les services d'interface (contextes secondaires) : les
@@ -70,6 +79,15 @@ def origin(extensions: Mapping[str, object]) -> str:
 def service_approximated(extensions: Mapping[str, object]) -> bool:
     """Vrai si les services de la règle ne sont qu'une approximation (``application-default``)."""
     return any(key in extensions for key in _APPROXIMATE_SERVICES)
+
+
+def complementary(extensions: Mapping[str, object]) -> bool:
+    """Vrai pour une couche ordonnée qui ne voit que le trafic déjà accepté par une autre.
+
+    « Tout accepter » y est l'usage normal (contrôle applicatif) : les contrôles sur l'étendue
+    des règles et le rejet final ne portent que sur la première couche.
+    """
+    return bool(extensions.get(checkpoint.EXT_COMPLEMENTARY))
 
 
 def unmodeled_admin_facts(parser: str) -> frozenset[str]:

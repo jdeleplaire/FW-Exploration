@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import io
 import re
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -383,3 +385,40 @@ def test_fortios_backup_import_export_and_audit(
     _work(settings)
     page = client.get(audit.headers["location"]).text
     assert "FTNT-BP-002" in page and "tout-autorise" in page
+
+
+def test_checkpoint_archive_import_export_and_audit(
+    client: TestClient,
+    db: Session,
+    clock: FixedClock,
+    settings: Settings,
+    tree: dict[str, Perimeter],
+) -> None:
+    """Une archive Check Point s'analyse dans le processus isolé, s'exporte et s'audite."""
+    content = Path("tests/fixtures/synthetic/parsers/checkpoint/management_export.json")
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
+        archive.add(content, arcname="export/Standard.json")
+    make_user(db, "auditeur", role=Role.AUDITOR, perimeter_id=tree["a"].id)
+    db.commit()
+    csrf = _web_login(client, clock, "auditeur")
+    files = {"file": ("show_package.tar.gz", buffer.getvalue(), "application/gzip")}
+    form = {"perimeter_id": str(tree["a"].id), "csrf_token": csrf}
+    location = client.post("/imports", data=form, files=files).headers["location"]
+    _work(settings)
+    row = db.get(ConfigImportRow, int(location.rsplit("/", 1)[1]))
+    assert row is not None
+    db.refresh(row)
+    assert (row.status, row.parser) == ("succeeded", "checkpoint.management")
+    exported = client.get(f"{location}/export")
+    assert exported.status_code == 200
+    assert "NotARealSicPassword" not in exported.text
+    assert "FWAUDIT-SECRET-REF:" in exported.text
+
+    audit = client.post(
+        f"{location}/audits", data={"csrf_token": csrf, "packs": ["anssi", "checkpoint"]}
+    )
+    assert audit.status_code == 303
+    _work(settings)
+    page = client.get(audit.headers["location"]).text
+    assert "srv-ancien" in page and "gw-siege" in page

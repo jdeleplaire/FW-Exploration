@@ -5,10 +5,11 @@ from __future__ import annotations
 from fwaudit.core.errors import ValidationError
 from fwaudit.model.base import Vendor
 from fwaudit.renderers.base import Renderer
+from fwaudit.renderers.checkpoint import CheckpointRenderer
 from fwaudit.renderers.fortinet import FortiosRenderer
 from fwaudit.renderers.paloalto import PanosRenderer
 
-RENDERERS: tuple[Renderer, ...] = (PanosRenderer(), FortiosRenderer())
+RENDERERS: tuple[Renderer, ...] = (PanosRenderer(), FortiosRenderer(), CheckpointRenderer())
 
 
 def get_renderer(vendor: Vendor) -> Renderer:

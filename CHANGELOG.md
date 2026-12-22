@@ -117,6 +117,21 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
   - pack d'audit `rules/fortinet` 1.0.0 (trois règles, `reference_a_verifier: true`) et indices
     d'origine des objets Fortinet pour l'audit ;
   - guide « Importer l'export d'une console centrale » : section FortiManager.
+- Phase 5.3 — Check Point : management, multi-domaine et Gaia (ADR-0017, proposé) :
+  - parseur de la politique (`checkpoint.management`) : archive `.tar.gz` ou JSON de la Management
+    API ; un équipement par passerelle avec sa politique effective (« Install On », couches
+    ordonnées, couches en ligne mises à plat, couche globale et règles de domaine), NAT, objets ; un
+    contexte par domaine pour ce qu'aucune politique n'utilise ;
+  - lecture d'archive bornée, en mémoire (taille, taux de compression, nombre d'entrées ; liens et
+    chemins sortants refusés) ; secrets masqués dès la lecture ;
+  - parseur du système Gaia (`checkpoint.gaia`, `show configuration`) : interfaces, routes,
+    comptes, NTP, SNMP, syslog, AAA, bannière, délai de session ;
+  - renderer Check Point (JSON aux formes de la Management API, ou commandes Gaia), aller-retour
+    équivalent et stable, y compris sous altérations aléatoires ;
+  - conversion depuis une politique à couches : points bloquants dans les renderers PAN-OS et
+    FortiOS pour les couches complémentaires et les règles approchées ;
+  - pack d'audit `rules/checkpoint` 1.0.0 (trois règles, `reference_a_verifier: true`) ;
+  - guide « Importer l'export d'une console centrale » : section Check Point.
 - Guide de déploiement en lab : procédure de mise à jour (§ 6), en Docker Compose et en systemd, avec
   sauvegarde préalable, contrôles et retour arrière.
 - Guide de déploiement en lab : désinstallation et remise à zéro (§ 7), en Docker Compose et en
@@ -125,6 +140,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 ### Modifié
 - Périmètre v1 : Panorama y entre (prévu en v1.1), à la demande du responsable du projet.
 - Périmètre v1 : FortiManager couvert par import de la révision de chaque équipement géré.
+- Périmètre v1 : serveur Check Point multi-domaine couvert (phase 5.3).
+- Audit : une règle dont les services ne sont qu'approchés n'est plus tenue pour un rejet final.
 - Constante `paloalto.services_only` déplacée dans `vendors/paloalto.py` (partagée avec l'audit).
 - Tests d'intégration : fixtures `tree` et `client` mutualisées dans `conftest.py`.
 - Guide de déploiement en lab (`docs/guides/deploiement-lab.md`) ; Compose : sonde HTTP désactivée
@@ -144,6 +161,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 - Hook anti-données réelles : détection des adresses IPv6 hors plage de documentation.
 
 ### Corrigé
+- Équivalence NIR : le tri des listes d'extensions dépendait de l'ordre des clés, ce qui pouvait déclarer différents deux documents identiques.
 - Parseur PAN-OS : un routeur virtuel sans route lue disparaissait sans être signalé (et son doublon à l'aller-retour) ; il est désormais conservé comme bloc non analysé. Trouvé par les tests de mutation.
 - Guide de déploiement en lab : sauvegarde par `docker compose exec` sans l'option `-T`, qui pouvait corrompre le fichier binaire produit par `pg_dump`.
 - Connexion impossible depuis un navigateur (« Origine refusée. ») : `Referrer-Policy: no-referrer` fait envoyer `Origin: null` sur les POST de formulaire, que le contrôle d'origine refuse. Politique passée à `same-origin` ; message 403 désormais servi en UTF-8.

@@ -286,15 +286,18 @@ def _rule_facts(
     destinations = index.resolve_addresses(rule.destinations)
     approximated = vendor_hints.service_approximated(rule.vendor_extensions)
     services = None if approximated else index.resolve_services(rule.services)
+    scoped = not vendor_hints.complementary(rulebase.vendor_extensions)
+    source_any = address_is_any(sources) and not rule.negate_source
+    destination_any = address_is_any(destinations) and not rule.negate_destination
     return {
         **_common(rule.name, rule.vendor_extensions, rule.tags),
         "enabled": rule.enabled,
         "action": rule.action.value,
         "position": position,
         "rulebase": rulebase.name,
-        "source_is_any": address_is_any(sources) and not rule.negate_source,
-        "destination_is_any": address_is_any(destinations) and not rule.negate_destination,
-        "service_is_any": None if services is None else service_is_any(services),
+        "source_is_any": source_any if scoped else None,
+        "destination_is_any": destination_any if scoped else None,
+        "service_is_any": service_is_any(services) if scoped and services is not None else None,
         "application_is_any": rule.applications == ANY,
         "user_is_any": rule.users == ANY,
         "source_zone_is_any": rule.source_zones == ANY,
@@ -321,6 +324,8 @@ def _is_deny_all(rule: SecurityRule, index: ContextIndex) -> bool:
     """Vrai si la règle refuse tout trafic (zones, adresses, services, applications « any »)."""
     if rule.action is Action.ALLOW or rule.negate_source or rule.negate_destination:
         return False
+    if vendor_hints.service_approximated(rule.vendor_extensions):
+        return False
     return (
         rule.source_zones == ANY
         and rule.destination_zones == ANY
@@ -336,14 +341,17 @@ def _rulebase_facts(rulebase: Rulebase, index: ContextIndex) -> dict[str, FactVa
     last = active[-1] if active else None
     explicit = last is not None and _is_deny_all(last, index)
     logged_explicit = explicit and last is not None and (last.log.at_start or last.log.at_end)
+    scoped = not vendor_hints.complementary(rulebase.vendor_extensions)
     implicit_logged = rulebase.implicit_action is not Action.ALLOW and rulebase.implicit_log
     return {
         **_common(rulebase.name, rulebase.vendor_extensions, rulebase.tags),
         "implicit_action": rulebase.implicit_action.value,
         "implicit_log": rulebase.implicit_log,
         "rule_count": len(rulebase.rules),
-        "ends_with_explicit_deny": explicit,
-        "final_deny_logged": logged_explicit or (not explicit and implicit_logged),
+        "ends_with_explicit_deny": explicit if scoped else None,
+        "final_deny_logged": (logged_explicit or (not explicit and implicit_logged))
+        if scoped
+        else None,
     }
 
 

@@ -12,6 +12,7 @@ import pytest
 from fwaudit.audit.engine import evaluate
 from fwaudit.audit.loader import RulePack
 from fwaudit.model.document import NirDocument
+from fwaudit.model.policy import Action
 
 from .conftest import (
     IMPORTED_AT,
@@ -48,6 +49,9 @@ EXPECTED_AUDIT_CASES = {
 # Non évaluables sur un import PAN-OS (dates des plages horaires, AAA et syslog non modélisés).
 NOT_EVALUABLE_ON_PANOS = {"ANSSI-FLT-008", "ANSSI-ADM-004", "ANSSI-LOG-001"}
 
+# Vérifiées par les tests propres à Check Point, en fin de fichier.
+CHECKPOINT_RULES = {"CP-BP-001", "CP-BP-002", "CP-BP-003"}
+
 
 def findings(document: NirDocument, packs: list[RulePack]) -> set[tuple[str, str]]:
     result = evaluate(document, packs, now=NOW)
@@ -63,7 +67,7 @@ def test_every_shipped_rule_is_exercised(packs: list[RulePack]) -> None:
     shipped = {r.id for p in packs for r in p.rules}
     exercised = {rule_id for rule_id, _ in EXPECTED_AUDIT_CASES}
     fortinet = {rule_id for rule_id, _, _ in EXPECTED_FORTIGATE if rule_id.startswith("FTNT-")}
-    assert shipped == exercised | NOT_EVALUABLE_ON_PANOS | fortinet
+    assert shipped == exercised | NOT_EVALUABLE_ON_PANOS | fortinet | CHECKPOINT_RULES
     assert not exercised & NOT_EVALUABLE_ON_PANOS
 
 
@@ -183,3 +187,49 @@ def test_fortinet_secondary_vdom_has_no_global_admin_findings(packs: list[RulePa
     found = {(f.rule_id, f.context, f.element_name) for f in result.findings}
     assert ("ANSSI-FLT-011", "client-a", "joker") in found
     assert ("FTNT-BP-003", "client-a", "vers-sdwan") in found
+
+
+CHECKPOINT_FIXTURES = SYNTHETIC / "parsers" / "checkpoint"
+
+
+def test_gaia_fixture(packs: list[RulePack]) -> None:
+    """Système Gaia : administration non chiffrée, SNMP, compte par défaut, délai trop long."""
+    assert findings(parse_file(CHECKPOINT_FIXTURES / "gaia_configuration.txt"), packs) == {
+        ("ANSSI-ADM-001", "eth0"),
+        ("ANSSI-ADM-001", "eth1"),
+        ("ANSSI-ADM-001", "lo"),
+        ("ANSSI-ADM-002", "administration Gaia"),
+        ("CP-BP-001", "admin"),
+        ("CP-BP-003", "administration Gaia"),
+    }
+
+
+def test_checkpoint_policy_fixture(packs: list[RulePack]) -> None:
+    """Politique par passerelle : seuls les objets cités nulle part sont « inutilisés »."""
+    document = parse_file(CHECKPOINT_FIXTURES / "management_export.json")
+    result = evaluate(document, packs, now=NOW)
+    assert all(o.error is None for o in result.outcomes)
+    found = {(f.rule_id, f.device, f.element_name) for f in result.findings}
+    unused = {name for rule, _, name in found if rule in {"ANSSI-FLT-011", "ANSSI-FLT-012"}}
+    assert unused == {"srv-ancien"}
+    assert ("ANSSI-FLT-004", "gw-siege", "Tout autoriser") in found
+    assert ("ANSSI-FLT-008", "gw-siege", "Siège seul") in found
+    # Couche applicative complémentaire : « tout accepter » et l'absence de rejet y sont normaux.
+    assert not {f for f in found if f[2] in {"Application", "Le reste"}} - {
+        ("ANSSI-FLT-007", "gw-siege", "Le reste"),
+        ("ANSSI-FLT-007", "gw-agence", "Le reste"),
+    }
+
+
+def test_checkpoint_implicit_accept(packs: list[RulePack]) -> None:
+    """CP-BP-002 : l'acceptation implicite n'est tolérée que dans une couche complémentaire."""
+    document = parse_file(CHECKPOINT_FIXTURES / "multi_domain.json")
+    device = next(d for d in document.devices if d.name == "gw-a")
+    context = device.contexts[0]
+    base = context.rulebases[0].model_copy(update={"implicit_action": Action.ALLOW})
+    device = device.model_copy(
+        update={"contexts": (context.model_copy(update={"rulebases": (base,)}),)}
+    )
+    changed = document.model_copy(update={"devices": (device,)})
+    assert ("CP-BP-002", "Global Network") in findings(changed, packs)
+    assert "CP-BP-002" not in {rule_id for rule_id, _ in findings(document, packs)}

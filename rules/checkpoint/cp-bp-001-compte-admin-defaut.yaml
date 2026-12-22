@@ -1,0 +1,23 @@
+id: CP-BP-001
+title: Compte d'administration par défaut « admin » présent
+description: >-
+  Le compte « admin » existe par défaut sur tout système Gaia et est connu des attaquants.
+  Partagé entre plusieurs personnes, il empêche d'imputer une action à son auteur.
+referential: checkpoint
+reference:
+  document: "Gaia Administration Guide"
+  version: "R81.20"
+  section: "User Management — Users"
+reference_a_verifier: true
+severity: medium
+vendors: [checkpoint]
+condition:
+  subject: local_account
+  match: {fact: name, eq: admin}
+message: "Le compte d'administration par défaut « {name} » est présent."
+remediation:
+  generic: Créer des comptes nominatifs et réserver le compte par défaut au secours.
+  checkpoint: >-
+    Créer des comptes nominatifs (ou une authentification RADIUS/TACACS+), leur donner un rôle
+    Gaia adapté, puis réserver « admin » au secours, avec un mot de passe unique mis sous
+    séquestre : Gaia ne permet pas de le supprimer.

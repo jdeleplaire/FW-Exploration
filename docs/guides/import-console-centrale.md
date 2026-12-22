@@ -9,7 +9,7 @@ configuration de pare-feu.
 |---|---|---|
 | Palo Alto Panorama | phase 5.1 | ADR-0015 |
 | Fortinet FortiManager | phase 5.2 | ADR-0016 |
-| Check Point (serveur de management, multi-domaine) | sous-phase 5.3 (prévue) | — |
+| Check Point (serveur de management, multi-domaine) | phase 5.3 | ADR-0017 |
 | Cisco FMC | sous-phase 5.4 (prévue) | — |
 
 ## Panorama
@@ -80,3 +80,40 @@ réversible dès l'analyse ; le fichier d'origine est conservé chiffré.
   conservés tels quels, sans être audités.
 - Les points à confirmer sur une sauvegarde réelle sont listés dans l'ADR-0016 (« Points à
   vérifier »).
+
+## Check Point
+
+### Exporter
+Deux fichiers distincts, à importer séparément :
+
+- **La politique**, depuis le serveur de management. L'outil d'export de paquet de politique de
+  Check Point, livré avec le serveur, produit une archive `.tar.gz` : téléversez-la telle quelle. Sur
+  un serveur multi-domaine, faites un export par domaine. Son emplacement et ses options varient
+  selon la version (à vérifier sur la vôtre).
+- **Le système Gaia** de chaque serveur ou passerelle : dans clish, la commande `show configuration`
+  affiche toute la configuration ; enregistrez-la dans un fichier texte.
+
+Un JSON composé à partir de réponses de la Management API (couches, NAT, objets, paquets,
+passerelles) est aussi accepté.
+
+Les secrets (mots de passe, empreintes, clés, communautés SNMP) sont remplacés par une empreinte non
+réversible dès la lecture ; le fichier d'origine est conservé chiffré.
+
+### Ce que produit l'import
+- Un équipement par **passerelle** ou cluster, avec la politique qui lui est installée : règles
+  d'autres passerelles écartées (« Install On »), couches en ligne mises à plat, couche globale et
+  règles du domaine réunies, NAT.
+- Un équipement par **paquet** qu'aucune passerelle de l'export ne reçoit.
+- Un équipement **serveur de management**, avec un contexte par domaine : objets, règles et couches
+  qu'aucune politique n'utilise.
+- Pour un fichier Gaia : interfaces, routes statiques, comptes, NTP, SNMP, syslog, RADIUS et TACACS+,
+  bannière, délai d'inactivité.
+
+### Limites à connaître
+- Les **règles implicites** des propriétés globales ne sont pas dans l'export : elles ne sont pas
+  auditées, et le rapport le rappelle.
+- L'**export natif** d'une politique est un JSON destiné à la revue et à la comparaison. Il ne se
+  charge pas tel quel sur un serveur de management.
+- Une couche ou une couche en ligne absente du fichier est signalée comme point **bloquant**.
+- VPN, Threat Prevention, HTTPS Inspection et QoS sont conservés tels quels, sans être audités.
+- Les points à confirmer sur un export réel sont listés dans l'ADR-0017 (« Points à vérifier »).
