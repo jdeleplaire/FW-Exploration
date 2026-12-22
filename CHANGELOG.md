@@ -103,7 +103,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
   - guide « Importer l'export d'une console centrale » ;
   - fixtures synthétiques `tests/fixtures/synthetic/parsers/panorama/` et test d'équivalence avec
     un pare-feu autonome de même contenu ; tests de robustesse par mutation.
-- Phase 5.2 — FortiOS et FortiManager (ADR-0016, à valider) :
+- Phase 5.2 — FortiOS et FortiManager (ADR-0016) :
   - détection et parseur de la sauvegarde CLI FortiOS 7.2 à 7.6 (avec ou sans VDOM) vers le NIR :
     interfaces, zones, adresses v4/v6 et groupes, services et groupes, horaires, politique,
     VIP `static-nat` et NAT de règle, pools d'adresses, routes statiques, administration ;

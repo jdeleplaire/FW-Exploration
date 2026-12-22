@@ -8,7 +8,7 @@ configuration de pare-feu.
 | Console | Disponible | Décision |
 |---|---|---|
 | Palo Alto Panorama | phase 5.1 | ADR-0015 |
-| Fortinet FortiManager | phase 5.2 | ADR-0016 (à valider) |
+| Fortinet FortiManager | phase 5.2 | ADR-0016 |
 | Check Point (serveur de management, multi-domaine) | sous-phase 5.3 (prévue) | — |
 | Cisco FMC | sous-phase 5.4 (prévue) | — |
 

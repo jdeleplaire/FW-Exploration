@@ -1,6 +1,6 @@
 # ADR-0016 — Correspondance FortiOS ↔ NIR et import FortiManager
 
-- **Statut :** proposé (à valider par le responsable du projet)
+- **Statut :** accepté (validé le 2026-12-22)
 - **Date :** 2026-12-20
 - **Décideurs :** responsable du projet (validation), agent de développement (proposition)
 

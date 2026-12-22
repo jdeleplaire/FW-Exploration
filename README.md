@@ -3,7 +3,7 @@
 Plateforme auto-hébergée, **fonctionnant hors ligne**, d'import, d'audit, de durcissement et de conversion
 de configurations de firewalls multi-constructeurs (Palo Alto, Fortinet, Check Point, Cisco, Juniper).
 
-> **Statut :** phase 5.2 — import FortiOS (FortiGate, VDOM) et FortiManager livré, à valider : parseur, renderer et aller-retour, pack d'audit Fortinet (ADR-0016). Phases 0 à 5.1 livrées (socle, NIR, import PAN-OS, audit, Panorama).
+> **Statut :** phase 5.2 — import FortiOS (FortiGate, VDOM) et FortiManager livré et validé : parseur, renderer et aller-retour, pack d'audit Fortinet (ADR-0016). Phases 0 à 5.1 livrées (socle, NIR, import PAN-OS, audit, Panorama).
 
 ## Fonctionnalités cibles
 - Import de configurations des 5 constructeurs et normalisation dans un **modèle neutre (NIR)**.
