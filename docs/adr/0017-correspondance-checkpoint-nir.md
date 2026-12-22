@@ -1,6 +1,6 @@
 # ADR-0017 — Correspondance Check Point ↔ NIR (management, multi-domaine, Gaia)
 
-- **Statut :** proposé (à valider en fin de sous-phase 5.3)
+- **Statut :** accepté (validé le 2026-12-22)
 - **Date :** 2026-12-22
 - **Décideurs :** responsable du projet (validation), agent de développement (proposition)
 

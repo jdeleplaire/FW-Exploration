@@ -117,7 +117,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
   - pack d'audit `rules/fortinet` 1.0.0 (trois règles, `reference_a_verifier: true`) et indices
     d'origine des objets Fortinet pour l'audit ;
   - guide « Importer l'export d'une console centrale » : section FortiManager.
-- Phase 5.3 — Check Point : management, multi-domaine et Gaia (ADR-0017, proposé) :
+- Phase 5.3 — Check Point : management, multi-domaine et Gaia (ADR-0017) :
   - parseur de la politique (`checkpoint.management`) : archive `.tar.gz` ou JSON de la Management
     API ; un équipement par passerelle avec sa politique effective (« Install On », couches
     ordonnées, couches en ligne mises à plat, couche globale et règles de domaine), NAT, objets ; un
