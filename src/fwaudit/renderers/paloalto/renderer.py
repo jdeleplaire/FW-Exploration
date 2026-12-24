@@ -149,7 +149,7 @@ def _render_vsys(container: Element, ctx: Context, state: RenderState) -> None:
             network.render_zone(vsys, zone, names)
     objects.render_objects(vsys, ctx, names, state, shared=False)
     state.issues.extend(layered_policy_issues(ctx))
-    state.issues.extend(foreign_policy_issues(ctx, AddressSpace.PRE_NAT))
+    state.issues.extend(foreign_policy_issues(ctx, AddressSpace.PRE_NAT, Vendor.PALOALTO))
     profile_types = {p.id: p.profile_type for p in ctx.security_profiles}
     for rulebase in ctx.rulebases:
         rules = path(vsys, "rulebase", "security", "rules") if rulebase.rules else None

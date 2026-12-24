@@ -22,7 +22,7 @@ from fwaudit.model.policy import (
     SecurityRule,
 )
 from fwaudit.model.report import ConversionIssue, ConversionReport, Severity
-from fwaudit.vendors import checkpoint, cisco
+from fwaudit.vendors import checkpoint, cisco, juniper
 
 
 @dataclass(frozen=True)
@@ -80,16 +80,19 @@ def layered_policy_issues(context: Context) -> list[ConversionIssue]:
     return issues
 
 
-def foreign_policy_issues(context: Context, target: AddressSpace) -> list[ConversionIssue]:
+def foreign_policy_issues(
+    context: Context, target: AddressSpace, vendor: Vendor
+) -> list[ConversionIssue]:
     """Points bloquants quand la sémantique d'origine diffère de celle du format cible (ADR-0018).
 
     Args:
         context: contexte à rendre.
         target: espace d'adresses dans lequel le format cible écrit ses règles.
+        vendor: constructeur du format cible.
     """
-    issues = _address_space_issues(context, target)
+    issues = [*_address_space_issues(context, target), *_junos_issues(context)]
     permits = checkpoint.as_strings(context.vendor_extensions.get(cisco.EXT_IMPLICIT_PERMIT))
-    if permits and target is AddressSpace.PRE_NAT:
+    if permits and vendor is not Vendor.CISCO:
         issues.append(
             ConversionIssue(
                 element_id=context.id,
@@ -99,7 +102,7 @@ def foreign_policy_issues(context: Context, target: AddressSpace) -> list[Conver
                 f"convertir : {' ; '.join(permits)}. Écrire les règles voulues.",
             )
         )
-    if target is AddressSpace.PRE_NAT:
+    if vendor is not Vendor.CISCO:
         issues.extend(
             ConversionIssue(
                 element_id=rulebase.id,
@@ -125,6 +128,43 @@ def foreign_policy_issues(context: Context, target: AddressSpace) -> list[Conver
             and " remark " not in block.text.split("\n")[0]
         )
     return issues
+
+
+def _junos_issues(context: Context) -> list[ConversionIssue]:
+    """Points d'une configuration Junos à reprendre dans un autre format (ADR-0019)."""
+    found: list[tuple[str, str, str]] = []
+    hosts = {z.id for z in context.zones if z.name == juniper.HOST_ZONE}
+    for rule in (rule for rulebase in context.rulebases for rule in rulebase.rules):
+        notes = checkpoint.as_strings(rule.vendor_extensions.get(juniper.EXT_APPROXIMATED))
+        if notes:
+            text = f"critères d'origine non représentés exactement ({', '.join(notes)})"
+            found.append((rule.id, "policy.approximated", f"Règle « {rule.name} » : {text}"))
+        zones = {z for side in (rule.source_zones, rule.destination_zones) for z in side}
+        if hosts & zones and juniper.EXT_SCOPE in rule.vendor_extensions:
+            text = "vise le pare-feu lui-même (zone junos-host), sans zone équivalente"
+            found.append((rule.id, "policy.host_zone", f"Règle « {rule.name} » : {text}"))
+    for nat in (rule for rulebase in context.nat_rulebases for rule in rulebase.rules):
+        notes = checkpoint.as_strings(nat.vendor_extensions.get(juniper.EXT_APPROXIMATED))
+        if notes:
+            text = f"contexte ou critères non représentés exactement ({', '.join(notes)})"
+            found.append((nat.id, "nat.approximated", f"Règle NAT « {nat.name} » : {text}"))
+    for block in context.unparsed:
+        kind = block.vendor_extensions.get(juniper.EXT_BLOCK)
+        if kind is not None:
+            text = f"« {block.name} » : non comprise à l'import, absente de la conversion"
+            found.append((block.id, f"{kind}.unreadable", text))
+    if context.vendor_extensions.get(juniper.EXT_PACKET_MODE):
+        text = "Mode paquet : l'équipement d'origine n'applique pas sa politique à ce trafic"
+        found.append((context.id, "policy.packet_mode", text))
+    return [
+        ConversionIssue(
+            element_id=element_id,
+            feature=feature,
+            severity=Severity.BLOCKING,
+            explanation=f"{text}. À reprendre à la main.",
+        )
+        for element_id, feature, text in found
+    ]
 
 
 def _address_space_issues(context: Context, target: AddressSpace) -> list[ConversionIssue]:

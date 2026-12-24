@@ -40,7 +40,10 @@ from tests.unit.renderers.test_paloalto_renderer import foreign_document
 
 VENDORS = FIXTURES.parent
 FOREIGN = sorted(
-    p for name in ("paloalto", "fortinet") for p in (VENDORS / name).iterdir() if p.is_file()
+    p
+    for name in ("paloalto", "fortinet", "juniper")
+    for p in (VENDORS / name).iterdir()
+    if p.is_file()
 )
 MANAGEMENT: dict[str, Any] = json.loads((FIXTURES / "management_export.json").read_bytes())
 

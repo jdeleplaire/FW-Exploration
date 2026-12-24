@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pydantic import JsonValue
 
+from fwaudit.model.base import Vendor
 from fwaudit.model.objects import AddressObject, RefList, ServiceObject
 from fwaudit.model.policy import Action, AddressSpace, Context, NatRule, SecurityRule
 from fwaudit.model.report import Severity
@@ -69,7 +70,9 @@ class PolicyWriter:
     def write(self, context: Context) -> None:
         """Toutes les bases de règles, à la suite et dans l'ordre d'évaluation."""
         self.state.issues.extend(layered_policy_issues(context))
-        self.state.issues.extend(foreign_policy_issues(context, AddressSpace.PRE_NAT))
+        self.state.issues.extend(
+            foreign_policy_issues(context, AddressSpace.PRE_NAT, Vendor.FORTINET)
+        )
         rulebases = sorted(context.rulebases, key=lambda rb: (rb.stage.value != "pre", rb.order))
         if len(rulebases) > 1:
             self.state.issue(

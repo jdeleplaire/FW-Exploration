@@ -1,0 +1,21 @@
+id: JNPR-BP-005
+title: Politique par défaut autorisant le trafic
+description: >-
+  « default-policy permit-all » accepte tout trafic qu'aucune politique ne retient, sans le
+  journaliser.
+referential: juniper
+reference:
+  document: "Junos OS Security Policies User Guide for Security Devices"
+  section: "Configuring Security Policies — default-policy"
+reference_a_verifier: true
+severity: critical
+vendors: [juniper]
+condition:
+  subject: rulebase
+  match: {fact: implicit_action, eq: allow}
+message: "Le trafic qu'aucune politique ne retient est accepté."
+remediation:
+  generic: Refuser par défaut tout trafic non explicitement autorisé.
+  juniper: >-
+    Configurer « set security policies default-policy deny-all », et ajouter une politique globale
+    finale « deny » avec « log session-init » pour journaliser les refus.

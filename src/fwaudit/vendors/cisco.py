@@ -12,9 +12,7 @@ n'ont pas changé, et ne régénère que ce qui a été modifié.
 
 from __future__ import annotations
 
-import hashlib
 import ipaddress
-import json
 from collections.abc import Mapping
 from typing import Final
 
@@ -24,6 +22,7 @@ from fwaudit.model.base import NirElement
 from fwaudit.model.document import iter_elements
 from fwaudit.model.objects import AddressObject, ServiceObject
 from fwaudit.model.policy import Action, Context
+from fwaudit.vendors.provenance import facts, ranked_lines
 
 PARSER_NAME: Final = "cisco.asa"
 PARSER_VERSION: Final = "1.0.0"
@@ -270,24 +269,12 @@ def netmask(network: str) -> str:
     return f"{parsed.network_address} {parsed.netmask}"
 
 
-def as_strings(value: object) -> list[str]:
-    """Chaînes d'une liste JSON (vide si ``value`` n'en est pas une)."""
-    return [str(item) for item in value] if isinstance(value, list) else []
-
-
 def source_lines(element: NirElement) -> list[tuple[int, str]]:
     """Lignes d'origine d'un élément : (rang du bloc, texte)."""
-    raw = element.vendor_extensions.get(EXT_SOURCE)
-    found: list[tuple[int, str]] = []
-    for item in raw if isinstance(raw, list) else []:
-        match item:
-            case [int() as rank, str() as text]:
-                found.append((rank, text))
-    return found
+    return ranked_lines(element.vendor_extensions.get(EXT_SOURCE))
 
 
 # --- Empreinte des faits ----------------------------------------------------------------------
-_IGNORED: Final = frozenset({"id", "source_ref", "vendor_extensions"})
 
 
 def labels_of(context: Context) -> dict[str, JsonValue]:
@@ -301,24 +288,9 @@ def labels_of(context: Context) -> dict[str, JsonValue]:
         label: JsonValue = element.name
         inline = element.vendor_extensions.get(EXT_IMPLICIT)
         if inline and isinstance(element, AddressObject | ServiceObject):
-            label = [element.name, _facts(element.model_dump(mode="json"), {})]
+            label = [element.name, facts(element.model_dump(mode="json"), {})]
         labels[element.id] = label
     return labels
-
-
-def _facts(value: JsonValue, labels: Mapping[str, JsonValue]) -> JsonValue:
-    if isinstance(value, dict):
-        return {k: _facts(v, labels) for k, v in value.items() if k not in _IGNORED}
-    if isinstance(value, list):
-        return [_facts(item, labels) for item in value]
-    return labels.get(value, value) if isinstance(value, str) else value
-
-
-def digest(element: NirElement, labels: Mapping[str, JsonValue]) -> str:
-    """Empreinte des faits d'un élément : révèle une modification faite depuis l'import."""
-    facts = _facts(element.model_dump(mode="json"), labels)
-    text = json.dumps(facts, sort_keys=True, ensure_ascii=False)
-    return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
 # --- FMC (JSON de l'API REST) -------------------------------------------------------------------

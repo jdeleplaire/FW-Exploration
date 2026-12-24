@@ -41,7 +41,7 @@ from tests.unit.renderers.test_paloalto_renderer import foreign_document
 VENDORS = FIXTURES.parent
 FOREIGN = sorted(
     path
-    for name in ("paloalto", "fortinet", "checkpoint", "panorama")
+    for name in ("paloalto", "fortinet", "checkpoint", "panorama", "juniper")
     for path in (VENDORS / name).iterdir()
     if path.is_file()
 )

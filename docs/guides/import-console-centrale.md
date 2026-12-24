@@ -11,6 +11,7 @@ configuration de pare-feu.
 | Fortinet FortiManager | phase 5.2 | ADR-0016 |
 | Check Point (serveur de management, multi-domaine) | phase 5.3 | ADR-0017 |
 | Cisco FMC, et ASA sans console | phase 5.4 | ADR-0018 |
+| Juniper SRX, sans console (Security Director : pare-feu par pare-feu) | phase 5.5 | ADR-0019 |
 
 ## Panorama
 
@@ -162,3 +163,36 @@ conservé chiffré.
   écrites **inactives** ; le rapport les liste.
 - VPN, routage dynamique et inspection applicative sont conservés tels quels, sans être audités.
 - Les points à confirmer sur un export réel sont listés dans l'ADR-0018 (« Points à vérifier »).
+
+## Juniper
+
+### Exporter
+Sur chaque SRX, en mode opérationnel, enregistrez dans un fichier texte la sortie de :
+
+```text
+show configuration | display set | no-more
+```
+
+Les sorties de `show configuration` et de `show configuration | display xml` sont aussi acceptées.
+L'export de Security Director n'est pas lu : relevez la configuration de chaque pare-feu.
+
+Relevez la configuration **entière**, avec ses groupes (`groups`, `apply-groups`) : l'application les
+applique elle-même. Une session enregistrée avec l'invite et d'autres commandes est signalée au
+rapport.
+
+Les secrets sont remplacés par une empreinte non réversible dès la lecture ; le fichier d'origine est
+conservé chiffré.
+
+### Ce que produit l'import
+- Un équipement, avec un contexte principal et un contexte par système logique ou tenant.
+- Les politiques de paires de zones, puis les politiques globales, dans une seule liste.
+- Les trois familles de NAT, les objets, les interfaces, les zones, les routes et l'administration.
+
+### Limites à connaître
+- L'**export natif** est écrit en commandes `set`, même après un import en accolades ou en XML.
+- Une politique ou une règle NAT non comprise est mise de côté et signalée, jamais devinée.
+- Dans une conversion vers Junos, les politiques deviennent globales pour garder leur ordre ; celles
+  qui ne peuvent être traduites exactement sont écrites **désactivées**, et le rapport les liste.
+- VPN, routage dynamique, filtres sans état, IDP et contenu des profils `screen` sont conservés tels
+  quels, sans être audités.
+- Les points à confirmer sur un export réel sont listés dans l'ADR-0019 (« Points à vérifier »).

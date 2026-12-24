@@ -38,6 +38,7 @@ from fwaudit.model.policy import (
 from fwaudit.model.report import Severity
 from fwaudit.parsers.base import ParseRequest
 from fwaudit.parsers.paloalto import PanosParser
+from fwaudit.renderers import registry
 from fwaudit.renderers.paloalto import PanosRenderer
 from fwaudit.renderers.paloalto.tree import ensure_steps
 from fwaudit.renderers.registry import get_renderer
@@ -197,8 +198,10 @@ def test_render_requires_a_device() -> None:
         PanosRenderer().render(NirDocument(meta=META, devices=()))
 
 
-def test_registry() -> None:
+def test_registry(monkeypatch: pytest.MonkeyPatch) -> None:
     assert get_renderer(Vendor.PALOALTO).name == "paloalto.panos"
+    assert {get_renderer(vendor).vendor for vendor in Vendor} == set(Vendor)
+    monkeypatch.setattr(registry, "RENDERERS", ())
     with pytest.raises(ValidationError, match="aucun renderer"):
         get_renderer(Vendor.JUNIPER)
 

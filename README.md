@@ -3,7 +3,7 @@
 Plateforme auto-hébergée, **fonctionnant hors ligne**, d'import, d'audit, de durcissement et de conversion
 de configurations de firewalls multi-constructeurs (Palo Alto, Fortinet, Check Point, Cisco, Juniper).
 
-> **Statut :** phase 5.4 — import Cisco (ASA, FTD et politiques du FMC) : parseurs, renderer ASA et aller-retour, pack d'audit Cisco (ADR-0018), livré et validé. Phases 0 à 5.3 livrées (socle, NIR, import PAN-OS, audit, Panorama, Fortinet, Check Point).
+> **Statut :** phase 5.5 — import Juniper SRX : parseur (`set`, accolades, XML), renderer et aller-retour, pack d'audit Juniper (ADR-0019), livré, en attente de validation. Phases 0 à 5.4 livrées (socle, NIR, import PAN-OS, audit, Panorama, Fortinet, Check Point, Cisco).
 
 ## Fonctionnalités cibles
 - Import de configurations des 5 constructeurs et normalisation dans un **modèle neutre (NIR)**.

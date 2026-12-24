@@ -93,8 +93,9 @@ CATALOG: dict[str, dict[str, str]] = {
             "Format détecté d'après le contenu : PAN-OS, export Panorama, sauvegarde FortiOS "
             "(FortiGate, ou révision téléchargée depuis FortiManager), politique "
             "Check Point (archive ou JSON de la Management API), système Gaia "
-            "(show configuration), Cisco ASA et FTD (show running-config) et politique Cisco FMC "
-            "(archive ou JSON de l'API REST). Le fichier est chiffré, puis analysé dans un "
+            "(show configuration), Cisco ASA et FTD (show running-config) politique Cisco FMC "
+            "(archive ou JSON de l'API REST) et Juniper SRX (show configuration, de préférence "
+            "avec « | display set »). Le fichier est chiffré, puis analysé dans un "
             "processus isolé ; l'original n'est jamais restitué."
         ),
         "imports.submit": "Importer",

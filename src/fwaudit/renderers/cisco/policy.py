@@ -11,6 +11,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Final
 
+from fwaudit.model.base import Vendor
 from fwaudit.model.objects import AddressGroup, AddressObject, RefList, ServiceObject
 from fwaudit.model.policy import (
     Action,
@@ -38,9 +39,9 @@ from fwaudit.vendors.cisco import (
     EXT_NAT_OBJECT,
     EXT_OPTIONS,
     EXT_RULE_ID,
-    as_strings,
     source_lines,
 )
+from fwaudit.vendors.provenance import as_strings
 
 ANY: Final = "any"
 MAX_REMARK: Final = 99
@@ -84,7 +85,9 @@ class PolicyWriter:
         """Écrit toutes les bases de règles."""
         context = self.output.context
         self.output.state.issues.extend(layered_policy_issues(context))
-        self.output.state.issues.extend(foreign_policy_issues(context, AddressSpace.POST_NAT))
+        self.output.state.issues.extend(
+            foreign_policy_issues(context, AddressSpace.POST_NAT, Vendor.CISCO)
+        )
         native = [rb for rb in context.rulebases if EXT_ACL in rb.vendor_extensions]
         foreign = [rb for rb in context.rulebases if EXT_ACL not in rb.vendor_extensions]
         for name in dict.fromkeys(str(rb.vendor_extensions[EXT_ACL]) for rb in native):

@@ -91,6 +91,7 @@ def test_audit_pipeline_end_to_end(world: World) -> None:
             "checkpoint": "1.0.0",
             "cisco": "1.0.0",
             "fortinet": "1.0.0",
+            "juniper": "1.0.0",
             "paloalto": "1.0.0",
         }
     }
@@ -274,7 +275,14 @@ def test_api_audits(client: TestClient, world: World) -> None:
     _work(world.settings)
 
     packs = client.get("/api/v1/audit-packs").json()
-    assert [p["id"] for p in packs] == ["anssi", "checkpoint", "cisco", "fortinet", "paloalto"]
+    assert [p["id"] for p in packs] == [
+        "anssi",
+        "checkpoint",
+        "cisco",
+        "fortinet",
+        "juniper",
+        "paloalto",
+    ]
     url = f"/api/v1/imports/{import_id}/audits"
     assert client.post(url, json={}).status_code == 400  # en-tête CSRF absent
     assert client.post(url, json={"packs": ["x"], "extra": 1}, headers=headers).status_code == 400

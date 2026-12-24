@@ -146,6 +146,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
     les access-lists sortantes ;
   - pack d'audit `rules/cisco` 1.0.0 (quatre règles, `reference_a_verifier: true`) ;
   - guide « Importer l'export d'une console centrale » : section Cisco.
+- Phase 5.5 — Juniper SRX (ADR-0019, proposé) :
+  - parseur `juniper.junos` : commandes `set`, accolades et XML ramenés à une même lecture ; groupes
+    de configuration, `deactivate`, systèmes logiques et tenants ; politiques de paires de zones et
+    globales, carnets d'adresses par zone, trois familles de NAT, administration ;
+  - renderer Junos (commandes `set`) : lignes d'origine conservées tant que rien n'a changé ;
+    aller-retour équivalent et stable, y compris sous altérations aléatoires ;
+  - conversion : vers Junos, politiques globales pour garder l'ordre, autorisation qui perdrait un
+    critère écrite désactivée ; depuis Junos, points bloquants pour les adresses traduites, la zone
+    `junos-host`, le mode paquet et les règles approchées ;
+  - pack d'audit `rules/juniper` 1.0.0 (cinq règles, `reference_a_verifier: true`) ;
+  - guide « Importer l'export d'une console centrale » : section Juniper.
 - Guide de déploiement en lab : procédure de mise à jour (§ 6), en Docker Compose et en systemd, avec
   sauvegarde préalable, contrôles et retour arrière.
 - Guide de déploiement en lab : désinstallation et remise à zéro (§ 7), en Docker Compose et en
@@ -156,6 +167,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 - Périmètre v1 : FortiManager couvert par import de la révision de chaque équipement géré.
 - Périmètre v1 : serveur Check Point multi-domaine couvert (phase 5.3).
 - Périmètre v1 : FTD et FMC couverts (phase 5.4).
+- Périmètre v1 : systèmes logiques et tenants Juniper couverts (phase 5.5).
+- Conservation des lignes d'origine déplacée dans `vendors/provenance.py` (commune à Cisco et Juniper).
 - Lecture bornée d'archive déplacée de `parsers/checkpoint` vers `parsers/archive.py` (commune à
   Check Point et au FMC).
 - Audit : une règle dont les services ne sont qu'approchés n'est plus tenue pour un rejet final.

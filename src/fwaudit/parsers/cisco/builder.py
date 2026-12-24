@@ -35,9 +35,9 @@ from fwaudit.vendors.cisco import (
     EXT_SOURCE,
     EXT_UNRESOLVED,
     PROTOCOL_NAMES,
-    digest,
     labels_of,
 )
+from fwaudit.vendors.provenance import digest
 
 Range = tuple[int, int]
 

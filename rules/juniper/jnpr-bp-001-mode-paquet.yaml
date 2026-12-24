@@ -1,0 +1,22 @@
+id: JNPR-BP-001
+title: Trafic traité en mode paquet, hors politique de sécurité
+description: >-
+  Une famille de protocoles est en « mode packet-based » : l'équipement la route sans session ni
+  politique de sécurité. Aucune règle ne s'applique à ce trafic.
+referential: juniper
+reference:
+  document: "Junos OS Flow-Based and Packet-Based Processing User Guide for Security Devices"
+  section: "Understanding Traffic Processing on Security Devices"
+reference_a_verifier: true
+severity: high
+vendors: [juniper]
+vendor_specific: true
+condition:
+  subject: context
+  match: {fact: extensions, has_key: juniper.packet_mode}
+message: "Le contexte « {name} » laisse passer du trafic sans lui appliquer la politique."
+remediation:
+  generic: Soumettre tout le trafic à la politique de sécurité, ou bloquer les familles inutilisées.
+  juniper: >-
+    Passer les familles concernées en « mode flow-based » (ou « drop ») sous « security
+    forwarding-options family » ; ce changement demande un redémarrage.

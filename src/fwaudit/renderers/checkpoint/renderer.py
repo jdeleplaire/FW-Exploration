@@ -119,7 +119,9 @@ class DocumentWriter:
         """Contexte d'un autre constructeur : passerelle, paquet et couche créés pour lui."""
         name = device.name if len(device.contexts) == 1 else f"{device.name}-{context.name}"
         uid = derived_uid("package", context.id)
-        self.state.issues.extend(foreign_policy_issues(context, AddressSpace.PRE_NAT))
+        self.state.issues.extend(
+            foreign_policy_issues(context, AddressSpace.PRE_NAT, Vendor.CHECKPOINT)
+        )
         layers = self.policy.access(context, writer)
         self.packages[uid] = {
             "uid": uid,

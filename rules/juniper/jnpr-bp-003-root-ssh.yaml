@@ -1,0 +1,20 @@
+id: JNPR-BP-003
+title: Connexion SSH directe du compte root autorisée
+description: >-
+  « root-login allow » permet d'ouvrir une session SSH avec le compte root et son mot de passe :
+  les actions ne sont plus attribuables à une personne.
+referential: juniper
+reference:
+  document: "Junos OS User Access and Authentication Administration Guide"
+  section: "Configuring SSH Service for Remote Access — root-login"
+reference_a_verifier: true
+severity: high
+vendors: [juniper]
+vendor_specific: true
+condition:
+  subject: admin_access
+  match: {fact: extensions, has_key: juniper.root_login}
+message: "Le compte root peut se connecter directement en SSH."
+remediation:
+  generic: Interdire la connexion distante du compte root et utiliser des comptes nominatifs.
+  juniper: Configurer « set system services ssh root-login deny ».

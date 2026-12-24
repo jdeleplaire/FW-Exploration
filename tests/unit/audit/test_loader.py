@@ -23,6 +23,7 @@ def test_shipped_packs_are_valid() -> None:
         "checkpoint",
         "cisco",
         "fortinet",
+        "juniper",
         "paloalto",
     ]
     for pack in packs:

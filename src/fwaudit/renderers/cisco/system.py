@@ -14,10 +14,10 @@ from fwaudit.renderers.cisco.state import Chunk, Output, Section
 from fwaudit.vendors.cisco import (
     EXT_EXTRA,
     EXT_SECURITY_LEVEL,
-    as_strings,
     netmask,
     source_lines,
 )
+from fwaudit.vendors.provenance import as_strings
 
 MAX_METRIC: Final = 255
 Fact = tuple[str, str]

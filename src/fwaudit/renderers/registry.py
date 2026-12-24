@@ -8,6 +8,7 @@ from fwaudit.renderers.base import Renderer
 from fwaudit.renderers.checkpoint import CheckpointRenderer
 from fwaudit.renderers.cisco import AsaRenderer
 from fwaudit.renderers.fortinet import FortiosRenderer
+from fwaudit.renderers.juniper import JunosRenderer
 from fwaudit.renderers.paloalto import PanosRenderer
 
 RENDERERS: tuple[Renderer, ...] = (
@@ -15,6 +16,7 @@ RENDERERS: tuple[Renderer, ...] = (
     FortiosRenderer(),
     CheckpointRenderer(),
     AsaRenderer(),
+    JunosRenderer(),
 )
 
 
@@ -22,7 +24,7 @@ def get_renderer(vendor: Vendor) -> Renderer:
     """Renderer du constructeur ``vendor``.
 
     Raises:
-        ValidationError: aucun renderer pour ce constructeur (phases suivantes).
+        ValidationError: aucun renderer pour ce constructeur.
     """
     for renderer in RENDERERS:
         if renderer.vendor == vendor:

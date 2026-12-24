@@ -19,10 +19,10 @@ from fwaudit.vendors.cisco import (
     EXT_DIGEST,
     EXT_IMPLICIT,
     EXT_UNRESOLVED,
-    digest,
     labels_of,
     source_lines,
 )
+from fwaudit.vendors.provenance import digest
 
 MAX_NAME: Final = 63
 MAX_NAMEIF: Final = 47

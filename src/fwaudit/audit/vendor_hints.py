@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from fwaudit.vendors import checkpoint, cisco, fortinet, paloalto
+from fwaudit.vendors import checkpoint, cisco, fortinet, juniper, paloalto
 
 # Extension → origine neutre, par ordre de priorité.
 _ORIGIN_FLAGS: tuple[tuple[str, str], ...] = (
@@ -38,17 +38,29 @@ _ORIGIN_FLAGS: tuple[tuple[str, str], ...] = (
     (cisco.EXT_IMPLICIT, "implicit"),
     (cisco.EXT_UNRESOLVED, "unresolved"),
     (cisco.EXT_REFERENCED, "inherited"),
+    # Junos (ADR-0019) : applications et adresses prédéfinies, valeurs écrites en clair.
+    (juniper.EXT_PREDEFINED, "predefined"),
+    (juniper.EXT_IMPLICIT, "implicit"),
+    (juniper.EXT_UNRESOLVED, "unresolved"),
+    (juniper.EXT_REFERENCED, "inherited"),
 )
 _SHARED: tuple[tuple[str, object], ...] = ((paloalto.EXT_SCOPE, paloalto.SHARED),)
 # Extensions signalant que les services du NIR ne sont qu'une approximation.
 _APPROXIMATE_SERVICES: frozenset[str] = frozenset(
-    {paloalto.EXT_SERVICE, checkpoint.EXT_APPROXIMATED, cisco.EXT_APPROXIMATED}
+    {
+        paloalto.EXT_SERVICE,
+        checkpoint.EXT_APPROXIMATED,
+        cisco.EXT_APPROXIMATED,
+        juniper.EXT_APPROXIMATED,
+    }
 )
 # Faits d'administration que le parseur ne renseigne pas encore : une liste vide dans le NIR n'y
 # signifie pas « absent de la configuration », le fait vaut donc « inconnu ».
 # Accès d'administration ne portant que les services d'interface (contextes secondaires) : les
 # paramètres globaux (NTP, SNMP, comptes…) sont dans le premier contexte.
-_SERVICES_ONLY: frozenset[str] = frozenset({paloalto.EXT_SERVICES_ONLY, fortinet.EXT_SERVICES_ONLY})
+_SERVICES_ONLY: frozenset[str] = frozenset(
+    {paloalto.EXT_SERVICES_ONLY, fortinet.EXT_SERVICES_ONLY, juniper.EXT_SERVICES_ONLY}
+)
 GLOBAL_ADMIN_FACTS: frozenset[str] = frozenset(
     {
         "ntp_count",

@@ -1,0 +1,130 @@
+set version 21.4R3.15
+set system host-name fw-srx-01
+set system root-authentication encrypted-password "$6$NotAReal$RootHashForTestsOnly"
+set system login message "Acces reserve\nToute connexion est journalisee"
+set system login class operateurs idle-timeout 15
+set system login class operateurs permissions view
+set system login user exploitation uid 2001
+set system login user exploitation class operateurs
+set system login user exploitation authentication encrypted-password "$6$NotAReal$OperatorHashForTests"
+set system services ssh root-login deny
+set system services netconf ssh
+set system services web-management https system-generated-certificate
+set system ntp server 192.0.2.250
+set system syslog host 192.0.2.251 any notice
+set system syslog file messages any info
+set system radius-server 192.0.2.252 secret "$9$NotARealRadiusSecret"
+set security ike policy ike-siege pre-shared-key ascii-text "$9$NotARealPreSharedKey"
+set security address-book global address srv-web 192.0.2.10/32
+set security address-book global address srv-web description "Serveur web public"
+set security address-book global address lan-utilisateurs 198.51.100.0/25
+set security address-book global address plage-impression range-address 198.51.100.200 to 198.51.100.210
+set security address-book global address mises-a-jour dns-name updates.example.com
+set security address-book global address reseau-v6 2001:db8:10::/64
+set security address-book global address-set serveurs address srv-web
+set security address-book global address-set serveurs address-set imprimantes
+set security address-book global address-set imprimantes address plage-impression
+set security address-book partenaires address srv-web 203.0.113.80/32
+set security address-book partenaires attach zone untrust
+set security screen ids-option protection-internet icmp ping-death
+set security nat source pool sortie address 203.0.113.20/32 to 203.0.113.21/32
+set security nat source rule-set vers-internet from zone trust
+set security nat source rule-set vers-internet to zone untrust
+set security nat source rule-set vers-internet rule exempter match source-address 198.51.100.0/25
+set security nat source rule-set vers-internet rule exempter match destination-address 203.0.113.128/25
+set security nat source rule-set vers-internet rule exempter then source-nat off
+set security nat source rule-set vers-internet rule navigation match source-address 198.51.100.0/25
+set security nat source rule-set vers-internet rule navigation then source-nat pool sortie
+set security nat source rule-set vers-internet rule reste match source-address 0.0.0.0/0
+set security nat source rule-set vers-internet rule reste then source-nat interface
+set security nat destination pool web-interne address 192.0.2.10/32
+set security nat destination pool web-interne address port 8443
+set security nat destination rule-set depuis-internet from zone untrust
+set security nat destination rule-set depuis-internet rule publier-web match destination-address 203.0.113.10/32
+set security nat destination rule-set depuis-internet rule publier-web match destination-port 443
+set security nat destination rule-set depuis-internet rule publier-web match protocol tcp
+set security nat destination rule-set depuis-internet rule publier-web then destination-nat pool web-interne
+set security nat static rule-set statique from zone untrust
+set security nat static rule-set statique rule messagerie match destination-address 203.0.113.25/32
+set security nat static rule-set statique rule messagerie then static-nat prefix 192.0.2.25/32
+set security policies from-zone trust to-zone untrust policy navigation description "Navigation des utilisateurs"
+set security policies from-zone trust to-zone untrust policy navigation match source-address lan-utilisateurs
+set security policies from-zone trust to-zone untrust policy navigation match destination-address any
+set security policies from-zone trust to-zone untrust policy navigation match application junos-http
+set security policies from-zone trust to-zone untrust policy navigation match application junos-https
+set security policies from-zone trust to-zone untrust policy navigation then permit application-services utm-policy filtrage-web
+set security policies from-zone trust to-zone untrust policy navigation then log session-close
+set security policies from-zone trust to-zone untrust policy dns match source-address lan-utilisateurs
+set security policies from-zone trust to-zone untrust policy dns match destination-address srv-web
+set security policies from-zone trust to-zone untrust policy dns match application dns
+set security policies from-zone trust to-zone untrust policy dns then permit
+set security policies from-zone trust to-zone untrust policy ancienne match source-address any
+set security policies from-zone trust to-zone untrust policy ancienne match destination-address any
+set security policies from-zone trust to-zone untrust policy ancienne match application any
+set security policies from-zone trust to-zone untrust policy ancienne then permit
+set security policies from-zone untrust to-zone dmz policy web-entrant match source-address any
+set security policies from-zone untrust to-zone dmz policy web-entrant match destination-address srv-web
+set security policies from-zone untrust to-zone dmz policy web-entrant match application appli-web
+set security policies from-zone untrust to-zone dmz policy web-entrant scheduler-name heures-ouvrees
+set security policies from-zone untrust to-zone dmz policy web-entrant then permit application-services idp-policy ips-dmz
+set security policies from-zone untrust to-zone dmz policy web-entrant then log session-init
+set security policies from-zone untrust to-zone dmz policy web-entrant then log session-close
+set security policies from-zone untrust to-zone dmz policy web-entrant then count
+set security policies from-zone trust to-zone junos-host policy administration match source-address any
+set security policies from-zone trust to-zone junos-host policy administration match destination-address any
+set security policies from-zone trust to-zone junos-host policy administration match application junos-ssh
+set security policies from-zone trust to-zone junos-host policy administration then permit
+set security policies global policy hors-imprimantes match source-address imprimantes
+set security policies global policy hors-imprimantes match destination-address serveurs
+set security policies global policy hors-imprimantes match destination-address-excluded
+set security policies global policy hors-imprimantes match application any
+set security policies global policy hors-imprimantes match from-zone trust
+set security policies global policy hors-imprimantes match from-zone dmz
+set security policies global policy hors-imprimantes match to-zone untrust
+set security policies global policy hors-imprimantes then reject
+set security policies global policy rejet-final match source-address any
+set security policies global policy rejet-final match destination-address any
+set security policies global policy rejet-final match application any
+set security policies global policy rejet-final then deny
+set security policies global policy rejet-final then log session-init
+set security policies default-policy deny-all
+set security policies policy-rematch
+set security zones security-zone trust interfaces ge-0/0/1.0 host-inbound-traffic system-services ssh
+set security zones security-zone trust interfaces ge-0/0/1.0 host-inbound-traffic system-services https
+set security zones security-zone trust interfaces ge-0/0/1.0 host-inbound-traffic system-services ping
+set security zones security-zone trust interfaces ge-0/0/1.0 host-inbound-traffic system-services telnet
+set security zones security-zone untrust screen protection-internet
+set security zones security-zone untrust host-inbound-traffic system-services ike
+set security zones security-zone untrust interfaces ge-0/0/0.0
+set security zones security-zone dmz tcp-rst
+set security zones security-zone dmz interfaces ge-0/0/2.10
+set interfaces ge-0/0/0 description "Acces Internet"
+set interfaces ge-0/0/0 unit 0 family inet address 203.0.113.2/24
+set interfaces ge-0/0/1 unit 0 description "Reseau interne"
+set interfaces ge-0/0/1 unit 0 family inet address 198.51.100.1/24
+set interfaces ge-0/0/1 unit 0 family inet6 address 2001:db8:10::1/64
+set interfaces ge-0/0/2 vlan-tagging
+set interfaces ge-0/0/2 unit 10 vlan-id 10
+set interfaces ge-0/0/2 unit 10 family inet address 192.0.2.1/25
+set interfaces fxp0 unit 0 family inet address 192.0.2.200/26
+set snmp community "NotARealCommunity" authorization read-only
+set snmp trap-group supervision targets 192.0.2.253
+set routing-options static route 0.0.0.0/0 next-hop 203.0.113.1
+set routing-options static route 0.0.0.0/0 preference 10
+set routing-options static route 198.51.100.128/25 next-hop st0.0
+set routing-options static route 192.0.2.128/26 discard
+set applications application appli-web term t1 protocol tcp
+set applications application appli-web term t1 destination-port 8080-8090
+set applications application appli-web term t2 protocol tcp
+set applications application appli-web term t2 destination-port 8443
+set applications application sonde protocol icmp
+set applications application sonde icmp-type echo-request
+set applications application ntp-interne protocol udp
+set applications application ntp-interne source-port 123
+set applications application ntp-interne destination-port 123
+set applications application ntp-interne inactivity-timeout 60
+set applications application-set dns application junos-dns-udp
+set applications application-set dns application junos-dns-tcp
+set schedulers scheduler heures-ouvrees daily start-time 08:00:00 stop-time 19:00:00
+set schedulers scheduler heures-ouvrees sunday exclude
+deactivate security policies from-zone trust to-zone untrust policy ancienne
