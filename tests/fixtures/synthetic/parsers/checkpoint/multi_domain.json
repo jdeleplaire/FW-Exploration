@@ -1,0 +1,716 @@
+{
+ "packages": [
+  {
+   "uid": "69693fcc-9dfe-5810-9223-a0b99deb6318",
+   "name": "Standard",
+   "type": "package",
+   "domain": {
+    "uid": "49e77adc-f1cf-55ca-812f-ce548d681bd1",
+    "name": "Domaine-A",
+    "domain-type": "domain"
+   },
+   "access-layers": [
+    {
+     "uid": "39e2fc90-0b40-55bb-8b5b-16d54c9ee446",
+     "name": "Global Network",
+     "type": "access-layer",
+     "domain": {
+      "uid": "5842b964-2c3f-5e72-9a05-be00aa4efd6b",
+      "name": "Global",
+      "domain-type": "global domain"
+     }
+    },
+    {
+     "uid": "bc7809d8-e394-5611-9232-9f953cf3c14c",
+     "name": "A Network",
+     "type": "access-layer",
+     "domain": {
+      "uid": "49e77adc-f1cf-55ca-812f-ce548d681bd1",
+      "name": "Domaine-A",
+      "domain-type": "domain"
+     }
+    }
+   ],
+   "installation-targets": "all"
+  },
+  {
+   "uid": "810279de-d14d-5f4f-9a31-977200c9f047",
+   "name": "Standard",
+   "type": "package",
+   "domain": {
+    "uid": "445f12ed-1a9d-5d01-8875-8ba50325a005",
+    "name": "Domaine-B",
+    "domain-type": "domain"
+   },
+   "access-layers": [
+    {
+     "uid": "39e2fc90-0b40-55bb-8b5b-16d54c9ee446",
+     "name": "Global Network",
+     "type": "access-layer",
+     "domain": {
+      "uid": "5842b964-2c3f-5e72-9a05-be00aa4efd6b",
+      "name": "Global",
+      "domain-type": "global domain"
+     }
+    },
+    {
+     "uid": "71044705-8a14-5d69-80d8-a6fe56978f6c",
+     "name": "B Network",
+     "type": "access-layer",
+     "domain": {
+      "uid": "445f12ed-1a9d-5d01-8875-8ba50325a005",
+      "name": "Domaine-B",
+      "domain-type": "domain"
+     }
+    }
+   ],
+   "installation-targets": [
+    "018bd893-155f-5522-9d6d-2aa2360e77d0",
+    "a736f14d-b454-5521-adad-64370a16cf92"
+   ]
+  },
+  {
+   "uid": "a7b4e8b5-6557-5046-bdcc-2497a5e02975",
+   "name": "Reserve",
+   "type": "package",
+   "domain": {
+    "uid": "445f12ed-1a9d-5d01-8875-8ba50325a005",
+    "name": "Domaine-B",
+    "domain-type": "domain"
+   },
+   "access-layers": [
+    {
+     "uid": "71044705-8a14-5d69-80d8-a6fe56978f6c",
+     "name": "B Network",
+     "type": "access-layer",
+     "domain": {
+      "uid": "445f12ed-1a9d-5d01-8875-8ba50325a005",
+      "name": "Domaine-B",
+      "domain-type": "domain"
+     }
+    }
+   ],
+   "installation-targets": []
+  }
+ ],
+ "access-rulebases": [
+  {
+   "uid": "39e2fc90-0b40-55bb-8b5b-16d54c9ee446",
+   "name": "Global Network",
+   "domain": {
+    "uid": "5842b964-2c3f-5e72-9a05-be00aa4efd6b",
+    "name": "Global",
+    "domain-type": "global domain"
+   },
+   "implicit-cleanup-action": "drop",
+   "rulebase": [
+    {
+     "uid": "bd04610d-dc94-5eee-81ec-7983df9bfa64",
+     "type": "access-rule",
+     "domain": {
+      "uid": "5842b964-2c3f-5e72-9a05-be00aa4efd6b",
+      "name": "Global",
+      "domain-type": "global domain"
+     },
+     "rule-number": 1,
+     "enabled": true,
+     "comments": "",
+     "source": [
+      "1074da97-cb96-526e-95a2-53958231f86c"
+     ],
+     "source-negate": false,
+     "destination": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "destination-negate": false,
+     "service": [
+      "6206a31d-2b8c-5fb0-9f58-f5d9bd096ea9"
+     ],
+     "service-negate": false,
+     "vpn": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content-direction": "any",
+     "content-negate": false,
+     "time": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "install-on": [
+      "9efffdf0-39a3-5b43-8787-d803aa0981be"
+     ],
+     "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+     "action-settings": {},
+     "track": {
+      "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+      "per-session": false,
+      "per-connection": true,
+      "accounting": false,
+      "alert": "none"
+     },
+     "custom-fields": {
+      "field-1": "",
+      "field-2": "",
+      "field-3": ""
+     },
+     "meta-info": {
+      "creator": "admin"
+     },
+     "name": "Supervision"
+    },
+    {
+     "uid": "dd68e33f-de25-58c2-b5b7-94e0219b17fa",
+     "name": "Placeholder for domain rules",
+     "type": "place-holder",
+     "domain": {
+      "uid": "5842b964-2c3f-5e72-9a05-be00aa4efd6b",
+      "name": "Global",
+      "domain-type": "global domain"
+     }
+    },
+    {
+     "uid": "6d0f6c7e-ea15-5cd9-8c3b-d152fe806cc0",
+     "type": "access-rule",
+     "domain": {
+      "uid": "5842b964-2c3f-5e72-9a05-be00aa4efd6b",
+      "name": "Global",
+      "domain-type": "global domain"
+     },
+     "rule-number": 3,
+     "enabled": true,
+     "comments": "",
+     "source": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "source-negate": false,
+     "destination": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "destination-negate": false,
+     "service": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "service-negate": false,
+     "vpn": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content-direction": "any",
+     "content-negate": false,
+     "time": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "install-on": [
+      "9efffdf0-39a3-5b43-8787-d803aa0981be"
+     ],
+     "action": "cbb2b777-ed5d-5605-9886-4f36fc9834c2",
+     "action-settings": {},
+     "track": {
+      "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+      "per-session": false,
+      "per-connection": true,
+      "accounting": false,
+      "alert": "none"
+     },
+     "custom-fields": {
+      "field-1": "",
+      "field-2": "",
+      "field-3": ""
+     },
+     "meta-info": {
+      "creator": "admin"
+     },
+     "name": "Refus global"
+    }
+   ],
+   "from": 1,
+   "to": 3,
+   "total": 3
+  },
+  {
+   "uid": "bc7809d8-e394-5611-9232-9f953cf3c14c",
+   "name": "A Network",
+   "domain": {
+    "uid": "49e77adc-f1cf-55ca-812f-ce548d681bd1",
+    "name": "Domaine-A",
+    "domain-type": "domain"
+   },
+   "rulebase": [
+    {
+     "uid": "8df2caf5-a5e8-5d32-b01e-aad069a17083",
+     "type": "access-rule",
+     "domain": {
+      "uid": "49e77adc-f1cf-55ca-812f-ce548d681bd1",
+      "name": "Domaine-A",
+      "domain-type": "domain"
+     },
+     "rule-number": 1,
+     "enabled": true,
+     "comments": "",
+     "source": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "source-negate": false,
+     "destination": [
+      "0235cf2e-8e9a-5923-94f7-b3d55ce646ca"
+     ],
+     "destination-negate": false,
+     "service": [
+      "6206a31d-2b8c-5fb0-9f58-f5d9bd096ea9"
+     ],
+     "service-negate": false,
+     "vpn": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content-direction": "any",
+     "content-negate": false,
+     "time": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "install-on": [
+      "9efffdf0-39a3-5b43-8787-d803aa0981be"
+     ],
+     "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+     "action-settings": {},
+     "track": {
+      "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+      "per-session": false,
+      "per-connection": true,
+      "accounting": false,
+      "alert": "none"
+     },
+     "custom-fields": {
+      "field-1": "",
+      "field-2": "",
+      "field-3": ""
+     },
+     "meta-info": {
+      "creator": "admin"
+     },
+     "name": "Application A"
+    },
+    {
+     "uid": "88257058-ec21-52a7-ae32-bc1016fbee88",
+     "type": "access-rule",
+     "domain": {
+      "uid": "49e77adc-f1cf-55ca-812f-ce548d681bd1",
+      "name": "Domaine-A",
+      "domain-type": "domain"
+     },
+     "rule-number": 2,
+     "enabled": false,
+     "comments": "",
+     "source": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "source-negate": false,
+     "destination": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "destination-negate": false,
+     "service": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "service-negate": false,
+     "vpn": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content-direction": "any",
+     "content-negate": false,
+     "time": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "install-on": [
+      "9efffdf0-39a3-5b43-8787-d803aa0981be"
+     ],
+     "action": "cbb2b777-ed5d-5605-9886-4f36fc9834c2",
+     "action-settings": {},
+     "track": {
+      "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+      "per-session": false,
+      "per-connection": true,
+      "accounting": false,
+      "alert": "none"
+     },
+     "custom-fields": {
+      "field-1": "",
+      "field-2": "",
+      "field-3": ""
+     },
+     "meta-info": {
+      "creator": "admin"
+     },
+     "name": "Fin A"
+    }
+   ],
+   "from": 1,
+   "to": 2,
+   "total": 2
+  },
+  {
+   "uid": "71044705-8a14-5d69-80d8-a6fe56978f6c",
+   "name": "B Network",
+   "domain": {
+    "uid": "445f12ed-1a9d-5d01-8875-8ba50325a005",
+    "name": "Domaine-B",
+    "domain-type": "domain"
+   },
+   "rulebase": [
+    {
+     "uid": "94aca30d-ff80-5e2f-b60e-756bfbea6615",
+     "type": "access-rule",
+     "domain": {
+      "uid": "445f12ed-1a9d-5d01-8875-8ba50325a005",
+      "name": "Domaine-B",
+      "domain-type": "domain"
+     },
+     "rule-number": 1,
+     "enabled": true,
+     "comments": "",
+     "source": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "source-negate": false,
+     "destination": [
+      "srv-app"
+     ],
+     "destination-negate": false,
+     "service": [
+      "https"
+     ],
+     "service-negate": false,
+     "vpn": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content-direction": "any",
+     "content-negate": false,
+     "time": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "install-on": [
+      "9efffdf0-39a3-5b43-8787-d803aa0981be"
+     ],
+     "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+     "action-settings": {},
+     "track": {
+      "type": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+      "per-session": false,
+      "per-connection": true,
+      "accounting": false,
+      "alert": "none"
+     },
+     "custom-fields": {
+      "field-1": "",
+      "field-2": "",
+      "field-3": ""
+     },
+     "meta-info": {
+      "creator": "admin"
+     },
+     "name": "Application B"
+    },
+    {
+     "uid": "8e9f19a1-21fb-58f7-88a8-c24c51e89384",
+     "type": "access-rule",
+     "domain": {
+      "uid": "445f12ed-1a9d-5d01-8875-8ba50325a005",
+      "name": "Domaine-B",
+      "domain-type": "domain"
+     },
+     "rule-number": 2,
+     "enabled": true,
+     "comments": "",
+     "source": [
+      "577ade2b-810f-5af7-ac2f-025fc1a44541"
+     ],
+     "source-negate": false,
+     "destination": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "destination-negate": false,
+     "service": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "service-negate": false,
+     "vpn": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "content-direction": "any",
+     "content-negate": false,
+     "time": [
+      "3dded79b-9403-5470-9675-1945cc0bdc48"
+     ],
+     "install-on": [
+      "9efffdf0-39a3-5b43-8787-d803aa0981be"
+     ],
+     "action": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+     "action-settings": {},
+     "track": {
+      "type": "524d5237-da5c-5a31-bc9f-eb0dc5351dac",
+      "per-session": false,
+      "per-connection": false,
+      "accounting": false,
+      "alert": "none"
+     },
+     "custom-fields": {
+      "field-1": "",
+      "field-2": "",
+      "field-3": ""
+     },
+     "meta-info": {
+      "creator": "admin"
+     },
+     "name": "Interne"
+    }
+   ],
+   "from": 1,
+   "to": 2,
+   "total": 2
+  }
+ ],
+ "nat-rulebases": [
+  {
+   "uid": "de6adef1-afc8-5261-a7fc-3ba6d0252ca6",
+   "rulebase": [
+    {
+     "uid": "cc6efe59-9825-5e8a-afe2-3eca755be9a6",
+     "name": "Règles manuelles",
+     "type": "nat-section",
+     "from": 1,
+     "to": 1,
+     "rulebase": []
+    },
+    {
+     "uid": "0f4e7837-5960-5c85-b083-e093032295f6",
+     "type": "nat-rule",
+     "rule-number": 1,
+     "enabled": true,
+     "method": "hide",
+     "auto-generated": false,
+     "original-source": "0235cf2e-8e9a-5923-94f7-b3d55ce646ca",
+     "original-destination": "3dded79b-9403-5470-9675-1945cc0bdc48",
+     "original-service": "3dded79b-9403-5470-9675-1945cc0bdc48",
+     "translated-source": "3400ddad-2b38-56cf-9be8-82094f72ecba",
+     "translated-destination": "c81db7a2-688a-5b84-9f04-a371aa6c7a82",
+     "translated-service": "c81db7a2-688a-5b84-9f04-a371aa6c7a82",
+     "install-on": [
+      "9efffdf0-39a3-5b43-8787-d803aa0981be"
+     ],
+     "comments": "",
+     "name": "Sortie A"
+    }
+   ],
+   "from": 1,
+   "to": 1,
+   "total": 1,
+   "package": "69693fcc-9dfe-5810-9223-a0b99deb6318"
+  }
+ ],
+ "objects": [
+  {
+   "uid": "3dded79b-9403-5470-9675-1945cc0bdc48",
+   "name": "Any",
+   "type": "CpmiAnyObject",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "7827a382-7a8b-53e2-bcb2-dbc6748901b1",
+   "name": "Accept",
+   "type": "RulebaseAction",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "cbb2b777-ed5d-5605-9886-4f36fc9834c2",
+   "name": "Drop",
+   "type": "RulebaseAction",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "796dc749-2069-5960-a979-4f0020e49233",
+   "name": "Reject",
+   "type": "RulebaseAction",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "a3c7c9b6-8f8e-5f94-be32-2c37cd855f10",
+   "name": "Apply Layer",
+   "type": "Global",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "e899a385-7bd4-589b-94b1-15636abb7ba3",
+   "name": "Ask",
+   "type": "RulebaseAction",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "83dc9fc6-dd63-5989-aab3-41d38cd8414d",
+   "name": "Log",
+   "type": "Track",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "524d5237-da5c-5a31-bc9f-eb0dc5351dac",
+   "name": "None",
+   "type": "Track",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "9efffdf0-39a3-5b43-8787-d803aa0981be",
+   "name": "Policy Targets",
+   "type": "Global",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "c81db7a2-688a-5b84-9f04-a371aa6c7a82",
+   "name": "Original",
+   "type": "Global",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   }
+  },
+  {
+   "uid": "1074da97-cb96-526e-95a2-53958231f86c",
+   "name": "g-supervision",
+   "type": "host",
+   "domain": {
+    "uid": "5842b964-2c3f-5e72-9a05-be00aa4efd6b",
+    "name": "Global",
+    "domain-type": "global domain"
+   },
+   "ipv4-address": "192.0.2.200"
+  },
+  {
+   "uid": "0235cf2e-8e9a-5923-94f7-b3d55ce646ca",
+   "name": "srv-app",
+   "type": "host",
+   "domain": {
+    "uid": "49e77adc-f1cf-55ca-812f-ce548d681bd1",
+    "name": "Domaine-A",
+    "domain-type": "domain"
+   },
+   "ipv4-address": "192.0.2.31"
+  },
+  {
+   "uid": "577ade2b-810f-5af7-ac2f-025fc1a44541",
+   "name": "srv-app",
+   "type": "host",
+   "domain": {
+    "uid": "445f12ed-1a9d-5d01-8875-8ba50325a005",
+    "name": "Domaine-B",
+    "domain-type": "domain"
+   },
+   "ipv4-address": "192.0.2.41"
+  },
+  {
+   "uid": "3400ddad-2b38-56cf-9be8-82094f72ecba",
+   "name": "gw-a",
+   "type": "CpmiGatewayCluster",
+   "domain": {
+    "uid": "49e77adc-f1cf-55ca-812f-ce548d681bd1",
+    "name": "Domaine-A",
+    "domain-type": "domain"
+   },
+   "ipv4-address": "203.0.113.21"
+  },
+  {
+   "uid": "018bd893-155f-5522-9d6d-2aa2360e77d0",
+   "name": "gw-b",
+   "type": "simple-gateway",
+   "domain": {
+    "uid": "445f12ed-1a9d-5d01-8875-8ba50325a005",
+    "name": "Domaine-B",
+    "domain-type": "domain"
+   },
+   "ipv4-address": "203.0.113.22"
+  },
+  {
+   "uid": "a736f14d-b454-5521-adad-64370a16cf92",
+   "name": "vs-b",
+   "type": "CpmiVsNetobj",
+   "domain": {
+    "uid": "445f12ed-1a9d-5d01-8875-8ba50325a005",
+    "name": "Domaine-B",
+    "domain-type": "domain"
+   },
+   "ipv4-address": "203.0.113.23"
+  },
+  {
+   "uid": "6206a31d-2b8c-5fb0-9f58-f5d9bd096ea9",
+   "name": "https",
+   "type": "service-tcp",
+   "domain": {
+    "uid": "90ac4763-0282-5252-b973-450c6eba8b78",
+    "name": "Check Point Data",
+    "domain-type": "data domain"
+   },
+   "port": "443",
+   "keep-connections-open-after-policy-installation": false
+  },
+  {
+   "uid": "d5159a42-7542-5c64-8b09-2bffd8211676",
+   "name": "srv-libre",
+   "type": "host",
+   "domain": {
+    "uid": "49e77adc-f1cf-55ca-812f-ce548d681bd1",
+    "name": "Domaine-A",
+    "domain-type": "domain"
+   },
+   "ipv4-address": "192.0.2.99"
+  }
+ ]
+}

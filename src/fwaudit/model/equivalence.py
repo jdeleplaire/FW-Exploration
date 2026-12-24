@@ -61,7 +61,10 @@ def _normalize(value: Any, key: str, canonical: dict[str, str]) -> Any:
 
 def _normalize_dict(value: dict[str, Any], canonical: dict[str, str]) -> dict[str, Any]:
     result = {
-        key: _normalize(item, key, canonical) for key, item in value.items() if key != "source_ref"
+        # Clés triées : le tri des listes, par ``repr``, ne doit pas dépendre de leur ordre.
+        key: _normalize(item, key, canonical)
+        for key, item in sorted(value.items())
+        if key != "source_ref"
     }
     ident = value.get("id")
     if isinstance(ident, str) and ident in canonical:

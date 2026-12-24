@@ -18,7 +18,7 @@ def condition(match: dict[str, Any], subject: str = "security_rule") -> dict[str
 
 def test_shipped_packs_are_valid() -> None:
     packs = load_packs(RULES)
-    assert [p.manifest.id for p in packs] == ["anssi", "paloalto"]
+    assert [p.manifest.id for p in packs] == ["anssi", "checkpoint", "fortinet", "paloalto"]
     for pack in packs:
         assert pack.rules, pack.manifest.id
         assert [r.id for r in pack.rules] == sorted(r.id for r in pack.rules)

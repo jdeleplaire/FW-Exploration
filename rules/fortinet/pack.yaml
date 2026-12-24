@@ -1,0 +1,11 @@
+# Pack de règles Fortinet (phase 5.2). Références à vérifier : chaque règle porte
+# reference_a_verifier: true.
+id: fortinet
+title: Bonnes pratiques Fortinet — politique de sécurité et administration FortiOS
+version: 1.0.0
+referential: fortinet
+nir: [1]
+description: >-
+  Contrôles propres à FortiOS, dérivés de la documentation publique de Fortinet (guide de
+  durcissement et guide d'administration FortiOS). Aucun contenu n'est recopié : chaque règle
+  cite sa source.

@@ -1,0 +1,11 @@
+# Pack de règles Check Point (phase 5.3). Références à vérifier : chaque règle porte
+# reference_a_verifier: true.
+id: checkpoint
+title: Bonnes pratiques Check Point — politique de sécurité et administration Gaia
+version: 1.0.0
+referential: checkpoint
+nir: [1]
+description: >-
+  Contrôles propres à Check Point, dérivés de la documentation publique de l'éditeur (guides
+  d'administration Security Management et Gaia). Aucun contenu n'est recopié : chaque règle cite
+  sa source.

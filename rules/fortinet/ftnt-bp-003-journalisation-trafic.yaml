@@ -1,0 +1,25 @@
+id: FTNT-BP-003
+title: Trafic autorisé non journalisé en totalité
+description: >-
+  Avec « logtraffic » à « disable » ou « utm » (valeur par défaut), seules les sessions
+  déclenchant un événement de sécurité sont journalisées : les flux autorisés ordinaires ne
+  laissent pas de trace exploitable lors d'une investigation.
+referential: fortinet
+reference:
+  document: "FortiOS Administration Guide — Log settings and targets"
+  version: "FortiOS 7.4"
+  section: "Logging all sessions in firewall policies"
+reference_a_verifier: true
+severity: low
+vendors: [fortinet]
+condition:
+  subject: security_rule
+  match:
+    all:
+      - {fact: enabled, is: true}
+      - {fact: action, eq: allow}
+      - {fact: log_at_end, is: false}
+message: "La politique « {name} » ne journalise pas toutes les sessions autorisées."
+remediation:
+  generic: Journaliser toutes les sessions autorisées.
+  fortinet: Régler « set logtraffic all » dans la politique.

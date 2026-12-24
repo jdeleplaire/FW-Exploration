@@ -4,10 +4,18 @@ from __future__ import annotations
 
 from fwaudit.core.errors import ValidationError
 from fwaudit.parsers.base import Parser
+from fwaudit.parsers.checkpoint import CheckpointParser, GaiaParser
+from fwaudit.parsers.fortinet import FortiosParser
 from fwaudit.parsers.paloalto import PanosParser
 from fwaudit.parsers.panorama import PanoramaParser
 
-PARSERS: tuple[Parser, ...] = (PanoramaParser(), PanosParser())
+PARSERS: tuple[Parser, ...] = (
+    PanoramaParser(),
+    PanosParser(),
+    FortiosParser(),
+    CheckpointParser(),
+    GaiaParser(),
+)
 
 
 def detect_parser(data: bytes) -> Parser:

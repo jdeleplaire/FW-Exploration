@@ -20,7 +20,7 @@ from fwaudit.model.base import Vendor
 from fwaudit.model.document import NirDocument
 from fwaudit.model.policy import AdminAccess, Context, Device
 from fwaudit.model.report import ConversionReport, Severity
-from fwaudit.renderers.base import RenderResult
+from fwaudit.renderers.base import RenderResult, layered_policy_issues
 from fwaudit.renderers.paloalto import admin, network, objects, policy
 from fwaudit.renderers.paloalto.tree import Names, RenderState, child, ensure_steps, path
 from fwaudit.vendors.paloalto import (
@@ -148,6 +148,7 @@ def _render_vsys(container: Element, ctx: Context, state: RenderState) -> None:
         if objects.renderable(zone):
             network.render_zone(vsys, zone, names)
     objects.render_objects(vsys, ctx, names, state, shared=False)
+    state.issues.extend(layered_policy_issues(ctx))
     profile_types = {p.id: p.profile_type for p in ctx.security_profiles}
     for rulebase in ctx.rulebases:
         rules = path(vsys, "rulebase", "security", "rules") if rulebase.rules else None

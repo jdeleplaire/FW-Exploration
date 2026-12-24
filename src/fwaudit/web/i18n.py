@@ -90,8 +90,11 @@ CATALOG: dict[str, dict[str, str]] = {
         "imports.file": "Fichier",
         "imports.max": "maximum",
         "imports.help": (
-            "Format détecté d'après le contenu (PAN-OS en phase 3). Le fichier est chiffré, puis "
-            "analysé dans un processus isolé ; l'original n'est jamais restitué."
+            "Format détecté d'après le contenu : PAN-OS, export Panorama, sauvegarde FortiOS "
+            "(FortiGate, ou révision téléchargée depuis FortiManager), politique "
+            "Check Point (archive ou JSON de la Management API) et système Gaia (show "
+            "configuration). Le fichier est chiffré, puis analysé dans un processus "
+            "isolé ; l'original n'est jamais restitué."
         ),
         "imports.submit": "Importer",
         "imports.when": "Date (UTC)",

@@ -1,0 +1,27 @@
+id: CP-BP-002
+title: Action implicite de fin de couche « Accept »
+description: >-
+  Le trafic qui ne correspond à aucune règle de la première couche ordonnée est accepté. Seule
+  une couche complémentaire (contrôle applicatif) peut se terminer par une acceptation, puisque
+  le trafic y a déjà été filtré par la première.
+referential: checkpoint
+reference:
+  document: "Security Management Administration Guide"
+  version: "R81.20"
+  section: "Creating an Access Control Policy — Implicit Cleanup Rule"
+reference_a_verifier: true
+severity: high
+vendors: [checkpoint]
+vendor_specific: true
+condition:
+  subject: rulebase
+  match:
+    all:
+      - {fact: implicit_action, eq: allow}
+      - not: {fact: extensions, has_key: checkpoint.complementary_layer}
+message: "La couche « {name} » ({context}) accepte le trafic qu'aucune règle ne retient."
+remediation:
+  generic: Refuser par défaut tout trafic non explicitement autorisé.
+  checkpoint: >-
+    Dans les propriétés de la couche (Advanced › Implicit Cleanup Action), choisir « Drop », et
+    terminer la couche par une règle de nettoyage explicite et journalisée.

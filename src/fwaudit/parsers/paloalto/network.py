@@ -194,14 +194,21 @@ def read_management_profiles(device: Element) -> dict[str, tuple[str, ...]]:
 
 
 def parse_routes(state: ParseState, device: Element, model: NetworkModel, device_id: str) -> None:
-    """Routes statiques IPv4 et IPv6 de chaque routeur virtuel."""
+    """Routes statiques IPv4 et IPv6 de chaque routeur virtuel.
+
+    Un routeur virtuel dont aucune route n'est lue redevient un bloc non analysé : le renderer
+    ne recrée un routeur qu'à partir de ses routes, il disparaîtrait sinon sans être signalé.
+    """
     walker = state.walker
     for router in walker.entries(walker.path(device, "network"), "virtual-router"):
+        count = len(model.routes)
         table = walker.child(router, "routing-table")
         for family, hop_tag in (("ip", "ip-address"), ("ipv6", "ipv6-address")):
             container = walker.path(table, family) if table is not None else None
             for entry in walker.entries(container, "static-route", attributes=True):
                 _route(state, model, entry, (device_id, router.get("name", ""), family, hop_tag))
+        if len(model.routes) == count:
+            walker.release(router)
 
 
 def _route(
