@@ -58,6 +58,9 @@ ignore:
   # ADR-0011, expire le 2027-01-18 : High, aucun correctif (won't fix).
   - vulnerability: CVE-2026-95619
     package: {name: libgcc-s1, version: "14.2.0-19", type: deb}
+  # ADR-0011, expire le 2027-01-18 : High, aucun correctif (won't fix) ; analyse dans l'amendement 1.
+  - vulnerability: CVE-2026-120664
+    package: {name: libssl3t64, version: "3.5.10-1~deb13u1", type: deb}
   # ADR-0011, expire le 2027-01-18 : Medium, aucun correctif (won't fix).
   - vulnerability: CVE-2026-121481
     package: {name: libssl3t64, version: "3.5.10-1~deb13u1", type: deb}
