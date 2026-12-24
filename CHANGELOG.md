@@ -132,6 +132,20 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
     FortiOS pour les couches complémentaires et les règles approchées ;
   - pack d'audit `rules/checkpoint` 1.0.0 (trois règles, `reference_a_verifier: true`) ;
   - guide « Importer l'export d'une console centrale » : section Check Point.
+- Phase 5.4 — Cisco : ASA, FTD et FMC (ADR-0018, proposé) :
+  - parseur de `show running-config` (`cisco.asa`) : ASA simple ou multi-contexte, et FTD ; objets,
+    access-lists d'interface et globale, NAT, routes, administration ; une entrée non comprise est
+    conservée à sa place et bloquante, jamais élargie ;
+  - parseur des politiques FMC (`cisco.fmc`) : réponses JSON de l'API REST enregistrées dans un
+    fichier ou une archive ; politique effective par pare-feu (héritage, action par défaut), NAT ;
+    lecture seule ;
+  - renderer ASA : lignes d'origine réécrites à l'identique tant que rien n'a changé ; aller-retour
+    équivalent et stable, y compris sous altérations aléatoires ;
+  - conversion : vers l'ASA, une autorisation qui perdrait un critère est écrite inactive ; depuis
+    Cisco, points bloquants pour les adresses traduites, les flux permis par niveau de sécurité et
+    les access-lists sortantes ;
+  - pack d'audit `rules/cisco` 1.0.0 (quatre règles, `reference_a_verifier: true`) ;
+  - guide « Importer l'export d'une console centrale » : section Cisco.
 - Guide de déploiement en lab : procédure de mise à jour (§ 6), en Docker Compose et en systemd, avec
   sauvegarde préalable, contrôles et retour arrière.
 - Guide de déploiement en lab : désinstallation et remise à zéro (§ 7), en Docker Compose et en
@@ -141,6 +155,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 - Périmètre v1 : Panorama y entre (prévu en v1.1), à la demande du responsable du projet.
 - Périmètre v1 : FortiManager couvert par import de la révision de chaque équipement géré.
 - Périmètre v1 : serveur Check Point multi-domaine couvert (phase 5.3).
+- Périmètre v1 : FTD et FMC couverts (phase 5.4).
+- Lecture bornée d'archive déplacée de `parsers/checkpoint` vers `parsers/archive.py` (commune à
+  Check Point et au FMC).
 - Audit : une règle dont les services ne sont qu'approchés n'est plus tenue pour un rejet final.
 - Constante `paloalto.services_only` déplacée dans `vendors/paloalto.py` (partagée avec l'audit).
 - Tests d'intégration : fixtures `tree` et `client` mutualisées dans `conftest.py`.
@@ -161,6 +178,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 - Hook anti-données réelles : détection des adresses IPv6 hors plage de documentation.
 
 ### Corrigé
+- Renderer FortiOS : un document sans administration produisait une sauvegarde que l'import ne reconnaissait plus.
+- Parseur Check Point : un objet placé à côté de « Any » dans une colonne était tenu pour cité, marque perdue à l'aller-retour. Trouvé par les tests de mutation.
 - Équivalence NIR : le tri des listes d'extensions dépendait de l'ordre des clés, ce qui pouvait déclarer différents deux documents identiques.
 - Parseur PAN-OS : un routeur virtuel sans route lue disparaissait sans être signalé (et son doublon à l'aller-retour) ; il est désormais conservé comme bloc non analysé. Trouvé par les tests de mutation.
 - Guide de déploiement en lab : sauvegarde par `docker compose exec` sans l'option `-T`, qui pouvait corrompre le fichier binaire produit par `pg_dump`.

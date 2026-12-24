@@ -51,6 +51,8 @@ NOT_EVALUABLE_ON_PANOS = {"ANSSI-FLT-008", "ANSSI-ADM-004", "ANSSI-LOG-001"}
 
 # Vérifiées par les tests propres à Check Point, en fin de fichier.
 CHECKPOINT_RULES = {"CP-BP-001", "CP-BP-002", "CP-BP-003"}
+# Vérifiées par les tests propres à Cisco, en fin de fichier.
+CISCO_RULES = {"CSCO-BP-001", "CSCO-BP-002", "CSCO-BP-003", "CSCO-BP-004"}
 
 
 def findings(document: NirDocument, packs: list[RulePack]) -> set[tuple[str, str]]:
@@ -67,7 +69,8 @@ def test_every_shipped_rule_is_exercised(packs: list[RulePack]) -> None:
     shipped = {r.id for p in packs for r in p.rules}
     exercised = {rule_id for rule_id, _ in EXPECTED_AUDIT_CASES}
     fortinet = {rule_id for rule_id, _, _ in EXPECTED_FORTIGATE if rule_id.startswith("FTNT-")}
-    assert shipped == exercised | NOT_EVALUABLE_ON_PANOS | fortinet | CHECKPOINT_RULES
+    others = fortinet | CHECKPOINT_RULES | CISCO_RULES
+    assert shipped == exercised | NOT_EVALUABLE_ON_PANOS | others
     assert not exercised & NOT_EVALUABLE_ON_PANOS
 
 
@@ -233,3 +236,47 @@ def test_checkpoint_implicit_accept(packs: list[RulePack]) -> None:
     changed = document.model_copy(update={"devices": (device,)})
     assert ("CP-BP-002", "Global Network") in findings(changed, packs)
     assert "CP-BP-002" not in {rule_id for rule_id, _ in findings(document, packs)}
+
+
+CISCO_FIXTURES = SYNTHETIC / "parsers" / "cisco"
+
+
+def test_asa_fixture(packs: list[RulePack]) -> None:
+    """Administration ouverte, délai trop long, et rejet final jugé sur la seule ACL globale."""
+    found = findings(parse_file(CISCO_FIXTURES / "asa.txt"), packs)
+    assert {
+        ("CSCO-BP-001", "default"),
+        ("CSCO-BP-003", "administration"),
+        ("ANSSI-ADM-001", "GigabitEthernet0/1"),
+        ("ANSSI-FLT-001", "inside_in #8"),
+        ("ANSSI-FLT-008", "inside_in #3"),
+    } <= found
+    # L'ACL globale suit celles des interfaces : elle seule doit finir par un rejet.
+    assert {name for rule, name in found if rule == "ANSSI-FLT-005"} == {"globale (global)"}
+    # Les objets cités par une commande conservée (VPN) ou développés dans une règle servent.
+    assert {name for rule, name in found if rule in {"ANSSI-FLT-011", "ANSSI-FLT-012"}} == {
+        "srv-ancien",
+        "lan-v6",
+    }
+
+
+def test_asa_contexts(packs: list[RulePack]) -> None:
+    """Niveau de sécurité sans access-list ; NTP réglé dans le contexte système."""
+    result = evaluate(parse_file(CISCO_FIXTURES / "multi_context.txt"), packs, now=NOW)
+    found = {(f.rule_id, f.context) for f in result.findings}
+    assert ("CSCO-BP-002", "client-a") in found
+    assert ("CSCO-BP-002", "client-b") not in found
+    assert "ANSSI-ADM-003" not in {rule_id for rule_id, _ in found}
+
+
+def test_fmc_default_action(packs: list[RulePack]) -> None:
+    document = parse_file(CISCO_FIXTURES / "fmc_export.json")
+    found = findings(document, packs)
+    assert "CSCO-BP-004" not in {rule_id for rule_id, _ in found}
+    # « Refus final journalisé » : le rejet explicite du parent termine la politique.
+    assert "ANSSI-FLT-005" not in {rule_id for rule_id, _ in found}
+    base = document.devices[0].contexts[0].rulebases[0]
+    changed = replace_context(
+        document, "default", rulebases=(base.model_copy(update={"implicit_action": Action.ALLOW}),)
+    )
+    assert ("CSCO-BP-004", "Agence") in findings(changed, packs)

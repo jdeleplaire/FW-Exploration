@@ -1,0 +1,23 @@
+id: CSCO-BP-002
+title: Trafic permis par le seul niveau de sécurité
+description: >-
+  Une interface n'a pas d'access-list entrante : l'ASA laisse passer toute connexion vers les
+  interfaces de niveau inférieur. Aucune règle ne le montre, et rien ne limite ces flux.
+referential: cisco
+reference:
+  document: "Cisco ASA Series Firewall CLI Configuration Guide"
+  version: "9.16"
+  section: "Access Rules — Implicit Permits"
+reference_a_verifier: true
+severity: medium
+vendors: [cisco]
+vendor_specific: true
+condition:
+  subject: context
+  match: {fact: extensions, has_key: cisco.implicit_permit}
+message: "Le contexte « {name} » laisse passer du trafic sans règle, par niveau de sécurité."
+remediation:
+  generic: Écrire des règles explicites pour les flux voulus et refuser le reste.
+  cisco: >-
+    Appliquer une access-list en entrée de chaque interface (« access-group … in interface … »),
+    ou une access-list globale, terminée par un refus journalisé.

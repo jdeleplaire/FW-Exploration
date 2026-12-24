@@ -256,6 +256,13 @@ def _damaged(changes: list[tuple[tuple[Any, ...], Any]]) -> Any:
     return value
 
 
+def test_any_beside_other_values_round_trips() -> None:
+    """« Any » mêlé à d'autres objets : ces derniers ne comptent pas comme cités."""
+    path = ("access-rulebases", 0, "rulebase", 2, "rulebase", 2, "service", 0)
+    first = parse(_damaged([(path, "Any")])).document
+    assert nir_equivalent(first, parse(render(first).text.encode()).document)
+
+
 @settings(deadline=None, max_examples=60, suppress_health_check=[HealthCheck.too_slow])
 @given(st.lists(st.tuples(st.sampled_from(PATHS), JUNK), min_size=1, max_size=4))
 def test_damaged_exports_round_trip(changes: list[tuple[tuple[Any, ...], Any]]) -> None:

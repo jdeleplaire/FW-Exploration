@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Any, Final
 
-from fwaudit.parsers.checkpoint.archive import JsonFile
+from fwaudit.parsers.archive import JsonFile
 from fwaudit.vendors.checkpoint import (
     ACCESS_TYPES,
     BLOCK_OTHER,

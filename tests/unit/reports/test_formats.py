@@ -30,8 +30,8 @@ def test_view(result: AuditResult) -> None:
         "Faible",
         "Information",
     ]
-    # 28 règles livrées, dont 6 propres à Fortinet et Check Point, non applicables à PAN-OS.
-    assert view.counts.total == 28 and view.counts.applicable == 22
+    # 32 règles livrées, dont 10 propres à Fortinet, Check Point et Cisco, non applicables à PAN-OS.
+    assert view.counts.total == 32 and view.counts.applicable == 22
     assert view.counts.with_findings == 19 and view.counts.errors == 0
     assert len(view.to_verify) == 22
     reference = result.findings[0].reference.model_copy(update={"section": None, "version": None})

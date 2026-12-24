@@ -1,0 +1,22 @@
+id: CSCO-BP-004
+title: Action par défaut de la politique d'accès autorisant le trafic
+description: >-
+  Le trafic qui ne correspond à aucune règle de la politique d'accès FMC est accepté (« Trust »,
+  « Network Discovery Only » ou « Intrusion Prevention »), même s'il est inspecté.
+referential: cisco
+reference:
+  document: "Cisco Secure Firewall Management Center Device Configuration Guide"
+  version: "7.4"
+  section: "Access Control Policies — Access Control Policy Default Action"
+reference_a_verifier: true
+severity: high
+vendors: [cisco]
+condition:
+  subject: rulebase
+  match: {fact: implicit_action, eq: allow}
+message: "La politique « {name} » accepte le trafic qu'aucune règle ne retient."
+remediation:
+  generic: Refuser par défaut tout trafic non explicitement autorisé.
+  cisco: >-
+    Dans la politique d'accès du FMC, choisir l'action par défaut « Access Control: Block All
+    Traffic » et activer sa journalisation, puis déployer.

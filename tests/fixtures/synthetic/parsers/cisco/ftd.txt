@@ -1,0 +1,52 @@
+> show running-config
+: Saved
+
+:
+: Serial Number: SYNTHETIC0002
+: Hardware:   FPR-1120, 13728 MB RAM, CPU Atom C3000 series 2200 MHz, 1 CPU (12 cores)
+:
+NGFW Version 7.4.1
+!
+hostname ftd-agence
+enable password ***** encrypted
+names
+!
+interface Ethernet1/1
+ nameif OUTSIDE
+ cts manual
+  propagate sgt preserve-untag
+  policy static sgt disabled trusted
+ security-level 0
+ ip address 203.0.113.20 255.255.255.0
+!
+interface Ethernet1/2
+ nameif INSIDE
+ security-level 0
+ ip address 192.0.2.1 255.255.255.0
+!
+object network Serveurs
+ subnet 192.0.2.64 255.255.255.192
+object network Partenaire
+ host 198.51.100.7
+object-group service Web_|A tcp
+ port-object eq https
+ port-object eq 8443
+access-list CSM_FW_ACL_ remark rule-id 268434432: PREFILTER POLICY: Tunnels
+access-list CSM_FW_ACL_ remark rule-id 268434432: RULE: Partenaire direct
+access-list CSM_FW_ACL_ advanced trust ip ifc OUTSIDE object Partenaire ifc INSIDE object Serveurs rule-id 268434432 event-log both
+access-list CSM_FW_ACL_ remark rule-id 268438530: ACCESS POLICY: Agence - Mandatory
+access-list CSM_FW_ACL_ remark rule-id 268438530: L7 RULE: Navigation
+access-list CSM_FW_ACL_ advanced permit tcp ifc INSIDE any ifc OUTSIDE any object-group Web_|A rule-id 268438530 event-log flow-end
+access-list CSM_FW_ACL_ advanced permit udp ifc INSIDE any ifc OUTSIDE any eq domain rule-id 268438530 event-log flow-end
+access-list CSM_FW_ACL_ remark rule-id 268434434: ACCESS POLICY: Agence - Default
+access-list CSM_FW_ACL_ remark rule-id 268434434: L4 RULE: DEFAULT ACTION RULE
+access-list CSM_FW_ACL_ advanced deny ip any any rule-id 268434434 event-log flow-start
+!
+no pager
+logging enable
+nat (INSIDE,OUTSIDE) after-auto source dynamic any interface
+access-group CSM_FW_ACL_ global
+route OUTSIDE 0.0.0.0 0.0.0.0 203.0.113.1 1
+ntp server 192.0.2.123
+ssh timeout 5
+: end

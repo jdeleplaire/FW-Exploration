@@ -14,9 +14,9 @@ from fwaudit.core.errors import ValidationError
 from fwaudit.model import secrets
 from fwaudit.model.base import Vendor
 from fwaudit.model.document import NirDocument
-from fwaudit.model.policy import Context, Device, UnparsedBlock
+from fwaudit.model.policy import AddressSpace, Context, Device, UnparsedBlock
 from fwaudit.model.report import ConversionReport, Severity
-from fwaudit.renderers.base import RenderResult
+from fwaudit.renderers.base import RenderResult, foreign_policy_issues
 from fwaudit.renderers.checkpoint import gaia
 from fwaudit.renderers.checkpoint.objects import ObjectWriter
 from fwaudit.renderers.checkpoint.policy import PolicyWriter
@@ -119,6 +119,7 @@ class DocumentWriter:
         """Contexte d'un autre constructeur : passerelle, paquet et couche créés pour lui."""
         name = device.name if len(device.contexts) == 1 else f"{device.name}-{context.name}"
         uid = derived_uid("package", context.id)
+        self.state.issues.extend(foreign_policy_issues(context, AddressSpace.PRE_NAT))
         layers = self.policy.access(context, writer)
         self.packages[uid] = {
             "uid": uid,

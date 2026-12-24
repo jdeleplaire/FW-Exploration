@@ -104,6 +104,9 @@ def _render_device(device: Device, state: RenderState) -> Node:
         admin.insert_sections(global_node, sections, "global")
     elif access is not None:
         admin.synthesize(global_node, access, hostname, state)
+    elif not vdom_mode and not root.header:
+        # Sans en-tête ni administration (politique FMC…), rien n'identifierait une sauvegarde.
+        new_config(root, "system global")
     containers: dict[str, Node] = {}
     network.render_interfaces(global_node, device.contexts, state)
     for context in device.contexts:

@@ -8,10 +8,15 @@ import tarfile
 import pytest
 
 from fwaudit.core.errors import ValidationError
-from fwaudit.parsers.checkpoint import archive as module
-from fwaudit.parsers.checkpoint.archive import is_archive, load
+from fwaudit.parsers import archive as module
+from fwaudit.parsers.archive import Bundle, is_archive
+from fwaudit.vendors.checkpoint import SECRET_KEYS
 
 from .helpers import KEY, archive
+
+
+def load(data: bytes, name: str, key: bytes) -> Bundle:
+    return module.load(data, name, key, SECRET_KEYS)
 
 
 def _single(info: tarfile.TarInfo) -> bytes:

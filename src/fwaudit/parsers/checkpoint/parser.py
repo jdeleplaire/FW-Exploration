@@ -25,11 +25,11 @@ from fwaudit.model.document import NirDocument
 from fwaudit.model.objects import Interface
 from fwaudit.model.policy import Context, Device, ImportMeta, UnparsedBlock
 from fwaudit.model.report import ConversionReport, Severity
+from fwaudit.parsers import archive
 from fwaudit.parsers.base import ParseRequest, ParseResult
-from fwaudit.parsers.checkpoint import archive
 from fwaudit.parsers.checkpoint.bag import Bag, Layer, Row, domain_of, kind_of
 from fwaudit.parsers.checkpoint.builder import ContextBuilder, ParseState
-from fwaudit.parsers.checkpoint.objects import ObjectConverter
+from fwaudit.parsers.checkpoint.objects import ObjectConverter, is_any
 from fwaudit.parsers.checkpoint.policy import PolicyBuilder, Usage, clean_rule, parent_entry
 from fwaudit.vendors.checkpoint import (
     ADDRESS_TYPES,
@@ -56,6 +56,7 @@ from fwaudit.vendors.checkpoint import (
     ROLE_MANAGEMENT,
     ROLE_PACKAGE,
     ROLE_TYPE,
+    SECRET_KEYS,
     SERVICE_PREFIX,
     TIME_TYPES,
     ZONE_TYPE,
@@ -94,7 +95,7 @@ class CheckpointParser:
         Raises:
             ValidationError: fichier illisible, piégé, ou sans politique ni objet.
         """
-        bundle = archive.load(request.data, request.filename, request.fingerprint_key)
+        bundle = archive.load(request.data, request.filename, request.fingerprint_key, SECRET_KEYS)
         bag = Bag()
         bag.fill(bundle.files)
         if not bag.layers and not bag.packages and not bag.objects:
@@ -346,7 +347,9 @@ class DocumentBuilder:
             if isinstance(value, dict):
                 pending.extend((item, domain) for item in value.values())
             elif isinstance(value, list):
-                pending.extend((item, domain) for item in value)
+                # « Any » rend sans effet les autres valeurs : elles ne comptent pas comme citées.
+                everything = [i for i in value if is_any(self.bag.resolve(i, domain), i)]
+                pending.extend((item, domain) for item in everything or value)
             elif isinstance(value, str):
                 target = self.bag.resolve(value, domain)
                 if target is not None and target["uid"] not in found:
