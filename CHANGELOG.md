@@ -132,7 +132,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
     FortiOS pour les couches complémentaires et les règles approchées ;
   - pack d'audit `rules/checkpoint` 1.0.0 (trois règles, `reference_a_verifier: true`) ;
   - guide « Importer l'export d'une console centrale » : section Check Point.
-- Phase 5.4 — Cisco : ASA, FTD et FMC (ADR-0018, proposé) :
+- Phase 5.4 — Cisco : ASA, FTD et FMC (ADR-0018) :
   - parseur de `show running-config` (`cisco.asa`) : ASA simple ou multi-contexte, et FTD ; objets,
     access-lists d'interface et globale, NAT, routes, administration ; une entrée non comprise est
     conservée à sa place et bloquante, jamais élargie ;

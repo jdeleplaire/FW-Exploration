@@ -1,6 +1,6 @@
 # ADR-0018 — Correspondance Cisco ↔ NIR (ASA, FTD, FMC)
 
-- **Statut :** proposé (validation demandée)
+- **Statut :** accepté (validé le 2026-12-24)
 - **Date :** 2026-12-24
 - **Décideurs :** responsable du projet (validation), agent de développement (proposition)
 
