@@ -1,4 +1,4 @@
-"""Lecture bornée des fichiers Check Point : archive ``.tar.gz`` ou document JSON (ADR-0008).
+"""Lecture bornée des exports de console : archive ``.tar.gz`` ou document JSON (ADR-0008).
 
 L'archive est hostile par hypothèse : elle est lue **en mémoire**, sans rien écrire sur disque, avec
 des bornes sur le nombre de fichiers, la taille décompressée et le taux de compression. Liens,
@@ -11,13 +11,13 @@ import io
 import json
 import tarfile
 import zlib
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Any, Final
 
 from fwaudit.core.errors import ValidationError
 from fwaudit.model.secrets import make_secret_ref, marker
-from fwaudit.vendors.checkpoint import SECRET_KEYS
 
 GZIP_MAGIC: Final = b"\x1f\x8b"
 TAR_MAGIC: Final = b"ustar"
@@ -62,30 +62,40 @@ def is_archive(data: bytes) -> bool:
     return data.startswith(GZIP_MAGIC) or data[TAR_MAGIC_OFFSET:end] == TAR_MAGIC
 
 
-def load(data: bytes, filename: str, key: bytes) -> Bundle:
+def load(data: bytes, filename: str, key: bytes, secrets: Mapping[str, str]) -> Bundle:
     """Charge les documents JSON d'une archive ou d'un fichier.
 
     Args:
         data: contenu importé.
         filename: nom du fichier importé.
         key: clé d'empreinte des secrets.
+        secrets: champs secrets du format, et nature de chacun.
 
     Raises:
         ValidationError: archive piégée ou illisible, JSON invalide.
     """
     if not is_archive(data):
-        return Bundle(files=[JsonFile(filename, _json(data, filename, key))])
-    raw = _gunzip(data) if data.startswith(GZIP_MAGIC) else data
+        return Bundle(files=[JsonFile(filename, _json(data, filename, key, secrets))])
+    raw = content_of(data)
     bundle = Bundle()
     for name, content in _members(raw):
         if name.lower().endswith(".json"):
-            bundle.files.append(JsonFile(name, _json(content, name, key)))
+            bundle.files.append(JsonFile(name, _json(content, name, key, secrets)))
         else:
             bundle.ignored.append(name)
     if not bundle.files:
-        msg = "archive sans document JSON : exportez le paquet de politique (Management API)"
+        msg = "archive sans document JSON : exportez la politique par l'API de la console"
         raise ValidationError(msg)
     return bundle
+
+
+def content_of(data: bytes) -> bytes:
+    """Contenu décompressé d'une archive, ou ``data`` tel quel.
+
+    Raises:
+        ValidationError: archive piégée ou illisible.
+    """
+    return _gunzip(data) if data.startswith(GZIP_MAGIC) else data
 
 
 def _gunzip(data: bytes) -> bytes:
@@ -144,11 +154,11 @@ def _check_member(member: tarfile.TarInfo, count: int) -> None:
         raise ValidationError(msg)
 
 
-def _json(content: bytes, name: str, key: bytes) -> Any:
+def _json(content: bytes, name: str, key: bytes, secrets: Mapping[str, str]) -> Any:
     """Document JSON, secrets masqués."""
     try:
         value = json.loads(content.decode("utf-8-sig"), parse_constant=_no_constant)
-        return mask(value, key, "")
+        return mask(value, key, "", secrets)
     except (ValueError, RecursionError) as error:
         msg = f"JSON invalide : {name[:200]}"
         raise ValidationError(msg) from error
@@ -165,10 +175,10 @@ def _clean(text: str) -> str:
     return text.encode("utf-8", "replace").decode("utf-8")
 
 
-def mask(value: Any, key: bytes, location: str) -> Any:
+def mask(value: Any, key: bytes, location: str, secrets: Mapping[str, str]) -> Any:
     """Copie de ``value`` où chaque secret est remplacé par un marqueur non réversible."""
     if isinstance(value, list):
-        return [mask(item, key, location) for item in value]
+        return [mask(item, key, location, secrets) for item in value]
     if isinstance(value, str):
         return _clean(value)
     if not isinstance(value, dict):
@@ -176,9 +186,9 @@ def mask(value: Any, key: bytes, location: str) -> Any:
     result: dict[str, Any] = {}
     for raw_name, item in value.items():
         name = _clean(raw_name)
-        kind = SECRET_KEYS.get(name)
+        kind = secrets.get(name)
         if kind is not None and isinstance(item, str) and item:
             result[name] = marker(make_secret_ref(key, kind, f"{location}/{name}", item))
         else:
-            result[name] = mask(item, key, f"{location}/{name}")
+            result[name] = mask(item, key, f"{location}/{name}", secrets)
     return result

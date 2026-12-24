@@ -3,7 +3,7 @@
 Plateforme auto-hébergée, **fonctionnant hors ligne**, d'import, d'audit, de durcissement et de conversion
 de configurations de firewalls multi-constructeurs (Palo Alto, Fortinet, Check Point, Cisco, Juniper).
 
-> **Statut :** phase 5.3 — import Check Point (politique du serveur de management, multi-domaine, et système Gaia) : parseurs, renderer et aller-retour, pack d'audit Check Point (ADR-0017), livré et validé. Phases 0 à 5.2 livrées (socle, NIR, import PAN-OS, audit, Panorama, Fortinet).
+> **Statut :** phase 5.5 — import Juniper SRX : parseur (`set`, accolades, XML), renderer et aller-retour, pack d'audit Juniper (ADR-0019), livré et validé. Phases 0 à 5.4 livrées (socle, NIR, import PAN-OS, audit, Panorama, Fortinet, Check Point, Cisco).
 
 ## Fonctionnalités cibles
 - Import de configurations des 5 constructeurs et normalisation dans un **modèle neutre (NIR)**.
@@ -21,7 +21,7 @@ de configurations de firewalls multi-constructeurs (Palo Alto, Fortinet, Check P
 - Cahier des charges / prompt de développement : [`docs/prompts/PROMPT_MAITRE.md`](docs/prompts/PROMPT_MAITRE.md)
 - Décisions d'architecture : [`docs/adr/`](docs/adr/)
 - Déploiement en lab : [`docs/guides/deploiement-lab.md`](docs/guides/deploiement-lab.md)
-- Importer l'export d'une console centrale (Panorama, FortiManager) : [`docs/guides/import-console-centrale.md`](docs/guides/import-console-centrale.md)
+- Importer l'export d'une console centrale (Panorama, FortiManager, Check Point, Cisco FMC) : [`docs/guides/import-console-centrale.md`](docs/guides/import-console-centrale.md)
 - Ajouter un constructeur : [`docs/guides/ajout-constructeur.md`](docs/guides/ajout-constructeur.md)
 - Écrire une règle d'audit : [`docs/guides/ecrire-regle-audit.md`](docs/guides/ecrire-regle-audit.md)
 - Cadrage de la phase 0 : [`docs/phase0/`](docs/phase0/)

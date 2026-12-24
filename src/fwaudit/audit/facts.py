@@ -30,6 +30,7 @@ from fwaudit.model.policy import (
     AdminAccess,
     Context,
     Device,
+    MatchScope,
     NatRule,
     Rulebase,
     SecurityRule,
@@ -320,15 +321,18 @@ def _common(
     return {"name": name, "extensions": dict(extensions), "tags": tags}
 
 
-def _is_deny_all(rule: SecurityRule, index: ContextIndex) -> bool:
-    """Vrai si la règle refuse tout trafic (zones, adresses, services, applications « any »)."""
+def _is_deny_all(rule: SecurityRule, scope: MatchScope, index: ContextIndex) -> bool:
+    """Vrai si la règle refuse tout le trafic de sa base.
+
+    Dans une base propre à une interface, la zone de cette interface vaut « any ».
+    """
     if rule.action is Action.ALLOW or rule.negate_source or rule.negate_destination:
         return False
     if vendor_hints.service_approximated(rule.vendor_extensions):
         return False
     return (
-        rule.source_zones == ANY
-        and rule.destination_zones == ANY
+        (rule.source_zones == ANY or scope is MatchScope.INTERFACE_IN)
+        and (rule.destination_zones == ANY or scope is MatchScope.INTERFACE_OUT)
         and rule.applications == ANY
         and address_is_any(index.resolve_addresses(rule.sources))
         and address_is_any(index.resolve_addresses(rule.destinations))
@@ -339,9 +343,10 @@ def _is_deny_all(rule: SecurityRule, index: ContextIndex) -> bool:
 def _rulebase_facts(rulebase: Rulebase, index: ContextIndex) -> dict[str, FactValue]:
     active = [r for r in rulebase.rules if r.enabled]
     last = active[-1] if active else None
-    explicit = last is not None and _is_deny_all(last, index)
+    explicit = last is not None and _is_deny_all(last, rulebase.match_scope, index)
     logged_explicit = explicit and last is not None and (last.log.at_start or last.log.at_end)
-    scoped = not vendor_hints.complementary(rulebase.vendor_extensions)
+    extensions = rulebase.vendor_extensions
+    scoped = not (vendor_hints.complementary(extensions) or vendor_hints.continues(extensions))
     implicit_logged = rulebase.implicit_action is not Action.ALLOW and rulebase.implicit_log
     return {
         **_common(rulebase.name, rulebase.vendor_extensions, rulebase.tags),
@@ -510,7 +515,7 @@ def _admin_accesses(collector: SubjectCollector, place: Place) -> Iterator[Subje
         collector.notes.append(f"{parser} : faits non analysés ({', '.join(unknown)})")
     if vendor_hints.services_only(admin.vendor_extensions):
         unknown = sorted(vendor_hints.GLOBAL_ADMIN_FACTS)
-    for name in unknown:
+    for name in {*unknown, *vendor_hints.shared_admin_facts(admin.vendor_extensions)}:
         facts[name] = None
     yield place.view(Subject.ADMIN_ACCESS, admin.id, admin.name, facts)
 

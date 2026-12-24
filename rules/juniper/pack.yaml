@@ -1,0 +1,10 @@
+# Pack de règles Juniper (phase 5.5). Références à vérifier : chaque règle porte
+# reference_a_verifier: true.
+id: juniper
+title: Bonnes pratiques Juniper — SRX
+version: 1.0.0
+referential: juniper
+nir: [1]
+description: >-
+  Contrôles propres à Juniper SRX, dérivés de la documentation publique de l'éditeur. Aucun
+  contenu n'est recopié : chaque règle cite sa source.

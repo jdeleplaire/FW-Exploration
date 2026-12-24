@@ -1,0 +1,22 @@
+id: JNPR-BP-002
+title: Zone de sécurité sans protection « screen »
+description: >-
+  Aucun profil « screen » n'est appliqué à au moins une zone : balayages, inondations et paquets
+  malformés qui en viennent ne sont pas filtrés avant la politique.
+referential: juniper
+reference:
+  document: "Junos OS Attack Detection and Prevention User Guide for Security Devices"
+  section: "Screens Options for Attack Detection and Prevention"
+reference_a_verifier: true
+severity: medium
+vendors: [juniper]
+vendor_specific: true
+condition:
+  subject: context
+  match: {fact: extensions, has_key: juniper.zones_without_screen}
+message: "Le contexte « {name} » a au moins une zone sans profil « screen »."
+remediation:
+  generic: Activer la protection contre les attaques réseau sur les zones exposées.
+  juniper: >-
+    Définir « security screen ids-option <nom> », puis l'appliquer avec « set security zones
+    security-zone <zone> screen <nom> », en priorité sur les zones reliées à Internet.

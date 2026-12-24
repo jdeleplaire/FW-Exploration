@@ -32,12 +32,13 @@ from fwaudit.model.report import ConversionReport, Severity
 from fwaudit.parsers.registry import detect_parser
 from fwaudit.renderers.base import RenderResult
 from fwaudit.renderers.registry import get_renderer
+from fwaudit.vendors.cisco import FMC_PARSER_NAME
 from fwaudit.vendors.paloalto import PANORAMA_PARSER_NAME
 
 IMPORT_JOB = "config.import"
 #: Parseurs dont le NIR ne permet pas de régénérer le fichier natif (console centrale : la
 #: politique est recomposée par pare-feu, ADR-0015).
-NO_NATIVE_EXPORT = frozenset({PANORAMA_PARSER_NAME})
+NO_NATIVE_EXPORT = frozenset({PANORAMA_PARSER_NAME, FMC_PARSER_NAME})
 FILENAME_MAX = 255
 DEFAULT_FILENAME = "configuration"
 

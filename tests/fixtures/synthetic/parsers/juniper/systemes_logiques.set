@@ -1,0 +1,25 @@
+set version 22.4R2.8
+set system host-name fw-mutualise
+set system services ssh
+set system syslog host 192.0.2.251 any any
+set system ntp server 192.0.2.250
+set security zones security-zone gestion interfaces ge-0/0/0.0
+set security policies default-policy deny-all
+set interfaces ge-0/0/0 unit 0 family inet address 192.0.2.1/25
+set logical-systems client-a interfaces ge-0/0/1 unit 0 family inet address 198.51.100.1/25
+set logical-systems client-a interfaces ge-0/0/2 unit 0 family inet address 203.0.113.1/25
+set logical-systems client-a routing-options static route 0.0.0.0/0 next-hop 203.0.113.126
+set logical-systems client-a security address-book global address serveur 198.51.100.10/32
+set logical-systems client-a security zones security-zone interne interfaces ge-0/0/1.0 host-inbound-traffic system-services ssh
+set logical-systems client-a security zones security-zone externe interfaces ge-0/0/2.0
+set logical-systems client-a security policies from-zone interne to-zone externe policy sortie match source-address serveur
+set logical-systems client-a security policies from-zone interne to-zone externe policy sortie match destination-address any
+set logical-systems client-a security policies from-zone interne to-zone externe policy sortie match application any
+set logical-systems client-a security policies from-zone interne to-zone externe policy sortie then permit
+set logical-systems client-a security policies default-policy permit-all
+set tenants client-b security address-book global address serveur 198.51.100.200/32
+set tenants client-b security zones security-zone interne interfaces ge-0/0/3.0
+set tenants client-b security policies from-zone interne to-zone interne policy local match source-address serveur
+set tenants client-b security policies from-zone interne to-zone interne policy local match destination-address serveur
+set tenants client-b security policies from-zone interne to-zone interne policy local match application junos-ssh
+set tenants client-b security policies from-zone interne to-zone interne policy local then deny

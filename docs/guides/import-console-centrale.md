@@ -10,7 +10,8 @@ configuration de pare-feu.
 | Palo Alto Panorama | phase 5.1 | ADR-0015 |
 | Fortinet FortiManager | phase 5.2 | ADR-0016 |
 | Check Point (serveur de management, multi-domaine) | phase 5.3 | ADR-0017 |
-| Cisco FMC | sous-phase 5.4 (prévue) | — |
+| Cisco FMC, et ASA sans console | phase 5.4 | ADR-0018 |
+| Juniper SRX, sans console (Security Director : pare-feu par pare-feu) | phase 5.5 | ADR-0019 |
 
 ## Panorama
 
@@ -117,3 +118,81 @@ réversible dès la lecture ; le fichier d'origine est conservé chiffré.
 - Une couche ou une couche en ligne absente du fichier est signalée comme point **bloquant**.
 - VPN, Threat Prevention, HTTPS Inspection et QoS sont conservés tels quels, sans être audités.
 - Les points à confirmer sur un export réel sont listés dans l'ADR-0017 (« Points à vérifier »).
+
+## Cisco
+
+### Exporter
+- **ASA** : en mode privilégié, affichez la configuration avec `show running-config` et enregistrez
+  la sortie dans un fichier texte. En multi-contexte, relevez le contexte système et chaque contexte ;
+  les sorties peuvent être réunies dans un seul fichier, chacune avec sa ligne de version.
+- **FTD** : la même commande, depuis la ligne de commande du pare-feu, donne ses interfaces, ses
+  routes et la politique installée.
+- **FMC** : enregistrez en JSON les réponses de l'API REST, puis téléversez une archive `.tar.gz`, ou
+  un seul document JSON réunissant ces réponses dans une liste. L'export `.sfo` du FMC n'est pas
+  lisible.
+
+Pour le FMC, demandez les réponses **détaillées** (`expanded=true`) et **toutes les pages** :
+
+| Contenu | Ressource de l'API |
+|---|---|
+| Politiques d'accès et leur héritage | `accesspolicies`, `inheritancesettings` |
+| Règles de chaque politique, parentes comprises | `accessrules` |
+| NAT | `ftdnatpolicies`, `natrules` |
+| Objets et groupes | `hosts`, `networks`, `ranges`, `fqdns`, `networkgroups`, `protocolportobjects`, `portobjectgroups` |
+| Pare-feu et affectations | `devicerecords`, `policyassignments` |
+
+Les noms exacts de ces ressources dépendent de la version : vérifiez-les dans l'explorateur d'API de
+votre FMC. L'application ne lance aucun de ces appels.
+
+Les secrets sont remplacés par une empreinte non réversible dès la lecture ; le fichier d'origine est
+conservé chiffré.
+
+### Ce que produit l'import
+- **ASA et FTD** : un équipement, un contexte par configuration. Access-lists d'interface puis
+  globale, NAT, objets, interfaces, routes, administration.
+- **FMC** : un équipement par pare-feu, avec sa politique effective (règles héritées comprises), son
+  action par défaut et son NAT.
+
+### Limites à connaître
+- L'**export natif** régénère une configuration ASA. Pour un FTD, il ne sert qu'à la revue : la
+  politique se modifie dans le FMC. Un import FMC n'a pas d'export natif.
+- L'import FMC ne contient ni interfaces, ni routes, ni administration : importez aussi le
+  `show running-config` du pare-feu.
+- Une access-list non comprise, une page ou une politique manquante est signalée au rapport.
+- Dans une conversion vers l'ASA, les autorisations qui ne peuvent être traduites exactement sont
+  écrites **inactives** ; le rapport les liste.
+- VPN, routage dynamique et inspection applicative sont conservés tels quels, sans être audités.
+- Les points à confirmer sur un export réel sont listés dans l'ADR-0018 (« Points à vérifier »).
+
+## Juniper
+
+### Exporter
+Sur chaque SRX, en mode opérationnel, enregistrez dans un fichier texte la sortie de :
+
+```text
+show configuration | display set | no-more
+```
+
+Les sorties de `show configuration` et de `show configuration | display xml` sont aussi acceptées.
+L'export de Security Director n'est pas lu : relevez la configuration de chaque pare-feu.
+
+Relevez la configuration **entière**, avec ses groupes (`groups`, `apply-groups`) : l'application les
+applique elle-même. Une session enregistrée avec l'invite et d'autres commandes est signalée au
+rapport.
+
+Les secrets sont remplacés par une empreinte non réversible dès la lecture ; le fichier d'origine est
+conservé chiffré.
+
+### Ce que produit l'import
+- Un équipement, avec un contexte principal et un contexte par système logique ou tenant.
+- Les politiques de paires de zones, puis les politiques globales, dans une seule liste.
+- Les trois familles de NAT, les objets, les interfaces, les zones, les routes et l'administration.
+
+### Limites à connaître
+- L'**export natif** est écrit en commandes `set`, même après un import en accolades ou en XML.
+- Une politique ou une règle NAT non comprise est mise de côté et signalée, jamais devinée.
+- Dans une conversion vers Junos, les politiques deviennent globales pour garder leur ordre ; celles
+  qui ne peuvent être traduites exactement sont écrites **désactivées**, et le rapport les liste.
+- VPN, routage dynamique, filtres sans état, IDP et contenu des profils `screen` sont conservés tels
+  quels, sans être audités.
+- Les points à confirmer sur un export réel sont listés dans l'ADR-0019 (« Points à vérifier »).

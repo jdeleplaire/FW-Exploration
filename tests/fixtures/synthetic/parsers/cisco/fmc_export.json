@@ -1,0 +1,1055 @@
+[
+ {
+  "links": {
+   "self": "/api/fmc_config/v1/domain/lab/policy/accesspolicies?expanded=true&limit=1000"
+  },
+  "items": [
+   {
+    "id": "00000000-0000-0000-0000-000000000019",
+    "type": "AccessPolicy",
+    "name": "Socle groupe",
+    "defaultAction": {
+     "id": "da-1",
+     "type": "AccessPolicyDefaultAction",
+     "action": "BLOCK",
+     "logBegin": true,
+     "logEnd": false
+    }
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000020",
+    "type": "AccessPolicy",
+    "name": "Agence",
+    "defaultAction": {
+     "id": "da-2",
+     "type": "AccessPolicyDefaultAction",
+     "action": "INHERIT_FROM_PARENT"
+    },
+    "metadata": {
+     "inherit": true,
+     "parentPolicy": {
+      "id": "00000000-0000-0000-0000-000000000019",
+      "name": "Socle groupe",
+      "type": "AccessPolicy"
+     }
+    }
+   }
+  ],
+  "paging": {
+   "offset": 0,
+   "limit": 1000,
+   "count": 2,
+   "pages": 1
+  }
+ },
+ {
+  "links": {
+   "self": "/api/fmc_config/v1/domain/lab/policy/accesspolicies/00000000-0000-0000-0000-000000000019/accessrules?expanded=true&limit=1000"
+  },
+  "items": [
+   {
+    "id": "00000000-0000-0000-0000-000000000021",
+    "type": "AccessRule",
+    "name": "Bloquer SMB",
+    "action": "BLOCK_RESET",
+    "enabled": true,
+    "logBegin": true,
+    "logEnd": false,
+    "metadata": {
+     "ruleIndex": 1,
+     "section": "Mandatory",
+     "category": "--Undefined--",
+     "accessPolicy": {
+      "id": "00000000-0000-0000-0000-000000000019",
+      "name": "Socle groupe",
+      "type": "AccessPolicy"
+     }
+    },
+    "destinationPorts": {
+     "literals": [
+      {
+       "type": "PortLiteral",
+       "protocol": "6",
+       "port": "445"
+      }
+     ]
+    },
+    "commentHistoryList": [
+     {
+      "comment": "Consigne du groupe",
+      "date": "2026-01-05T09:00:00Z"
+     }
+    ]
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000022",
+    "type": "AccessRule",
+    "name": "Refus final journalisé",
+    "action": "BLOCK",
+    "enabled": true,
+    "logBegin": true,
+    "logEnd": false,
+    "metadata": {
+     "ruleIndex": 2,
+     "section": "Default",
+     "category": "--Undefined--",
+     "accessPolicy": {
+      "id": "00000000-0000-0000-0000-000000000019",
+      "name": "Socle groupe",
+      "type": "AccessPolicy"
+     }
+    }
+   }
+  ],
+  "paging": {
+   "offset": 0,
+   "limit": 1000,
+   "count": 2,
+   "pages": 1
+  }
+ },
+ {
+  "links": {
+   "self": "/api/fmc_config/v1/domain/lab/policy/accesspolicies/00000000-0000-0000-0000-000000000020/accessrules?expanded=true&limit=1000"
+  },
+  "items": [
+   {
+    "id": "00000000-0000-0000-0000-000000000023",
+    "type": "AccessRule",
+    "name": "Navigation",
+    "action": "ALLOW",
+    "enabled": true,
+    "logBegin": false,
+    "logEnd": true,
+    "metadata": {
+     "ruleIndex": 2,
+     "section": "Mandatory",
+     "category": "--Undefined--",
+     "accessPolicy": {
+      "id": "00000000-0000-0000-0000-000000000020",
+      "name": "Agence",
+      "type": "AccessPolicy"
+     }
+    },
+    "sourceZones": {
+     "objects": [
+      {
+       "id": "00000000-0000-0000-0000-000000000016",
+       "name": "INSIDE",
+       "type": "SecurityZone"
+      }
+     ]
+    },
+    "destinationZones": {
+     "objects": [
+      {
+       "id": "00000000-0000-0000-0000-000000000017",
+       "name": "OUTSIDE",
+       "type": "SecurityZone"
+      }
+     ]
+    },
+    "sourceNetworks": {
+     "objects": [
+      {
+       "id": "00000000-0000-0000-0000-000000000001",
+       "name": "lan-agence",
+       "type": "Network"
+      },
+      {
+       "id": "00000000-0000-0000-0000-000000000006",
+       "name": "lan-v6",
+       "type": "Network"
+      }
+     ]
+    },
+    "destinationPorts": {
+     "objects": [
+      {
+       "id": "00000000-0000-0000-0000-000000000014",
+       "name": "web",
+       "type": "PortObjectGroup"
+      }
+     ]
+    },
+    "ipsPolicy": {
+     "id": "ips-1",
+     "type": "IntrusionPolicy",
+     "name": "Balanced Security and Connectivity"
+    },
+    "applications": {
+     "applications": [
+      {
+       "id": "676",
+       "type": "Application",
+       "name": "HTTP"
+      },
+      {
+       "id": "1122",
+       "type": "Application",
+       "name": "HTTPS"
+      }
+     ]
+    }
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000024",
+    "type": "AccessRule",
+    "name": "Publication web",
+    "action": "ALLOW",
+    "enabled": true,
+    "logBegin": false,
+    "logEnd": true,
+    "metadata": {
+     "ruleIndex": 1,
+     "section": "Mandatory",
+     "category": "--Undefined--",
+     "accessPolicy": {
+      "id": "00000000-0000-0000-0000-000000000020",
+      "name": "Agence",
+      "type": "AccessPolicy"
+     }
+    },
+    "sourceZones": {
+     "objects": [
+      {
+       "id": "00000000-0000-0000-0000-000000000017",
+       "name": "OUTSIDE",
+       "type": "SecurityZone"
+      }
+     ]
+    },
+    "destinationZones": {
+     "objects": [
+      {
+       "id": "00000000-0000-0000-0000-000000000016",
+       "name": "INSIDE",
+       "type": "SecurityZone"
+      }
+     ]
+    },
+    "destinationNetworks": {
+     "objects": [
+      {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "name": "srv-web",
+       "type": "Host"
+      }
+     ]
+    },
+    "destinationPorts": {
+     "objects": [
+      {
+       "id": "00000000-0000-0000-0000-000000000010",
+       "name": "HTTPS",
+       "type": "ProtocolPortObject"
+      }
+     ]
+    },
+    "ipsPolicy": {
+     "id": "ips-1",
+     "type": "IntrusionPolicy",
+     "name": "Balanced Security and Connectivity"
+    },
+    "filePolicy": {
+     "id": "file-1",
+     "type": "FilePolicy",
+     "name": "Blocage maliciels"
+    },
+    "description": "Site public"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000025",
+    "type": "AccessRule",
+    "name": "Surveillance",
+    "action": "MONITOR",
+    "enabled": true,
+    "logBegin": false,
+    "logEnd": true,
+    "metadata": {
+     "ruleIndex": 3,
+     "section": "Mandatory",
+     "category": "--Undefined--",
+     "accessPolicy": {
+      "id": "00000000-0000-0000-0000-000000000020",
+      "name": "Agence",
+      "type": "AccessPolicy"
+     }
+    },
+    "sourceNetworks": {
+     "objects": [
+      {
+       "id": "00000000-0000-0000-0000-000000000001",
+       "name": "lan-agence",
+       "type": "Network"
+      }
+     ]
+    }
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000026",
+    "type": "AccessRule",
+    "name": "Réseaux sociaux",
+    "action": "BLOCK_INTERACTIVE",
+    "enabled": true,
+    "logBegin": false,
+    "logEnd": true,
+    "metadata": {
+     "ruleIndex": 4,
+     "section": "Mandatory",
+     "category": "--Undefined--",
+     "accessPolicy": {
+      "id": "00000000-0000-0000-0000-000000000020",
+      "name": "Agence",
+      "type": "AccessPolicy"
+     }
+    },
+    "urls": {
+     "urlCategoriesWithReputation": [
+      {
+       "type": "UrlCategoryAndReputation",
+       "category": {
+        "name": "Social Network"
+       }
+      }
+     ]
+    },
+    "applications": {
+     "inlineApplicationFilters": [
+      {
+       "risks": [
+        {
+         "name": "High"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000027",
+    "type": "AccessRule",
+    "name": "Télémaintenance",
+    "action": "ALLOW",
+    "enabled": true,
+    "logBegin": false,
+    "logEnd": true,
+    "metadata": {
+     "ruleIndex": 5,
+     "section": "Mandatory",
+     "category": "--Undefined--",
+     "accessPolicy": {
+      "id": "00000000-0000-0000-0000-000000000020",
+      "name": "Agence",
+      "type": "AccessPolicy"
+     }
+    },
+    "sourceNetworks": {
+     "objects": [
+      {
+       "id": "00000000-0000-0000-0000-000000000004",
+       "name": "postes",
+       "type": "Range"
+      }
+     ],
+     "literals": [
+      {
+       "type": "Range",
+       "value": "198.51.100.1-198.51.100.9"
+      }
+     ]
+    },
+    "destinationNetworks": {
+     "objects": [
+      {
+       "id": "00000000-0000-0000-0000-000000000007",
+       "name": "serveurs",
+       "type": "NetworkGroup"
+      }
+     ]
+    },
+    "sourcePorts": {
+     "objects": [
+      {
+       "id": "00000000-0000-0000-0000-000000000011",
+       "name": "ports-hauts",
+       "type": "ProtocolPortObject"
+      }
+     ]
+    },
+    "destinationPorts": {
+     "objects": [
+      {
+       "id": "00000000-0000-0000-0000-000000000010",
+       "name": "HTTPS",
+       "type": "ProtocolPortObject"
+      }
+     ],
+     "literals": [
+      {
+       "type": "PortLiteral",
+       "protocol": "6",
+       "port": "22"
+      },
+      {
+       "type": "PortLiteral",
+       "protocol": "17",
+       "port": "161"
+      }
+     ]
+    },
+    "users": {
+     "objects": [
+      {
+       "id": "u-1",
+       "type": "RealmUserGroup",
+       "name": "exploitants",
+       "realm": {
+        "id": "realm-1",
+        "name": "annuaire",
+        "type": "Realm"
+       }
+      }
+     ]
+    },
+    "timeRangeObjects": [
+     {
+      "id": "00000000-0000-0000-0000-000000000018",
+      "name": "maintenance",
+      "type": "TimeRange"
+     }
+    ]
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000028",
+    "type": "AccessRule",
+    "name": "DNS",
+    "action": "TRUST",
+    "enabled": true,
+    "logBegin": false,
+    "logEnd": false,
+    "metadata": {
+     "ruleIndex": 6,
+     "section": "Default",
+     "category": "--Undefined--",
+     "accessPolicy": {
+      "id": "00000000-0000-0000-0000-000000000020",
+      "name": "Agence",
+      "type": "AccessPolicy"
+     }
+    },
+    "sourceNetworks": {
+     "objects": [
+      {
+       "id": "00000000-0000-0000-0000-000000000001",
+       "name": "lan-agence",
+       "type": "Network"
+      }
+     ]
+    },
+    "destinationPorts": {
+     "objects": [
+      {
+       "id": "00000000-0000-0000-0000-000000000012",
+       "name": "DNS_UDP",
+       "type": "ProtocolPortObject"
+      }
+     ]
+    }
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000029",
+    "type": "AccessRule",
+    "name": "Ancienne règle",
+    "action": "ALLOW",
+    "enabled": false,
+    "logBegin": false,
+    "logEnd": true,
+    "metadata": {
+     "ruleIndex": 7,
+     "section": "Default",
+     "category": "--Undefined--",
+     "accessPolicy": {
+      "id": "00000000-0000-0000-0000-000000000020",
+      "name": "Agence",
+      "type": "AccessPolicy"
+     }
+    },
+    "destinationNetworks": {
+     "objects": [
+      {
+       "id": "00000000-0000-0000-0000-000000000009",
+       "name": "groupe-absent",
+       "type": "NetworkGroup"
+      }
+     ]
+    },
+    "sourceNetworks": {
+     "objects": [
+      {
+       "id": "00000000-0000-0000-0000-000000000008",
+       "name": "any-ipv4",
+       "type": "Network"
+      }
+     ]
+    }
+   }
+  ],
+  "paging": {
+   "offset": 0,
+   "limit": 1000,
+   "count": 7,
+   "pages": 1
+  }
+ },
+ {
+  "links": {
+   "self": "/api/fmc_config/v1/domain/lab/policy/ftdnatpolicies?expanded=true&limit=1000"
+  },
+  "items": [
+   {
+    "id": "00000000-0000-0000-0000-000000000030",
+    "type": "FTDNatPolicy",
+    "name": "NAT agence"
+   }
+  ],
+  "paging": {
+   "offset": 0,
+   "limit": 1000,
+   "count": 1,
+   "pages": 1
+  }
+ },
+ {
+  "links": {
+   "self": "/api/fmc_config/v1/domain/lab/policy/ftdnatpolicies/00000000-0000-0000-0000-000000000030/natrules?expanded=true&limit=1000"
+  },
+  "items": [
+   {
+    "id": "nat-1",
+    "type": "FTDManualNatRule",
+    "enabled": true,
+    "natType": "STATIC",
+    "unidirectional": false,
+    "originalSource": {
+     "id": "00000000-0000-0000-0000-000000000001",
+     "name": "lan-agence",
+     "type": "Network"
+    },
+    "translatedSource": {
+     "id": "00000000-0000-0000-0000-000000000001",
+     "name": "lan-agence",
+     "type": "Network"
+    },
+    "originalDestination": {
+     "id": "00000000-0000-0000-0000-000000000005",
+     "name": "partenaire",
+     "type": "FQDN"
+    },
+    "translatedDestination": {
+     "id": "00000000-0000-0000-0000-000000000005",
+     "name": "partenaire",
+     "type": "FQDN"
+    },
+    "sourceInterface": {
+     "id": "00000000-0000-0000-0000-000000000016",
+     "name": "INSIDE",
+     "type": "SecurityZone"
+    },
+    "destinationInterface": {
+     "id": "00000000-0000-0000-0000-000000000017",
+     "name": "OUTSIDE",
+     "type": "SecurityZone"
+    },
+    "description": "Exemption vers le partenaire",
+    "metadata": {
+     "index": 1,
+     "section": "BEFORE_AUTO"
+    }
+   },
+   {
+    "id": "nat-2",
+    "type": "FTDAutoNatRule",
+    "natType": "STATIC",
+    "originalNetwork": {
+     "id": "00000000-0000-0000-0000-000000000002",
+     "name": "srv-web",
+     "type": "Host"
+    },
+    "translatedNetwork": {
+     "id": "00000000-0000-0000-0000-000000000003",
+     "name": "srv-web-public",
+     "type": "Host"
+    },
+    "originalPort": 443,
+    "translatedPort": 8443,
+    "serviceProtocol": "TCP",
+    "sourceInterface": {
+     "id": "00000000-0000-0000-0000-000000000016",
+     "name": "INSIDE",
+     "type": "SecurityZone"
+    },
+    "destinationInterface": {
+     "id": "00000000-0000-0000-0000-000000000017",
+     "name": "OUTSIDE",
+     "type": "SecurityZone"
+    },
+    "metadata": {
+     "index": 2
+    }
+   },
+   {
+    "id": "nat-3",
+    "type": "FTDManualNatRule",
+    "enabled": true,
+    "natType": "DYNAMIC",
+    "originalSource": {
+     "id": "00000000-0000-0000-0000-000000000001",
+     "name": "lan-agence",
+     "type": "Network"
+    },
+    "interfaceInTranslatedSource": true,
+    "sourceInterface": {
+     "id": "00000000-0000-0000-0000-000000000016",
+     "name": "INSIDE",
+     "type": "SecurityZone"
+    },
+    "destinationInterface": {
+     "id": "00000000-0000-0000-0000-000000000017",
+     "name": "OUTSIDE",
+     "type": "SecurityZone"
+    },
+    "metadata": {
+     "index": 3,
+     "section": "AFTER_AUTO"
+    }
+   }
+  ],
+  "paging": {
+   "offset": 0,
+   "limit": 1000,
+   "count": 3,
+   "pages": 1
+  }
+ },
+ {
+  "links": {
+   "self": "/api/fmc_config/v1/domain/lab/assignment/policyassignments?expanded=true&limit=1000"
+  },
+  "items": [
+   {
+    "id": "00000000-0000-0000-0000-000000000020-a",
+    "type": "PolicyAssignment",
+    "name": "Agence",
+    "policy": {
+     "id": "00000000-0000-0000-0000-000000000020",
+     "name": "Agence",
+     "type": "AccessPolicy"
+    },
+    "targets": [
+     {
+      "id": "00000000-0000-0000-0000-000000000033",
+      "name": "grappe-agence",
+      "type": "DeviceHAPair"
+     }
+    ]
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000030-a",
+    "type": "PolicyAssignment",
+    "name": "NAT agence",
+    "policy": {
+     "id": "00000000-0000-0000-0000-000000000030",
+     "name": "NAT agence",
+     "type": "FTDNatPolicy"
+    },
+    "targets": [
+     {
+      "id": "00000000-0000-0000-0000-000000000033",
+      "name": "grappe-agence",
+      "type": "DeviceHAPair"
+     }
+    ]
+   }
+  ],
+  "paging": {
+   "offset": 0,
+   "limit": 1000,
+   "count": 2,
+   "pages": 1
+  }
+ },
+ {
+  "links": {
+   "self": "/api/fmc_config/v1/domain/lab/devices/devicerecords?expanded=true&limit=1000"
+  },
+  "items": [
+   {
+    "id": "00000000-0000-0000-0000-000000000031",
+    "type": "Device",
+    "name": "ftd-agence-1",
+    "hostName": "ftd-agence-1.example.com",
+    "model": "Cisco Firepower 1120 Threat Defense",
+    "sw_version": "7.4.1",
+    "regKey": "NotARealRegistrationKey",
+    "accessPolicy": {
+     "id": "00000000-0000-0000-0000-000000000020",
+     "name": "Agence",
+     "type": "AccessPolicy"
+    }
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000032",
+    "type": "Device",
+    "name": "ftd-agence-2",
+    "model": "Cisco Firepower 1120 Threat Defense",
+    "sw_version": "7.4.1",
+    "accessPolicy": {
+     "id": "00000000-0000-0000-0000-000000000020",
+     "name": "Agence",
+     "type": "AccessPolicy"
+    }
+   }
+  ],
+  "paging": {
+   "offset": 0,
+   "limit": 1000,
+   "count": 2,
+   "pages": 1
+  }
+ },
+ {
+  "links": {
+   "self": "/api/fmc_config/v1/domain/lab/devicehapairs/ftddevicehapairs?expanded=true&limit=1000"
+  },
+  "items": [
+   {
+    "id": "00000000-0000-0000-0000-000000000033",
+    "type": "DeviceHAPair",
+    "name": "grappe-agence",
+    "primary": {
+     "id": "00000000-0000-0000-0000-000000000031",
+     "name": "ftd-agence-1",
+     "type": "Device"
+    },
+    "secondary": {
+     "id": "00000000-0000-0000-0000-000000000032",
+     "name": "ftd-agence-2",
+     "type": "Device"
+    }
+   }
+  ],
+  "paging": {
+   "offset": 0,
+   "limit": 1000,
+   "count": 1,
+   "pages": 1
+  }
+ },
+ {
+  "links": {
+   "self": "/api/fmc_config/v1/domain/lab/devices/devicerecords/x/physicalinterfaces?expanded=true&limit=1000"
+  },
+  "items": [
+   {
+    "id": "00000000-0000-0000-0000-000000000034",
+    "type": "PhysicalInterface",
+    "name": "Ethernet1/1",
+    "ifname": "OUTSIDE",
+    "enabled": true,
+    "securityZone": {
+     "id": "00000000-0000-0000-0000-000000000017",
+     "name": "OUTSIDE",
+     "type": "SecurityZone"
+    },
+    "ipv4": {
+     "static": {
+      "address": "203.0.113.20",
+      "netmask": "24"
+     }
+    }
+   }
+  ],
+  "paging": {
+   "offset": 0,
+   "limit": 1000,
+   "count": 1,
+   "pages": 1
+  }
+ },
+ {
+  "links": {
+   "self": "/api/fmc_config/v1/domain/lab/object/networks?expanded=true&limit=1000"
+  },
+  "items": [
+   {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "type": "Network",
+    "name": "lan-agence",
+    "value": "192.0.2.0/24",
+    "overridable": true,
+    "description": "Réseau de l'agence"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000006",
+    "type": "Network",
+    "name": "lan-v6",
+    "value": "2001:db8:10::/64"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000008",
+    "type": "Network",
+    "name": "any-ipv4",
+    "value": "0.0.0.0/0"
+   }
+  ],
+  "paging": {
+   "offset": 0,
+   "limit": 1000,
+   "count": 3,
+   "pages": 1
+  }
+ },
+ {
+  "links": {
+   "self": "/api/fmc_config/v1/domain/lab/object/hosts?expanded=true&limit=1000"
+  },
+  "items": [
+   {
+    "id": "00000000-0000-0000-0000-000000000002",
+    "type": "Host",
+    "name": "srv-web",
+    "value": "192.0.2.10",
+    "overridable": false
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000003",
+    "type": "Host",
+    "name": "srv-web-public",
+    "value": "203.0.113.10"
+   }
+  ],
+  "paging": {
+   "offset": 0,
+   "limit": 1000,
+   "count": 2,
+   "pages": 1
+  }
+ },
+ {
+  "links": {
+   "self": "/api/fmc_config/v1/domain/lab/object/ranges?expanded=true&limit=1000"
+  },
+  "items": [
+   {
+    "id": "00000000-0000-0000-0000-000000000004",
+    "type": "Range",
+    "name": "postes",
+    "value": "192.0.2.100-192.0.2.150"
+   }
+  ],
+  "paging": {
+   "offset": 0,
+   "limit": 1000,
+   "count": 1,
+   "pages": 1
+  }
+ },
+ {
+  "links": {
+   "self": "/api/fmc_config/v1/domain/lab/object/fqdns?expanded=true&limit=1000"
+  },
+  "items": [
+   {
+    "id": "00000000-0000-0000-0000-000000000005",
+    "type": "FQDN",
+    "name": "partenaire",
+    "value": "partenaire.example.net",
+    "dnsResolution": "IPV4_ONLY"
+   }
+  ],
+  "paging": {
+   "offset": 0,
+   "limit": 1000,
+   "count": 1,
+   "pages": 1
+  }
+ },
+ {
+  "links": {
+   "self": "/api/fmc_config/v1/domain/lab/object/networkgroups?expanded=true&limit=1000"
+  },
+  "items": [
+   {
+    "id": "00000000-0000-0000-0000-000000000007",
+    "type": "NetworkGroup",
+    "name": "serveurs",
+    "objects": [
+     {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "name": "srv-web",
+      "type": "Host"
+     },
+     {
+      "id": "00000000-0000-0000-0000-000000000005",
+      "name": "partenaire",
+      "type": "FQDN"
+     }
+    ],
+    "literals": [
+     {
+      "type": "Host",
+      "value": "192.0.2.53"
+     },
+     {
+      "type": "Network",
+      "value": "192.0.2.64/28"
+     }
+    ]
+   }
+  ],
+  "paging": {
+   "offset": 0,
+   "limit": 1000,
+   "count": 1,
+   "pages": 1
+  }
+ },
+ {
+  "links": {
+   "self": "/api/fmc_config/v1/domain/lab/object/protocolportobjects?expanded=true&limit=1000"
+  },
+  "items": [
+   {
+    "id": "00000000-0000-0000-0000-000000000010",
+    "type": "ProtocolPortObject",
+    "name": "HTTPS",
+    "protocol": "TCP",
+    "port": "443"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000011",
+    "type": "ProtocolPortObject",
+    "name": "ports-hauts",
+    "protocol": "TCP",
+    "port": "1024-65535"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000012",
+    "type": "ProtocolPortObject",
+    "name": "DNS_UDP",
+    "protocol": "UDP",
+    "port": "53"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000015",
+    "type": "ProtocolPortObject",
+    "name": "TCP-8443",
+    "protocol": "TCP",
+    "port": "8443"
+   }
+  ],
+  "paging": {
+   "offset": 0,
+   "limit": 1000,
+   "count": 4,
+   "pages": 1
+  }
+ },
+ {
+  "links": {
+   "self": "/api/fmc_config/v1/domain/lab/object/icmpv4objects?expanded=true&limit=1000"
+  },
+  "items": [
+   {
+    "id": "00000000-0000-0000-0000-000000000013",
+    "type": "ICMPV4Object",
+    "name": "ping",
+    "icmpType": "8",
+    "code": "0"
+   }
+  ],
+  "paging": {
+   "offset": 0,
+   "limit": 1000,
+   "count": 1,
+   "pages": 1
+  }
+ },
+ {
+  "links": {
+   "self": "/api/fmc_config/v1/domain/lab/object/portobjectgroups?expanded=true&limit=1000"
+  },
+  "items": [
+   {
+    "id": "00000000-0000-0000-0000-000000000014",
+    "type": "PortObjectGroup",
+    "name": "web",
+    "objects": [
+     {
+      "id": "00000000-0000-0000-0000-000000000010",
+      "name": "HTTPS",
+      "type": "ProtocolPortObject"
+     },
+     {
+      "id": "00000000-0000-0000-0000-000000000013",
+      "name": "ping",
+      "type": "ICMPV4Object"
+     }
+    ]
+   }
+  ],
+  "paging": {
+   "offset": 0,
+   "limit": 1000,
+   "count": 1,
+   "pages": 1
+  }
+ },
+ {
+  "links": {
+   "self": "/api/fmc_config/v1/domain/lab/object/securityzones?expanded=true&limit=1000"
+  },
+  "items": [
+   {
+    "id": "00000000-0000-0000-0000-000000000016",
+    "type": "SecurityZone",
+    "name": "INSIDE",
+    "interfaceMode": "ROUTED"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000017",
+    "type": "SecurityZone",
+    "name": "OUTSIDE",
+    "interfaceMode": "ROUTED"
+   }
+  ],
+  "paging": {
+   "offset": 0,
+   "limit": 1000,
+   "count": 2,
+   "pages": 1
+  }
+ },
+ {
+  "links": {
+   "self": "/api/fmc_config/v1/domain/lab/object/timeranges?expanded=true&limit=1000"
+  },
+  "items": [
+   {
+    "id": "00000000-0000-0000-0000-000000000018",
+    "type": "TimeRange",
+    "name": "maintenance",
+    "effectiveStartDateTime": "2026-01-01T20:00",
+    "effectiveEndDateTime": "2026-06-30T23:00",
+    "recurrenceList": []
+   }
+  ],
+  "paging": {
+   "offset": 0,
+   "limit": 1000,
+   "count": 1,
+   "pages": 1
+  }
+ }
+]

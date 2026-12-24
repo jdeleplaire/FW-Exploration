@@ -1,0 +1,20 @@
+id: JNPR-BP-004
+title: Délai d'inactivité des sessions supérieur à 10 minutes
+description: >-
+  Une session d'administration laissée ouverte sur un poste non verrouillé donne accès au
+  pare-feu. Le délai configuré, global ou de la classe la plus permissive, dépasse 10 minutes.
+referential: juniper
+reference:
+  document: "Junos OS User Access and Authentication Administration Guide"
+  section: "Configuring Login Classes — idle-timeout"
+reference_a_verifier: true
+severity: low
+vendors: [juniper]
+condition:
+  subject: admin_access
+  match: {fact: session_timeout, gt: 10}
+message: "Les sessions d'administration ne se ferment qu'après plus de 10 minutes d'inactivité."
+remediation:
+  generic: Limiter à 10 minutes ou moins l'inactivité d'une session d'administration.
+  juniper: >-
+    Configurer « idle-timeout 10 » ou moins sur chaque classe utilisée (« system login class »).

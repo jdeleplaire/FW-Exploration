@@ -18,9 +18,9 @@ from fwaudit.core.xml import Element
 from fwaudit.model import secrets
 from fwaudit.model.base import Vendor
 from fwaudit.model.document import NirDocument
-from fwaudit.model.policy import AdminAccess, Context, Device
+from fwaudit.model.policy import AddressSpace, AdminAccess, Context, Device
 from fwaudit.model.report import ConversionReport, Severity
-from fwaudit.renderers.base import RenderResult, layered_policy_issues
+from fwaudit.renderers.base import RenderResult, foreign_policy_issues, layered_policy_issues
 from fwaudit.renderers.paloalto import admin, network, objects, policy
 from fwaudit.renderers.paloalto.tree import Names, RenderState, child, ensure_steps, path
 from fwaudit.vendors.paloalto import (
@@ -149,6 +149,7 @@ def _render_vsys(container: Element, ctx: Context, state: RenderState) -> None:
             network.render_zone(vsys, zone, names)
     objects.render_objects(vsys, ctx, names, state, shared=False)
     state.issues.extend(layered_policy_issues(ctx))
+    state.issues.extend(foreign_policy_issues(ctx, AddressSpace.PRE_NAT, Vendor.PALOALTO))
     profile_types = {p.id: p.profile_type for p in ctx.security_profiles}
     for rulebase in ctx.rulebases:
         rules = path(vsys, "rulebase", "security", "rules") if rulebase.rules else None

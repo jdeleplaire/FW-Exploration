@@ -1,0 +1,24 @@
+id: CSCO-BP-001
+title: Administration acceptée depuis n'importe quelle adresse
+description: >-
+  Une commande « ssh », « telnet » ou « http » autorise l'administration depuis tout réseau
+  (0.0.0.0/0 ou ::/0) sur au moins une interface. L'accès doit se limiter au réseau
+  d'administration.
+referential: cisco
+reference:
+  document: "Cisco ASA Series General Operations CLI Configuration Guide"
+  version: "9.16"
+  section: "Management Access — Configure ASA Access for HTTPS, Telnet, or SSH"
+reference_a_verifier: true
+severity: high
+vendors: [cisco]
+vendor_specific: true
+condition:
+  subject: context
+  match: {fact: extensions, has_key: cisco.admin_from_any}
+message: "Le contexte « {name} » accepte des sessions d'administration depuis toute adresse."
+remediation:
+  generic: Limiter les accès d'administration aux seules adresses du réseau d'administration.
+  cisco: >-
+    Remplacer « ssh 0.0.0.0 0.0.0.0 <interface> » (de même pour « http » et « telnet ») par le
+    réseau d'administration, et retirer Telnet.

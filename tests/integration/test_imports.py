@@ -422,3 +422,80 @@ def test_checkpoint_archive_import_export_and_audit(
     _work(settings)
     page = client.get(audit.headers["location"]).text
     assert "srv-ancien" in page and "gw-siege" in page
+
+
+@pytest.mark.parametrize(
+    ("fixture", "parser", "expected"),
+    [
+        ("asa.txt", "cisco.asa", "CSCO-BP-001"),
+        ("fmc_export.json", "cisco.fmc", "ANSSI-FLT-006"),
+    ],
+)
+def test_cisco_import_export_and_audit(  # noqa: PLR0913, PLR0917 - fixtures et cas
+    client: TestClient,
+    db: Session,
+    clock: FixedClock,
+    settings: Settings,
+    tree: dict[str, Perimeter],
+    fixture: str,
+    parser: str,
+    expected: str,
+) -> None:
+    """ASA : exportable. FMC : en lecture seule, une politique FTD se modifie dans le FMC."""
+    content = Path("tests/fixtures/synthetic/parsers/cisco") / fixture
+    make_user(db, "auditeur", role=Role.AUDITOR, perimeter_id=tree["a"].id)
+    db.commit()
+    csrf = _web_login(client, clock, "auditeur")
+    files = {"file": (fixture, content.read_bytes(), "application/octet-stream")}
+    form = {"perimeter_id": str(tree["a"].id), "csrf_token": csrf}
+    location = client.post("/imports", data=form, files=files).headers["location"]
+    _work(settings)
+    row = db.get(ConfigImportRow, int(location.rsplit("/", 1)[1]))
+    assert row is not None
+    db.refresh(row)
+    assert (row.status, row.parser) == ("succeeded", parser)
+    offered = f"{location}/export" in client.get(location).text
+    assert offered is (parser == "cisco.asa")
+    if offered:
+        exported = client.get(f"{location}/export")
+        assert exported.status_code == 200
+        assert "NotAReal" not in exported.text and "FWAUDIT-SECRET-REF:" in exported.text
+    audit = client.post(
+        f"{location}/audits", data={"csrf_token": csrf, "packs": ["anssi", "cisco"]}
+    )
+    assert audit.status_code == 303
+    _work(settings)
+    assert expected in client.get(audit.headers["location"]).text
+
+
+@pytest.mark.parametrize("fixture", ["srx.set", "groupes.conf", "srx.xml"])
+def test_juniper_import_export_and_audit(  # noqa: PLR0913, PLR0917 - fixtures et cas
+    client: TestClient,
+    db: Session,
+    clock: FixedClock,
+    settings: Settings,
+    tree: dict[str, Perimeter],
+    fixture: str,
+) -> None:
+    """Les trois écritures de Junos s'importent, s'exportent en « set » et s'auditent."""
+    content = (Path("tests/fixtures/synthetic/parsers/juniper") / fixture).read_bytes()
+    make_user(db, "auditeur", role=Role.AUDITOR, perimeter_id=tree["a"].id)
+    db.commit()
+    csrf = _web_login(client, clock, "auditeur")
+    files = {"file": (fixture, content, "application/octet-stream")}
+    form = {"perimeter_id": str(tree["a"].id), "csrf_token": csrf}
+    location = client.post("/imports", data=form, files=files).headers["location"]
+    _work(settings)
+    row = db.get(ConfigImportRow, int(location.rsplit("/", 1)[1]))
+    assert row is not None
+    db.refresh(row)
+    assert (row.status, row.parser) == ("succeeded", "juniper.junos")
+    exported = client.get(f"{location}/export")
+    assert exported.status_code == 200 and "\nset security " in exported.text
+    assert "NotAReal" not in exported.text
+    audit = client.post(
+        f"{location}/audits", data={"csrf_token": csrf, "packs": ["anssi", "juniper"]}
+    )
+    assert audit.status_code == 303
+    _work(settings)
+    assert "JNPR-BP-002" in client.get(audit.headers["location"]).text

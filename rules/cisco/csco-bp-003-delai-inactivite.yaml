@@ -1,0 +1,20 @@
+id: CSCO-BP-003
+title: Délai d'inactivité SSH supérieur à 10 minutes
+description: >-
+  Une session d'administration laissée ouverte sur un poste non verrouillé donne accès au
+  pare-feu. Le délai par défaut de l'ASA est de 5 minutes ; il a été allongé.
+referential: cisco
+reference:
+  document: "Cisco ASA Series General Operations CLI Configuration Guide"
+  version: "9.16"
+  section: "Management Access — Configure SSH Access"
+reference_a_verifier: true
+severity: low
+vendors: [cisco]
+condition:
+  subject: admin_access
+  match: {fact: session_timeout, gt: 10}
+message: "Les sessions d'administration ne se ferment qu'après plus de 10 minutes d'inactivité."
+remediation:
+  generic: Limiter à 10 minutes ou moins l'inactivité d'une session d'administration.
+  cisco: Configurer « ssh timeout 10 » ou moins.

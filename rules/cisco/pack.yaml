@@ -1,0 +1,10 @@
+# Pack de règles Cisco (phase 5.4). Références à vérifier : chaque règle porte
+# reference_a_verifier: true.
+id: cisco
+title: Bonnes pratiques Cisco — ASA, FTD et FMC
+version: 1.0.0
+referential: cisco
+nir: [1]
+description: >-
+  Contrôles propres à Cisco, dérivés de la documentation publique de l'éditeur (guides de
+  configuration ASA et FMC). Aucun contenu n'est recopié : chaque règle cite sa source.

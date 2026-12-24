@@ -1,0 +1,181 @@
+fw-siege# show running-config
+: Saved
+
+:
+: Serial Number: SYNTHETIC0001
+: Hardware:   ASAv, 2048 MB RAM, CPU Xeon 2400 MHz
+:
+ASA Version 9.16(4)
+!
+hostname fw-siege
+domain-name example.com
+enable password NotARealEnableHash pbkdf2
+names
+name 192.0.2.53 srv-dns description resolveur interne
+!
+interface GigabitEthernet0/0
+ description Acces Internet
+ nameif outside
+ security-level 0
+ ip address 203.0.113.2 255.255.255.0 standby 203.0.113.3
+!
+interface GigabitEthernet0/1
+ nameif inside
+ security-level 100
+ ip address 192.0.2.1 255.255.255.128
+ ipv6 address 2001:db8:1::1/64
+ ospf authentication-key NotARealOspfKey
+!
+interface GigabitEthernet0/2
+ nameif dmz
+ security-level 50
+ ip address 192.0.2.129 255.255.255.192
+!
+interface GigabitEthernet0/3
+ shutdown
+ no nameif
+ no security-level
+ no ip address
+!
+banner login Acces reserve aux personnes autorisees
+banner login Toute connexion est journalisee
+boot system disk0:/asa9164-smp-k8.bin
+ftp mode passive
+time-range chantier
+ absolute start 08:00 01 January 2026 end 18:00 30 June 2026
+ periodic weekdays 8:00 to 18:00
+!
+object network srv-web
+ host 192.0.2.130
+ description Serveur web public
+object network srv-web-public
+ host 203.0.113.10
+object network lan-siege
+ subnet 192.0.2.0 255.255.255.128
+object network plage-vpn
+ range 198.51.100.10 198.51.100.20
+object network site-partenaire
+ fqdn v4 partenaire.example.net
+object network srv-ancien
+ host 192.0.2.200
+object network lan-v6
+ subnet 2001:db8:1::/64
+object network vpn-siege
+ subnet 198.51.100.128 255.255.255.128
+object service svc-appli
+ service tcp destination range 8000 8010
+object service svc-ntp
+ service udp source gt 1023 destination eq ntp
+object-group network serveurs-internes
+ description Serveurs internes
+ network-object object srv-web
+ network-object host 192.0.2.131
+ network-object 198.51.100.0 255.255.255.240
+ network-object host srv-dns
+object-group network tous-serveurs
+ group-object serveurs-internes
+ network-object object plage-vpn
+object-group service web tcp
+ port-object eq www
+ port-object eq https
+object-group service dns tcp-udp
+ port-object eq domain
+object-group service mixte
+ service-object object svc-appli
+ service-object tcp destination eq ssh
+ service-object udp destination range 5000 5010
+ service-object icmp echo
+object-group protocol TCPUDP
+ protocol-object udp
+ protocol-object tcp
+object-group icmp-type diagnostic
+ icmp-object echo
+ icmp-object echo-reply
+object-group user equipe-reseau
+ user LOCAL\alice
+access-list outside_in remark Publication du site web
+access-list outside_in extended permit tcp any object srv-web object-group web log
+access-list outside_in extended permit icmp any4 object lan-siege object-group diagnostic
+access-list outside_in extended deny ip any any log
+access-list inside_in remark Resolution de noms
+access-list inside_in extended permit object-group TCPUDP object lan-siege host srv-dns object-group dns
+access-list inside_in extended permit object-group mixte object lan-siege object-group tous-serveurs log warnings interval 600
+access-list inside_in extended permit tcp object lan-siege any eq telnet time-range chantier
+access-list inside_in extended permit object svc-ntp object lan-siege object site-partenaire inactive
+access-list inside_in extended permit tcp object lan-siege gt 1023 interface outside neq smtp log disable
+access-list inside_in extended permit ip object-group-user equipe-reseau object lan-siege any
+access-list inside_in extended permit tcp object lan-siege any object-group inconnu
+access-list inside_in extended permit ip any any
+access-list inside_in remark fin de la politique interne
+access-list globale extended deny udp any any eq snmp log
+access-list globale extended permit icmp6 any6 any6 echo
+access-list vpn_siege extended permit ip object lan-siege object vpn-siege
+access-list tunnel standard permit 192.0.2.0 255.255.255.128
+access-list gestion extended permit tcp any any eq ssh
+pager lines 24
+logging enable
+logging trap informational
+logging host inside 192.0.2.50
+mtu outside 1500
+mtu inside 1500
+icmp unreachable rate-limit 1 burst-size 1
+nat (inside,outside) source static lan-siege lan-siege destination static vpn-siege vpn-siege no-proxy-arp route-lookup
+nat (inside,outside) source dynamic serveurs-internes pat-pool plage-vpn interface destination static site-partenaire site-partenaire description vers partenaire
+!
+object network srv-web
+ nat (dmz,outside) static srv-web-public
+object network lan-siege
+ nat (inside,outside) dynamic interface
+!
+nat (dmz,outside) after-auto source dynamic any interface inactive
+access-group outside_in in interface outside
+access-group inside_in in interface inside
+access-group globale global
+access-group gestion in interface outside control-plane
+route outside 0.0.0.0 0.0.0.0 203.0.113.1 1
+route inside 198.51.100.0 255.255.255.0 192.0.2.126 10 track 1
+ipv6 route outside ::/0 2001:db8:f::1
+timeout xlate 3:00:00
+aaa-server RADIUS-SIEGE protocol radius
+aaa-server RADIUS-SIEGE (inside) host 192.0.2.60
+ key NotARealRadiusKey
+ authentication-port 1812
+aaa authentication ssh console RADIUS-SIEGE LOCAL
+http server enable
+http 192.0.2.0 255.255.255.128 inside
+http 0.0.0.0 0.0.0.0 outside
+snmp-server host inside 192.0.2.51 community NotARealCommunity version 2c
+snmp-server user superviseur lecture v3 encrypted auth sha NotARealAuthKey priv aes 128 NotARealPrivKey
+snmp-server enable traps snmp authentication linkup linkdown coldstart
+crypto map carte 10 match address vpn_siege
+crypto ca certificate chain racine
+ certificate ca 01
+    30820001 02030405
+  quit
+telnet 192.0.2.0 255.255.255.128 inside
+telnet timeout 5
+ssh 0.0.0.0 0.0.0.0 outside
+ssh 192.0.2.0 255.255.255.128 inside
+ssh timeout 30
+ssh key-exchange group dh-group14-sha256
+console timeout 0
+ntp authentication-key 1 md5 NotARealNtpKey
+ntp server 192.0.2.52 key 1 source inside prefer
+!
+username admin password NotARealUserHash pbkdf2 privilege 15
+username lecteur password ***** pbkdf2 privilege 5
+username admin attributes
+ service-type admin
+tunnel-group 198.51.100.1 type ipsec-l2l
+tunnel-group 198.51.100.1 ipsec-attributes
+ ikev1 pre-shared-key NotARealPsk
+!
+class-map inspection_default
+ match default-inspection-traffic
+policy-map global_policy
+ class inspection_default
+  inspect dns
+service-policy global_policy global
+prompt hostname context
+Cryptochecksum:00000000000000000000000000000000
+: end

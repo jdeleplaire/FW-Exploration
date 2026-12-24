@@ -40,7 +40,10 @@ from tests.unit.renderers.test_paloalto_renderer import foreign_document
 
 VENDORS = FIXTURES.parent
 FOREIGN = sorted(
-    p for name in ("paloalto", "fortinet") for p in (VENDORS / name).iterdir() if p.is_file()
+    p
+    for name in ("paloalto", "fortinet", "juniper")
+    for p in (VENDORS / name).iterdir()
+    if p.is_file()
 )
 MANAGEMENT: dict[str, Any] = json.loads((FIXTURES / "management_export.json").read_bytes())
 
@@ -254,6 +257,13 @@ def _damaged(changes: list[tuple[tuple[Any, ...], Any]]) -> Any:
         except KeyError, IndexError, TypeError:
             continue
     return value
+
+
+def test_any_beside_other_values_round_trips() -> None:
+    """« Any » mêlé à d'autres objets : ces derniers ne comptent pas comme cités."""
+    path = ("access-rulebases", 0, "rulebase", 2, "rulebase", 2, "service", 0)
+    first = parse(_damaged([(path, "Any")])).document
+    assert nir_equivalent(first, parse(render(first).text.encode()).document)
 
 
 @settings(deadline=None, max_examples=60, suppress_health_check=[HealthCheck.too_slow])

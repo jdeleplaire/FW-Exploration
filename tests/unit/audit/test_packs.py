@@ -6,6 +6,7 @@ sur un NIR modifié à la main.
 """
 
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 
@@ -51,6 +52,10 @@ NOT_EVALUABLE_ON_PANOS = {"ANSSI-FLT-008", "ANSSI-ADM-004", "ANSSI-LOG-001"}
 
 # Vérifiées par les tests propres à Check Point, en fin de fichier.
 CHECKPOINT_RULES = {"CP-BP-001", "CP-BP-002", "CP-BP-003"}
+# Vérifiées par les tests propres à Cisco, en fin de fichier.
+CISCO_RULES = {"CSCO-BP-001", "CSCO-BP-002", "CSCO-BP-003", "CSCO-BP-004"}
+# Vérifiées par les tests propres à Juniper, en fin de fichier.
+JUNIPER_RULES = {f"JNPR-BP-00{number}" for number in range(1, 6)}
 
 
 def findings(document: NirDocument, packs: list[RulePack]) -> set[tuple[str, str]]:
@@ -67,7 +72,8 @@ def test_every_shipped_rule_is_exercised(packs: list[RulePack]) -> None:
     shipped = {r.id for p in packs for r in p.rules}
     exercised = {rule_id for rule_id, _ in EXPECTED_AUDIT_CASES}
     fortinet = {rule_id for rule_id, _, _ in EXPECTED_FORTIGATE if rule_id.startswith("FTNT-")}
-    assert shipped == exercised | NOT_EVALUABLE_ON_PANOS | fortinet | CHECKPOINT_RULES
+    others = fortinet | CHECKPOINT_RULES | CISCO_RULES | JUNIPER_RULES
+    assert shipped == exercised | NOT_EVALUABLE_ON_PANOS | others
     assert not exercised & NOT_EVALUABLE_ON_PANOS
 
 
@@ -233,3 +239,82 @@ def test_checkpoint_implicit_accept(packs: list[RulePack]) -> None:
     changed = document.model_copy(update={"devices": (device,)})
     assert ("CP-BP-002", "Global Network") in findings(changed, packs)
     assert "CP-BP-002" not in {rule_id for rule_id, _ in findings(document, packs)}
+
+
+CISCO_FIXTURES = SYNTHETIC / "parsers" / "cisco"
+
+
+def test_asa_fixture(packs: list[RulePack]) -> None:
+    """Administration ouverte, délai trop long, et rejet final jugé sur la seule ACL globale."""
+    found = findings(parse_file(CISCO_FIXTURES / "asa.txt"), packs)
+    assert {
+        ("CSCO-BP-001", "default"),
+        ("CSCO-BP-003", "administration"),
+        ("ANSSI-ADM-001", "GigabitEthernet0/1"),
+        ("ANSSI-FLT-001", "inside_in #8"),
+        ("ANSSI-FLT-008", "inside_in #3"),
+    } <= found
+    # L'ACL globale suit celles des interfaces : elle seule doit finir par un rejet.
+    assert {name for rule, name in found if rule == "ANSSI-FLT-005"} == {"globale (global)"}
+    # Les objets cités par une commande conservée (VPN) ou développés dans une règle servent.
+    assert {name for rule, name in found if rule in {"ANSSI-FLT-011", "ANSSI-FLT-012"}} == {
+        "srv-ancien",
+        "lan-v6",
+    }
+
+
+def test_asa_contexts(packs: list[RulePack]) -> None:
+    """Niveau de sécurité sans access-list ; NTP réglé dans le contexte système."""
+    result = evaluate(parse_file(CISCO_FIXTURES / "multi_context.txt"), packs, now=NOW)
+    found = {(f.rule_id, f.context) for f in result.findings}
+    assert ("CSCO-BP-002", "client-a") in found
+    assert ("CSCO-BP-002", "client-b") not in found
+    assert "ANSSI-ADM-003" not in {rule_id for rule_id, _ in found}
+
+
+def test_fmc_default_action(packs: list[RulePack]) -> None:
+    document = parse_file(CISCO_FIXTURES / "fmc_export.json")
+    found = findings(document, packs)
+    assert "CSCO-BP-004" not in {rule_id for rule_id, _ in found}
+    # « Refus final journalisé » : le rejet explicite du parent termine la politique.
+    assert "ANSSI-FLT-005" not in {rule_id for rule_id, _ in found}
+    base = document.devices[0].contexts[0].rulebases[0]
+    changed = replace_context(
+        document, "default", rulebases=(base.model_copy(update={"implicit_action": Action.ALLOW}),)
+    )
+    assert ("CSCO-BP-004", "Agence") in findings(changed, packs)
+
+
+JUNIPER_FIXTURES = SYNTHETIC / "parsers" / "juniper"
+
+
+def test_srx_fixture(packs: list[RulePack]) -> None:
+    found = findings(parse_file(JUNIPER_FIXTURES / "srx.set"), packs)
+    assert {("JNPR-BP-002", "default"), ("JNPR-BP-004", "administration")} <= found
+    # Telnet est admis par une zone, mais éteint sous « system services » : rien à reprocher.
+    assert "ANSSI-ADM-001" not in {rule for rule, _ in found}
+    # La politique globale « rejet-final » termine la base ; root ne peut pas se connecter en SSH.
+    assert not {"ANSSI-FLT-005", "JNPR-BP-001", "JNPR-BP-003", "JNPR-BP-005"} & {
+        r for r, _ in found
+    }
+
+
+def test_srx_logical_systems(packs: list[RulePack]) -> None:
+    """Réglages globaux absents d'un système logique : non reprochés à celui-ci."""
+    result = evaluate(parse_file(JUNIPER_FIXTURES / "systemes_logiques.set"), packs, now=NOW)
+    found = {(f.rule_id, f.context) for f in result.findings}
+    assert ("JNPR-BP-005", "client-a") in found
+    assert {c for rule, c in found if rule == "JNPR-BP-005"} == {"client-a"}
+    assert {c for rule, c in found if rule.startswith("ANSSI-ADM")} == {"default"}
+
+
+def test_srx_packet_mode_and_root_login(packs: list[RulePack], tmp_path: Path) -> None:
+    risky = (
+        b"\nset security forwarding-options family inet6 mode packet-based"
+        b"\nset system services ssh root-login allow\n"
+    )
+    data = (JUNIPER_FIXTURES / "srx.set").read_bytes()
+    path = tmp_path / "srx.set"
+    path.write_bytes(data.replace(b"set system services ssh root-login deny\n", b"") + risky)
+    found = findings(parse_file(path), packs)
+    assert {("JNPR-BP-001", "default"), ("JNPR-BP-003", "administration")} <= found

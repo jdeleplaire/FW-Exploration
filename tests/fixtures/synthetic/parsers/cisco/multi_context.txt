@@ -1,0 +1,55 @@
+: Saved
+:
+ASA Version 9.20(2) <system>
+!
+hostname chassis
+mac-address auto
+interface Port-channel1.10
+ vlan 10
+context client-a
+  allocate-interface Port-channel1.10
+  config-url ftp://sauvegarde:NotARealFtpPassword@192.0.2.9/client-a.cfg
+: end
+: Saved
+:
+ASA Version 9.20(2) <context>
+!
+hostname client-a
+interface Port-channel1.10
+ nameif lan
+ security-level 90
+ ip address 192.0.2.1 255.255.255.0
+interface Port-channel1.20
+ nameif wan
+ security-level 10
+ ip address 203.0.113.1 255.255.255.0
+object network poste
+ host 192.0.2.5
+access-list commune extended permit tcp object poste any eq https
+access-list commune extended deny ip any any
+access-group commune in interface wan
+ssh 192.0.2.0 255.255.255.0 lan
+: end
+: Saved
+:
+ASA Version 9.20(2) <context>
+!
+hostname client-b
+interface Port-channel1.30
+ nameif lan
+ security-level 100
+ ip address 198.51.100.1 255.255.255.128
+interface Port-channel1.40
+ nameif dmz
+ security-level 100
+ ip address 198.51.100.129 255.255.255.128
+same-security-traffic permit inter-interface
+object network poste
+ host 198.51.100.5
+access-list commune extended permit tcp object poste any eq https
+access-list commune extended deny ip any any
+access-group commune in interface lan
+access-group commune in interface dmz
+access-group commune out interface dmz
+snmp-server community NotARealOtherCommunity
+: end
