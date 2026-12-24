@@ -74,3 +74,38 @@ ces exceptions ne doit être présentée comme « non exploitable ».
 - **Avant le 2027-01-18 :** renouveler le scan ; supprimer chaque exception devenue inutile ;
   pour celles qui restent, faire l'analyse d'atteignabilité et produire un document VEX joint à
   la release (ADR-0009 §3), ou remplacer le composant. Une prolongation exige un nouvel ADR.
+
+## Amendement 1 (2026-12-24) — CVE-2026-120664, OpenSSL
+
+- **Statut :** proposé, à valider avec la PR #11
+- **Expiration :** 2027-01-18, comme les autres exceptions
+
+| Paquet | Version | CVE | Gravité | Correctif |
+|---|---|---|---|---|
+| `libssl3t64` | 3.5.10-1~deb13u1 | CVE-2026-120664 | High | aucun correctif (won't fix) |
+
+Constat publié le 2026-12-22 ; il fait échouer `container-scan` sur `main` et sur les PR. L'exception
+suit les règles ci-dessus : version exacte, date, seuil du scan inchangé. Elle porte à 29 le nombre
+d'exceptions. Contrairement aux 28 premières, celle-ci a été analysée.
+
+**Le défaut** (fiche OSV `DEBIAN-CVE-2026-120664`) : vérifier une chaîne de certificats dont le
+certificat final porte une extension RFC 3779 invalide peut occuper le processeur jusqu'à une minute
+environ. Ni corruption ni fuite de mémoire ; la chaîne est refusée à la fin. Il faut que
+l'application ait installé un rappel de vérification qui **accepte les erreurs** de certificat,
+configuration déconseillée par OpenSSL.
+
+**Exposition de fwaudit** (relevée dans le code et les dépendances d'exécution) :
+- le code de l'application n'utilise pas le module `ssl` ; le TLS des utilisateurs est terminé par
+  nginx, hors de cette image ;
+- le module `ssl` de Python n'offre pas de rappel de vérification de certificat ;
+- la seule connexion TLS possible est celle vers PostgreSQL, par `psycopg-binary`, qui embarque sa
+  propre copie d'OpenSSL et n'utilise pas `libssl3t64`.
+
+**Conclusion :** aucun chemin vers le défaut n'a été trouvé dans `libssl3t64`. C'est une lecture du
+code, pas un essai d'exploitation.
+
+**Limite :** le scan ne signale pas la copie d'OpenSSL embarquée par `psycopg-binary`
+(3.5.10 également, donc concernée). La configuration d'exemple joint PostgreSQL par une socket locale,
+sans TLS. Sinon, le défaut n'y serait atteignable que par un serveur PostgreSQL malveillant, et si `libpq` acceptait les erreurs
+de certificat, ce que son code source n'a pas permis de confirmer ici (non consulté). À traiter dans
+l'analyse prévue avant le 2027-01-18.
