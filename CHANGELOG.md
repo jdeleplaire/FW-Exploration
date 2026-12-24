@@ -146,7 +146,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
     les access-lists sortantes ;
   - pack d'audit `rules/cisco` 1.0.0 (quatre règles, `reference_a_verifier: true`) ;
   - guide « Importer l'export d'une console centrale » : section Cisco.
-- Phase 5.5 — Juniper SRX (ADR-0019, proposé) :
+- Phase 5.5 — Juniper SRX (ADR-0019) :
   - parseur `juniper.junos` : commandes `set`, accolades et XML ramenés à une même lecture ; groupes
     de configuration, `deactivate`, systèmes logiques et tenants ; politiques de paires de zones et
     globales, carnets d'adresses par zone, trois familles de NAT, administration ;

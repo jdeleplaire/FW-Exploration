@@ -1,6 +1,6 @@
 # ADR-0019 — Correspondance Juniper ↔ NIR (SRX)
 
-- **Statut :** proposé
+- **Statut :** accepté (validé le 2026-12-24)
 - **Date :** 2026-12-24
 - **Décideurs :** responsable du projet (validation), agent de développement (proposition)
 
