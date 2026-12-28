@@ -8,6 +8,7 @@ marqueurs explicites, signalés au rapport : le fichier produit est à compléte
 
 from __future__ import annotations
 
+import re
 from typing import Final
 
 from pydantic import JsonValue
@@ -19,8 +20,9 @@ from fwaudit.model import secrets
 from fwaudit.model.base import Vendor
 from fwaudit.model.document import NirDocument
 from fwaudit.model.policy import AddressSpace, AdminAccess, Context, Device
-from fwaudit.model.report import ConversionReport, Severity
+from fwaudit.model.report import Severity
 from fwaudit.renderers.base import RenderResult, foreign_policy_issues, layered_policy_issues
+from fwaudit.renderers.foreign import Traits, localize
 from fwaudit.renderers.paloalto import admin, network, objects, policy
 from fwaudit.renderers.paloalto.tree import Names, RenderState, child, ensure_steps, path
 from fwaudit.vendors.paloalto import (
@@ -37,6 +39,18 @@ from fwaudit.vendors.paloalto import (
 DEFAULT_CONFIG_VERSION: Final = "11.1.0"
 DEFAULT_DEVICE_ENTRY: Final = "localhost.localdomain"
 EXT_SERVICES_ONLY: Final = "paloalto.services_only"
+
+
+TRAITS: Final = Traits(
+    vendor=Vendor.PALOALTO,
+    label="PAN-OS",
+    invalid=re.compile(r"[^A-Za-z0-9 ._-]"),
+    reserved=frozenset({"any", "none", "shared", "application-default"}),
+    max_object=63,
+    max_rule=63,
+    max_zone=31,
+    unsupported=objects.unsupported,
+)
 
 
 class PanosRenderer:
@@ -60,7 +74,9 @@ class PanosRenderer:
                 "permet pas de reconstituer les templates (ADR-0015)"
             )
             raise ValidationError(msg)
-        state = RenderState()
+        localized = localize(document, TRAITS)
+        document = localized.document
+        state = RenderState(issues=localized.issues)
         root = _root(document.devices[0])
         main_admin = _main_admin(document.devices[0])
         if main_admin is not None:
@@ -76,7 +92,7 @@ class PanosRenderer:
             text='<?xml version="1.0"?>\n' + body + "\n",
             filename="running-config.xml",
             media_type="application/xml",
-            report=ConversionReport(issues=tuple(state.issues)),
+            report=localized.report(state.issues),
         )
 
 

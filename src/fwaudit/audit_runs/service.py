@@ -8,7 +8,6 @@ signalé « introuvable ». L'évaluation elle-même a lieu dans le worker (tâc
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -24,27 +23,12 @@ from fwaudit.core.clock import Clock
 from fwaudit.core.errors import NotFoundError, ValidationError
 from fwaudit.db import audit_log, jobs
 from fwaudit.db.models import AuditRunRow, ConfigImportRow
-from fwaudit.reports.formats import ReportFormat, render_report
+from fwaudit.reports.formats import ReportFile, ReportFormat, render_report
 from fwaudit.reports.view import ReportInfo
 
 AUDIT_JOB = "audit.run"
 REPORT_TITLE = "Rapport d'audit"
 MAX_RUNS_LISTED = 50
-
-
-@dataclass(frozen=True, slots=True)
-class ReportFile:
-    """Rapport prêt au téléchargement.
-
-    Attributes:
-        content: octets du fichier.
-        filename: nom proposé.
-        media_type: type MIME.
-    """
-
-    content: bytes
-    filename: str
-    media_type: str
 
 
 def available_packs(rules_dir: Path) -> list[PackManifest]:

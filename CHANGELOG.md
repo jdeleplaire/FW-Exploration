@@ -157,6 +157,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
     `junos-host`, le mode paquet et les règles approchées ;
   - pack d'audit `rules/juniper` 1.0.0 (cinq règles, `reference_a_verifier: true`) ;
   - guide « Importer l'export d'une console centrale » : section Juniper.
+- Phase 6 — conversion (ADR-0020, proposé) :
+  - conversion d'un équipement importé vers tout autre constructeur, par le NIR, dans le worker ;
+  - contrôle indépendant : la configuration produite est relue par le parseur cible en sous-processus
+    isolé, puis comparée règle par règle ; tout écart non déclaré par le renderer est ajouté au rapport,
+    en point bloquant s'il peut ouvrir du trafic ;
+  - page de comparaison avant / après sans JavaScript, rapports HTML, PDF, CSV et JSON, API ;
+  - export refusé tant que les points bloquants ne sont pas acquittés avec un motif ; demande,
+    acquittement et exports journalisés ;
+  - table `conversion_runs` (migration 0004) ;
+  - guide « Convertir une configuration ».
 - Guide de déploiement en lab : procédure de mise à jour (§ 6), en Docker Compose et en systemd, avec
   sauvegarde préalable, contrôles et retour arrière.
 - Guide de déploiement en lab : désinstallation et remise à zéro (§ 7), en Docker Compose et en
@@ -186,13 +196,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 - ADR-0011 : 28 exceptions temporaires au scan d'image (CVE sans correctif publié dans glibc,
   libgcc, OpenSSL et Python 3.15.3), liées à la version exacte des paquets, expirant le 2027-01-18 ;
   contrôle automatique des dates (`scripts/check_scan_exceptions.py`). Module `bz2` retiré de l'image.
-- ADR-0011, amendement 1 (proposé) : exception temporaire pour CVE-2026-120664 (OpenSSL, sans correctif
+- ADR-0011, amendement 1 (accepté le 2026-12-28) : exception temporaire pour CVE-2026-120664 (OpenSSL, sans correctif
   Debian), avec analyse d'exposition, expirant le 2027-01-18.
 - Redirections limitées aux chemins locaux (constat CodeQL, CWE-601).
 - Actions GitHub et hooks pre-commit épinglés par SHA et mis à jour ; uv épinglé ; lockfile obligatoire en CI.
 - Hook anti-données réelles : détection des adresses IPv6 hors plage de documentation.
 
 ### Corrigé
+- Conversion vers PAN-OS et FortiOS : noms en double ou refusés par le format cible, qui pouvaient donner une destination fausse ou une configuration illisible ; version d'un autre constructeur reprise comme version PAN-OS ; groupes mêlant IPv4 et IPv6 vers FortiOS.
 - Renderer FortiOS : un document sans administration produisait une sauvegarde que l'import ne reconnaissait plus.
 - Parseur Check Point : un objet placé à côté de « Any » dans une colonne était tenu pour cité, marque perdue à l'aller-retour. Trouvé par les tests de mutation.
 - Équivalence NIR : le tri des listes d'extensions dépendait de l'ordre des clés, ce qui pouvait déclarer différents deux documents identiques.

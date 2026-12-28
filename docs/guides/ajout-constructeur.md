@@ -55,7 +55,10 @@ Le renderer :
 - ne produit qu'un texte exporté et ne pousse jamais rien vers un équipement ;
 - signale chaque élément NIR non traduisible en LOSS et chaque secret à ressaisir en WARNING ;
 - réinsère les blocs non analysés de son propre constructeur ; ceux d'un autre constructeur
-  donnent un point LOSS.
+  donnent un point LOSS ;
+- adapte un NIR venu d'un autre constructeur (noms valides et uniques, objets sans équivalent) : voir
+  `renderers/foreign.py`, qui le fait à partir d'un `Traits` ;
+- n'écrit jamais active une autorisation qui a perdu un critère.
 
 ## 5. Tests
 - Fixtures synthétiques dans `tests/fixtures/synthetic/parsers/<constructeur>/` : un cas simple, un
@@ -68,6 +71,9 @@ Le renderer :
 
   Attendu : jamais d'exception autre que `ValidationError`, jamais de NIR invalide.
 - Couverture ≥ 95 % sur `parsers/`.
+- **Conversion** : ajouter les fixtures à `SOURCES` dans `tests/unit/conversion/test_engine.py`. Chaque
+  équipement y est converti vers tous les autres constructeurs, relu, et toute règle qui diffère doit
+  figurer au rapport (ADR-0020).
 
 ## 6. Intégration
 L'import web et API, le worker et le stockage sont génériques : un parseur enregistré est

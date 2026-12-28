@@ -15,11 +15,14 @@ from fastapi.responses import HTMLResponse, Response
 from fwaudit.audit_runs.service import AuditRunService, available_packs
 from fwaudit.auth.rbac import Permission
 from fwaudit.auth.service import AuthContext
+from fwaudit.conversion.engine import rule_count
+from fwaudit.conversion_runs.service import ConversionRunService
 from fwaudit.core.config import Settings
 from fwaudit.core.errors import ValidationError
 from fwaudit.db.models import ConfigImportRow, JobRow
 from fwaudit.imports.service import Export, ImportService, native_export_available
 from fwaudit.model.report import Severity
+from fwaudit.reports.conversion import VENDOR_LABELS
 from fwaudit.web.deps import Ctx, Web
 from fwaudit.web.render import CsrfForm, check_csrf, redirect
 
@@ -88,6 +91,23 @@ def audit_panel(web: Web, ctx: AuthContext, row: ConfigImportRow) -> dict[str, A
     }
 
 
+def conversion_panel(web: Web, ctx: AuthContext, row: ConfigImportRow) -> dict[str, Any]:
+    """Section « Conversions » de la fiche : conversions passées, équipements, droit de lancer."""
+    if row.status != "succeeded":
+        return {"conversions": [], "devices": [], "vendors": {}, "can_convert": False}
+    svc = ConversionRunService(web.db, web.state.clock, ctx)
+    can_convert = svc.can_run(row)
+    devices = svc.devices(row) if can_convert else []
+    sources = {device.vendor for device in devices}
+    return {
+        "conversions": svc.list_for_import(row.id),
+        "devices": [(d.id, d.name, rule_count(d)) for d in devices],
+        # Un import ne porte qu'un constructeur : sa propre cible n'est pas proposée.
+        "vendors": {v.value: label for v, label in VENDOR_LABELS.items() if sources != {v}},
+        "can_convert": can_convert and bool(devices),
+    }
+
+
 def _list_page(web: Web, ctx: AuthContext, page: int = 1, **extra: Any) -> Response:
     svc = _service(web, ctx)
     rows = svc.list_visible(limit=PAGE_SIZE + 1, offset=(page - 1) * PAGE_SIZE)
@@ -135,9 +155,14 @@ async def upload(
 
 
 def detail_page(
-    web: Web, ctx: AuthContext, import_id: int, *, audit_error: str | None = None
+    web: Web,
+    ctx: AuthContext,
+    import_id: int,
+    *,
+    audit_error: str | None = None,
+    conversion_error: str | None = None,
 ) -> Response:
-    """Fiche d'un import ; ``audit_error`` signale un lancement d'audit refusé (statut 400)."""
+    """Fiche d'un import ; les erreurs signalent un lancement refusé (statut 400)."""
     svc = _service(web, ctx)
     row = svc.get(import_id)
     issues = sorted(svc.report(row).issues, key=lambda i: SEVERITY_RANK[i.severity])
@@ -151,14 +176,17 @@ def detail_page(
         can_delete=ctx.can(Permission.CONFIG_DELETE, row.perimeter.path),
         native_export=native_export_available(row),
         audit_error=audit_error,
-        status_code=400 if audit_error else 200,
+        conversion_error=conversion_error,
+        vendor_labels=VENDOR_LABELS,
+        status_code=400 if audit_error or conversion_error else 200,
         **audit_panel(web, ctx, row),
+        **conversion_panel(web, ctx, row),
     )
 
 
 @router.get("/{import_id}", response_class=HTMLResponse)
 def detail(web: Web, ctx: Ctx, import_id: int) -> Response:
-    """Fiche d'un import : état, synthèse, rapport d'analyse et audits."""
+    """Fiche d'un import : état, synthèse, rapport d'analyse, audits et conversions."""
     return detail_page(web, ctx, import_id)
 
 

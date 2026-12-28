@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from fwaudit.audit_runs.job import AUDIT_JOB, run_audit_job
 from fwaudit.auth.admin import create_initial_admin
+from fwaudit.conversion_runs.job import CONVERSION_JOB, run_conversion_job
 from fwaudit.core.clock import SystemClock
 from fwaudit.core.config import Settings, load_settings
 from fwaudit.core.crypto import SecretBox, derive_key, generate_master_key, load_master_key
@@ -41,6 +42,7 @@ log = logging.getLogger("fwaudit.cli")
 JOB_HANDLERS: dict[str, jobs.JobHandler] = {
     IMPORT_JOB: run_import_job,
     AUDIT_JOB: run_audit_job,
+    CONVERSION_JOB: run_conversion_job,
 }
 FINGERPRINT_PURPOSE = "secret-fingerprint"
 

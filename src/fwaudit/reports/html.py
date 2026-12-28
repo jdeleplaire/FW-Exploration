@@ -44,10 +44,10 @@ def _environment() -> Environment:
     return env
 
 
-_ENV = _environment()
+ENVIRONMENT = _environment()
 
 
 def html_report(result: AuditResult, info: ReportInfo) -> bytes:
     """Rapport HTML complet, encodé en UTF-8."""
-    template = _ENV.get_template("report.html.j2")
+    template = ENVIRONMENT.get_template("report.html.j2")
     return template.render(view=build_view(result, info)).encode("utf-8")

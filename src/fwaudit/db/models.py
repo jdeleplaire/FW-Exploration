@@ -232,3 +232,40 @@ class AuditRunRow(Base):
     updated_at: Mapped[datetime]
 
     config_import: Mapped[ConfigImportRow] = relationship(lazy="joined")
+
+
+class ConversionRunRow(Base):
+    """Conversion d'un équipement importé vers un autre constructeur (phase 6, ADR-0020).
+
+    Le texte produit est conservé tel qu'il a été comparé : l'export remet exactement la version
+    acquittée, même après une mise à jour du renderer. Une conversion disparaît avec son import.
+    """
+
+    __tablename__ = "conversion_runs"
+    __table_args__ = (
+        Index("ix_conversion_runs_import", "import_id", "created_at"),
+        CheckConstraint(
+            "status IN ('queued', 'succeeded', 'failed')", name="ck_conversion_runs_status"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    import_id: Mapped[int] = mapped_column(ForeignKey("config_imports.id", ondelete="CASCADE"))
+    requested_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    device_id: Mapped[str] = mapped_column(String(64))
+    device_name: Mapped[str] = mapped_column(Text)
+    target: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16), default="queued")
+    # Chargée seulement à l'export : elle peut être volumineuse.
+    output: Mapped[str | None] = mapped_column(Text, deferred=True)
+    result: Mapped[dict[str, Any] | None]
+    summary: Mapped[dict[str, Any] | None]
+    error: Mapped[str | None] = mapped_column(Text)
+    acknowledged_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    acknowledged_at: Mapped[datetime | None]
+    acknowledgement: Mapped[str | None] = mapped_column(Text)
+    job_id: Mapped[int | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime]
+    updated_at: Mapped[datetime]
+
+    config_import: Mapped[ConfigImportRow] = relationship(lazy="joined")

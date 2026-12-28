@@ -77,7 +77,7 @@ ces exceptions ne doit être présentée comme « non exploitable ».
 
 ## Amendement 1 (2026-12-24) — CVE-2026-120664, OpenSSL
 
-- **Statut :** proposé, en attente de validation
+- **Statut :** accepté (validé le 2026-12-28)
 - **Expiration :** 2027-01-18, comme les autres exceptions
 
 | Paquet | Version | CVE | Gravité | Correctif |

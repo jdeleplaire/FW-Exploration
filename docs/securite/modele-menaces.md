@@ -60,6 +60,7 @@ mise à jour ; **F5** hôte → conteneurs.
 | T20 | E | Évasion du conteneur ou de l'hôte via la mise à jour | Pas de socket Docker dans les conteneurs, CLI hôte pour la mise à jour Docker | 9 |
 | T21 | T | Compromission de la chaîne d'approvisionnement (dépendance, action CI) | Lockfile avec empreintes, actions épinglées par SHA, pip-audit et scan d'image bloquants, SBOM, minimum de dépendances | 0 |
 | T22 | S, E | Dérive de configuration du durcissement : un plan généré affaiblit le filtrage | Diff obligatoire, justification par changement, vérification ensembliste que le plan ne fait que **restreindre** (sauf mention explicite), approbation à 4 yeux | 8 |
+| T23 | T, E | Conversion qui ouvre en silence du trafic refusé à l'origine | Relecture de la configuration produite par le parseur cible, comparaison règle par règle, point bloquant sur toute ouverture possible, acquittement motivé et journalisé avant export (ADR-0020) | 6 |
 
 ## 4. Hypothèses et risques résiduels
 - L'hôte et l'hyperviseur sont considérés comme de confiance ; un administrateur système malveillant
