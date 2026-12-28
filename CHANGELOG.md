@@ -186,6 +186,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 - ADR-0011 : 28 exceptions temporaires au scan d'image (CVE sans correctif publié dans glibc,
   libgcc, OpenSSL et Python 3.15.3), liées à la version exacte des paquets, expirant le 2027-01-18 ;
   contrôle automatique des dates (`scripts/check_scan_exceptions.py`). Module `bz2` retiré de l'image.
+- ADR-0011, amendement 1 (proposé) : exception temporaire pour CVE-2026-120664 (OpenSSL, sans correctif
+  Debian), avec analyse d'exposition, expirant le 2027-01-18.
 - Redirections limitées aux chemins locaux (constat CodeQL, CWE-601).
 - Actions GitHub et hooks pre-commit épinglés par SHA et mis à jour ; uv épinglé ; lockfile obligatoire en CI.
 - Hook anti-données réelles : détection des adresses IPv6 hors plage de documentation.
