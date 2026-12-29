@@ -53,3 +53,14 @@ dl.facts dd { margin: 0; }
 .audit-low { color: #1d4ed8; }
 .verify { background: #fef3c7; color: #78350f; padding: 0 .25rem; border-radius: 3px; }
 fieldset label { display: block; }
+/* Conversions (phase 6) : comparaison avant / après */
+table.diff { table-layout: fixed; }
+table.diff th.state { width: 12rem; }
+table.diff td { overflow-wrap: anywhere; }
+dl.cells { display: grid; grid-template-columns: max-content 1fr; gap: 0 .6rem; margin: .2rem 0 0;
+           font-size: .9em; }
+dl.cells dt { color: var(--muted); }
+dl.cells dd { margin: 0; }
+.opens { color: var(--danger); font-weight: 600; }
+.rule-opens { background: #fdf0f0; }
+.rule-changed { background: #fef9ec; }

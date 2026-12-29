@@ -37,6 +37,21 @@ class Report:
     extension: str
 
 
+@dataclass(frozen=True, slots=True)
+class ReportFile:
+    """Rapport prêt au téléchargement.
+
+    Attributes:
+        content: octets du fichier.
+        filename: nom proposé.
+        media_type: type MIME.
+    """
+
+    content: bytes
+    filename: str
+    media_type: str
+
+
 _RENDERERS: dict[ReportFormat, tuple[Callable[[AuditResult, ReportInfo], bytes], str]] = {
     ReportFormat.HTML: (html_report, "text/html; charset=utf-8"),
     ReportFormat.PDF: (pdf_report, "application/pdf"),

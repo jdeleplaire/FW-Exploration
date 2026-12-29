@@ -5,6 +5,7 @@ from __future__ import annotations
 import ipaddress
 from collections.abc import Mapping
 
+from fwaudit.model.base import NirElement
 from fwaudit.model.objects import (
     AddressGroup,
     AddressKind,
@@ -41,6 +42,13 @@ from fwaudit.vendors.fortinet_cli import Node, new_config, new_entry, put, resto
 #: Extensions d'objets écrits ailleurs, ou jamais écrits (créés à partir d'une référence).
 _SKIPPED = (EXT_IMPLICIT, EXT_UNRESOLVED, EXT_VIP, EXT_IPPOOL, EXT_PART, EXT_VIP_GROUP)
 _ONETIME_FORMAT = "%H:%M %Y/%m/%d"
+
+
+def unsupported(element: NirElement) -> str | None:
+    """Raison pour laquelle un objet d'un autre constructeur ne peut pas être écrit."""
+    if isinstance(element, AddressGroup) and element.dynamic_filter is not None:
+        return "groupe dynamique ou défini hors de la configuration"
+    return None
 
 
 def skipped(extensions: Mapping[str, object]) -> bool:

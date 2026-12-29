@@ -10,13 +10,21 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from fwaudit import __version__
 from fwaudit.api import audits as api_audits
+from fwaudit.api import conversions as api_conversions
 from fwaudit.api import imports as api_imports
 from fwaudit.api import v1
 from fwaudit.core.clock import Clock, SystemClock
 from fwaudit.core.config import Settings
 from fwaudit.core.crypto import SecretBox
 from fwaudit.core.errors import NotFoundError, PermissionDeniedError, ValidationError
-from fwaudit.web import routes_admin, routes_audits, routes_auth, routes_imports, routes_main
+from fwaudit.web import (
+    routes_admin,
+    routes_audits,
+    routes_auth,
+    routes_conversions,
+    routes_imports,
+    routes_main,
+)
 from fwaudit.web.deps import AppState, RedirectTo
 from fwaudit.web.i18n import translate
 from fwaudit.web.render import STATIC_DIR, make_templates, redirect
@@ -58,9 +66,11 @@ def create_app(
         routes_admin,
         routes_imports,
         routes_audits,
+        routes_conversions,
         v1,
         api_imports,
         api_audits,
+        api_conversions,
     ):
         app.include_router(module.router)
     _install_error_handlers(app)

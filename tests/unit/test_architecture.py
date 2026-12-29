@@ -74,9 +74,20 @@ def test_parsers_and_renderers_only_meet_through_the_nir() -> None:
     assert problems == []
 
 
+def test_conversion_only_reads_configurations_through_an_injected_reader() -> None:
+    """Le moteur de conversion ne connaît aucun parseur : la relecture isolée lui est fournie."""
+    problems = [
+        path.relative_to(SRC).as_posix()
+        for path, tree in _modules()
+        if path.relative_to(SRC).parts[0] == "conversion"
+        and any(n.startswith("fwaudit.parsers") for n in _imported(tree))
+    ]
+    assert problems == []
+
+
 # Le domaine (NIR, audit, durcissement) ne dépend ni de la base ni du web (§9, architecture
 # hexagonale) : il reste testable et réutilisable seul.
-DOMAIN_PACKAGES = {"model", "audit", "hardening", "reports"}
+DOMAIN_PACKAGES = {"model", "audit", "hardening", "reports", "conversion"}
 INFRASTRUCTURE = (
     "fwaudit.db",
     "fwaudit.web",

@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}{{ _("conversions.detail") }} {{ row.id }}{% endblock %}
+{% macro rule(view) %}
+<strong>{{ view.name }}</strong> <small>{{ view.action }}</small>{% if not view.enabled %} <em>{{ _("conversions.inactive") }}</em>{% endif %}
+<dl class="cells">{% for label, values in view.cells %}<dt>{{ label }}</dt><dd>{{ values | join(", ") }}</dd>{% endfor %}</dl>
+{% endmacro %}
+{% macro diff(title, comparisons) %}
+{% if comparisons %}
+<h3>{{ title }} ({{ comparisons | length }})</h3>
+<table class="diff">
+  <thead><tr><th class="state">{{ _("imports.status") }}</th><th>{{ _("conversions.before") }}</th><th>{{ _("conversions.after") }}</th></tr></thead>
+  <tbody>
+  {% for r in comparisons %}
+    <tr class="{% if r.opens %}rule-opens{% elif r.status.value != "identical" %}rule-changed{% endif %}">
+      <td><strong>{{ status_labels[r.status] }}</strong>{% if r.opens %}<br><span class="opens">{{ opens }}</span>{% endif %}{% for text in r.differences %}<br><small>{{ text }}</small>{% endfor %}</td>
+      <td>{% if r.source %}{{ rule(r.source) }}{% else %}—{% endif %}</td>
+      <td>{% for target in r.targets %}{{ rule(target) }}{% else %}—{% endfor %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endmacro %}
+{% block content %}
+<h1>{{ _("conversions.detail") }} n° {{ row.id }} — {{ row.device_name }} {{ _("conversions.to") }} {{ target_label }}</h1>
+<dl class="facts">
+  <dt>{{ _("conversions.import") }}</dt><dd><a href="/imports/{{ row.import_id }}">n° {{ row.import_id }} — {{ row.config_import.filename }}</a></dd>
+  <dt>{{ _("imports.perimeter") }}</dt><dd>{{ row.config_import.perimeter.name }}</dd>
+  <dt>{{ _("audits.requested") }}</dt><dd>{{ row.created_at.strftime("%Y-%m-%d %H:%M:%S") }}</dd>
+  <dt>{{ _("imports.status") }}</dt><dd class="status-{{ row.status }}">{{ _("audits.status." ~ row.status) }}{% if row.status == "queued" and job_state %} ({{ _("imports.job." ~ job_state) }}){% endif %}</dd>
+  {% if row.error %}<dt>{{ _("imports.error") }}</dt><dd>{{ row.error }}</dd>{% endif %}
+  {% if result %}<dt>SHA-256</dt><dd><code class="wrap">{{ result.sha256 }}</code></dd>{% endif %}
+</dl>
+{% if row.status == "queued" %}<p class="alert notice" role="status">{{ _("conversions.pending") }} <a href="/conversions/{{ row.id }}">{{ _("imports.refresh") }}</a></p>{% endif %}
+{% if result %}
+<h2>{{ _("audits.summary") }}</h2>
+<table>
+  <thead><tr>{% for sev in ["blocking", "loss", "warning", "info"] %}<th>{{ _("conversions.count." ~ sev) }}</th>{% endfor %}{% for label, count in statuses %}<th>{{ _("conversions.rules") }} {{ label }}</th>{% endfor %}</tr></thead>
+  <tbody><tr>{% for sev in ["blocking", "loss", "warning", "info"] %}<td>{{ row.summary[sev] }}</td>{% endfor %}{% for label, count in statuses %}<td>{{ count }}</td>{% endfor %}</tr></tbody>
+</table>
+<h2 id="export">{{ _("conversions.export") }}</h2>
+{% if row.acknowledged_at %}
+<p class="alert warning">{{ _("conversions.acknowledged") }} {{ row.acknowledged_at.strftime("%Y-%m-%d %H:%M:%S") }} UTC{% if acknowledged_by %}, {{ acknowledged_by }}{% endif %} : {{ row.acknowledgement }}</p>
+{% endif %}
+{% if not exportable %}
+<div class="alert error"><p>{{ row.summary["blocking"] }} {{ _("conversions.locked") }}</p></div>
+{% if can_convert %}
+<form method="post" action="/conversions/{{ row.id }}/acknowledge">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label for="reason">{{ _("conversions.reason") }}</label>
+  <input id="reason" name="reason" maxlength="{{ max_reason }}" required>
+  <button type="submit">{{ _("conversions.acknowledge") }}</button>
+</form>
+{% endif %}
+{% elif can_convert %}
+<p><a href="/conversions/{{ row.id }}/export">{{ _("conversions.download") }} ({{ result.filename }})</a></p>
+{% endif %}
+<p><small>{{ _("conversions.note") }}</small></p>
+{% if can_export %}
+<p>{{ _("audits.downloads") }} :
+{% for f in formats %}<a href="/conversions/{{ row.id }}/report?format={{ f.value }}">{{ f.value | upper }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
+</p>
+{% endif %}
+<h2>{{ _("conversions.issues") }} ({{ issues_total }})</h2>
+{% if issues_total > issues | length %}<p><small>{{ _("imports.truncated") }} {{ issues | length }}.</small></p>{% endif %}
+{% if issues %}
+<table>
+  <thead><tr><th>{{ _("imports.severity") }}</th><th>{{ _("imports.feature") }}</th><th>{{ _("imports.explanation") }}</th><th>{{ _("imports.action") }}</th></tr></thead>
+  <tbody>
+  {% for issue in issues %}
+    <tr class="severity-{{ issue.severity.value }}"><td>{{ _("severity." ~ issue.severity.value) }}</td><td><code>{{ issue.feature }}</code></td><td>{{ issue.explanation }}</td><td>{{ issue.proposed_action or "" }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>{{ _("conversions.no_issues") }}</p>
+{% endif %}
+<h2 id="comparison">{{ _("conversions.comparison") }}</h2>
+{% if contexts %}
+<p>
+  {% if shown == "all" %}<a href="/conversions/{{ row.id }}?rules=changes#comparison">{{ _("conversions.show_changes") }}</a>{% else %}{{ _("conversions.only_changes") }} <a href="/conversions/{{ row.id }}?rules=all#comparison">{{ _("conversions.show_all") }}</a>{% endif %}
+</p>
+{% if hidden_rows %}<p><small>{{ hidden_rows }} {{ _("conversions.hidden") }}</small></p>{% endif %}
+{% else %}
+<p>{{ _("conversions.no_comparison") }}</p>
+{% endif %}
+{% for section in contexts %}
+<section>
+  <h3>{{ section.context.source }}{% if section.context.target %} → {{ section.context.target }}{% endif %}</h3>
+  {% for note in section.context.notes %}<p class="alert warning">{{ note }}</p>{% endfor %}
+  <table>
+    <thead><tr><th>{{ _("conversions.elements") }}</th><th>{{ _("conversions.before") }}</th><th>{{ _("conversions.after") }}</th></tr></thead>
+    <tbody>{% for label, before, after in section.context.counts %}<tr><td>{{ label }}</td><td>{{ before }}</td><td>{{ after }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {{ diff(_("imports.stats.security_rules"), section.rules) }}
+  {{ diff(_("imports.stats.nat_rules"), section.nat_rules) }}
+</section>
+{% endfor %}
+{% endif %}
+<p><a href="/imports/{{ row.import_id }}#conversions">{{ _("audits.back") }}</a></p>
+{% endblock %}

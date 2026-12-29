@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ info.title }}</title>
+<style>
+body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 80rem; color: #1b1b1b; line-height: 1.45; padding: 0 1rem; }
+h2 { border-bottom: 2px solid #ccc; padding-bottom: .25rem; margin-top: 2.5rem; }
+table { border-collapse: collapse; width: 100%; margin: .75rem 0; }
+th, td { border: 1px solid #ccc; padding: .35rem .5rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+th { background: #f2f2f2; }
+table.diff { table-layout: fixed; }
+table.diff th.state { width: 11rem; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .1rem .75rem; margin: 0; }
+dt { font-weight: 600; }
+dd { margin: 0; overflow-wrap: anywhere; }
+.blocking, .opens { color: #b91c1c; font-weight: 600; }
+.loss { color: #b45309; font-weight: 600; }
+.changed { background: #fff7ed; }
+.off { color: #4b5563; font-style: italic; }
+footer { margin-top: 3rem; color: #555; font-size: .9em; }
+@media print { body { margin: 0; max-width: none; } tr { break-inside: avoid; } }
+</style>
+</head>
+<body>
+{% macro rule(view) %}
+<strong>{{ view.name }}</strong> <small>{{ view.action }}</small>{% if not view.enabled %} <span class="off">inactive</span>{% endif %}
+
+<dl>{% for label, values in view.cells %}<dt>{{ label }}</dt><dd>{{ values | join(", ") }}</dd>{% endfor %}</dl>
+{% endmacro %}
+{% macro diff(title, comparisons) %}
+{% if comparisons %}
+<h3>{{ title }} ({{ comparisons | length }})</h3>
+<table class="diff">
+<thead><tr><th class="state">État</th><th>Avant</th><th>Après</th></tr></thead>
+<tbody>
+{% for row in comparisons %}
+<tr{% if row.status.value != "identical" %} class="changed"{% endif %}>
+<td>{{ status_labels[row.status] }}{% if row.opens %}<br><span class="opens">{{ opens }}</span>{% endif %}{% for text in row.differences %}<br><small>{{ text }}</small>{% endfor %}</td>
+<td>{% if row.source %}{{ rule(row.source) }}{% else %}—{% endif %}</td>
+<td>{% for target in row.targets %}{{ rule(target) }}{% else %}—{% endfor %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+{% endmacro %}
+<header>
+<h1>{{ info.title }}</h1>
+<p><strong>{{ r.device }}</strong> : {{ vendor_labels[r.source_vendor] }} vers {{ vendor_labels[r.target_vendor] }}</p>
+</header>
+
+<section>
+<h2>Contexte</h2>
+<dl>
+<dt>Fichier importé</dt><dd>{{ info.source_name }}</dd>
+<dt>Configuration produite</dt><dd>{{ r.filename }}, SHA-256 <code>{{ r.sha256 }}</code></dd>
+<dt>Rapport généré</dt><dd>{{ timestamp(info.generated_at) }} par {{ info.generated_by }}</dd>
+</dl>
+</section>
+
+<section>
+<h2>Synthèse</h2>
+<table>
+<thead><tr>{% for sev, label, count in summary %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+<tbody><tr>{% for sev, label, count in summary %}<td class="{{ sev.value }}">{{ count }}</td>{% endfor %}</tr></tbody>
+</table>
+{% if statuses %}
+<table>
+<thead><tr>{% for status, label, count in statuses %}<th>Règles : {{ label }}</th>{% endfor %}</tr></thead>
+<tbody><tr>{% for status, label, count in statuses %}<td>{{ count }}</td>{% endfor %}</tr></tbody>
+</table>
+{% endif %}
+</section>
+
+<section>
+<h2>Points à reprendre ({{ issues | length }})</h2>
+{% if issues %}
+<table>
+<thead><tr><th>Criticité</th><th>Fonction</th><th>Explication</th><th>Action proposée</th></tr></thead>
+<tbody>
+{% for issue in issues %}
+<tr><td class="{{ issue.severity.value }}">{{ severity_labels[issue.severity] }}</td><td><code>{{ issue.feature }}</code></td><td>{{ issue.explanation }}</td><td>{{ issue.proposed_action or "" }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p>Aucun point relevé.</p>
+{% endif %}
+</section>
+
+{% for context in r.contexts %}
+<section>
+<h2>Comparaison : {{ context.source }}{% if context.target %} → {{ context.target }}{% endif %}</h2>
+{% for note in context.notes %}<p class="loss">{{ note }}</p>{% endfor %}
+<table>
+<thead><tr><th>Éléments</th><th>Avant</th><th>Après</th></tr></thead>
+<tbody>{% for label, before, after in context.counts %}<tr><td>{{ label }}</td><td>{{ before }}</td><td>{{ after }}</td></tr>{% endfor %}</tbody>
+</table>
+{{ diff("Règles de sécurité", context.rules) }}
+{{ diff("Règles NAT", context.nat_rules) }}
+</section>
+{% endfor %}
+
+<footer>
+<p>Rapport produit hors ligne par fwaudit. La configuration convertie est exportée seulement : rien n'est envoyé à un équipement. Elle est à relire et à tester avant tout chargement.</p>
+</footer>
+</body>
+</html>

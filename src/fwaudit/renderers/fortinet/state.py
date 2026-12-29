@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from fwaudit.model.base import NirElement
 from fwaudit.model.document import iter_elements
-from fwaudit.model.objects import AddressObject, RefList
+from fwaudit.model.objects import AddressGroup, AddressObject, RefList
 from fwaudit.model.policy import Context
 from fwaudit.model.report import ConversionIssue, Severity
 from fwaudit.vendors.fortinet import EXT_FAMILY, FAMILY_IPV6
@@ -61,6 +61,8 @@ class Names:
             return False
         if element.vendor_extensions.get(EXT_FAMILY) == FAMILY_IPV6:
             return True
+        if isinstance(element, AddressGroup):
+            return any(self.is_ipv6(member) for member in element.member_ids)
         return isinstance(element, AddressObject) and is_ipv6_value(element.value)
 
 

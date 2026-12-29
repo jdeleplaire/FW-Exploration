@@ -9,6 +9,7 @@ comme dans une sauvegarde FortiOS. Rien n'est jamais envoyé à un équipement.
 
 from __future__ import annotations
 
+import re
 from typing import Final
 
 from fwaudit.core.errors import ValidationError
@@ -16,11 +17,12 @@ from fwaudit.model import secrets
 from fwaudit.model.base import Vendor
 from fwaudit.model.document import NirDocument
 from fwaudit.model.policy import Context, Device, UnparsedBlock
-from fwaudit.model.report import ConversionReport, Severity
+from fwaudit.model.report import Severity
 from fwaudit.renderers.base import RenderResult
+from fwaudit.renderers.foreign import Traits, localize
 from fwaudit.renderers.fortinet import admin, network, objects
 from fwaudit.renderers.fortinet.policy import PolicyWriter, render_vips
-from fwaudit.renderers.fortinet.state import Names, RenderState
+from fwaudit.renderers.fortinet.state import Names, RenderState, is_ipv6_value
 from fwaudit.vendors import fortinet_cli as cli
 from fwaudit.vendors.fortinet import (
     EXT_AFTER_POLICY,
@@ -39,6 +41,19 @@ from fwaudit.vendors.fortinet_cli import Node, new_config, new_entry
 FILENAME: Final = "fortigate-backup.conf"
 
 
+TRAITS: Final = Traits(
+    vendor=Vendor.FORTINET,
+    label="FortiOS",
+    invalid=re.compile(r"[<>()#'\"\\\x00-\x1f]"),
+    reserved=frozenset({"any", "all", "none", "always"}),
+    max_object=79,
+    max_rule=35,
+    max_zone=35,
+    unsupported=objects.unsupported,
+    is_ipv6=lambda address: is_ipv6_value(address.value),
+)
+
+
 class FortiosRenderer:
     """Renderer FortiOS (sauvegarde texte complète)."""
 
@@ -54,7 +69,9 @@ class FortiosRenderer:
         if not document.devices:
             msg = "document NIR sans équipement"
             raise ValidationError(msg)
-        state = RenderState()
+        localized = localize(document, TRAITS)
+        document = localized.document
+        state = RenderState(issues=localized.issues)
         device = document.devices[0]
         if len(document.devices) > 1:
             state.issue(
@@ -75,7 +92,7 @@ class FortiosRenderer:
             text=text,
             filename=FILENAME,
             media_type="text/plain",
-            report=ConversionReport(issues=tuple(state.issues)),
+            report=localized.report(state.issues),
         )
 
 

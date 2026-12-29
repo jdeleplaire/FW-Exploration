@@ -155,7 +155,7 @@ def reparse(text: str) -> NirDocument:
 def test_foreign_document_renders_and_reports_losses() -> None:
     result = PanosRenderer().render(foreign_document())
     features = {issue.feature for issue in result.report.issues}
-    assert {"address.any", "service.protocol", "unparsed", "secret.marker"} <= features
+    assert {"address.any", "object.unsupported", "unparsed", "secret.marker"} <= features
     losses = [i for i in result.report.issues if i.severity == Severity.LOSS]
     assert len(losses) == 3
     root = xml.parse_bytes(result.text.encode())

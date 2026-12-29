@@ -35,6 +35,15 @@ PROTOCOL_TAGS = {number: tag for tag, number in SERVICE_PROTOCOLS.items()}
 _NOT_RENDERED = (EXT_LITERAL, EXT_PREDEFINED, EXT_UNRESOLVED)
 
 
+def unsupported(element: NirElement) -> str | None:
+    """Raison pour laquelle un objet d'un autre constructeur ne peut pas être écrit."""
+    if isinstance(element, ServiceObject) and element.protocol not in PROTOCOL_TAGS:
+        return f"service du protocole IP {element.protocol} (une application PAN-OS le remplace)"
+    if isinstance(element, AddressGroup) and element.dynamic_filter is not None:
+        return "groupe dynamique ou défini hors de la configuration"
+    return None
+
+
 def is_shared(element: NirElement) -> bool:
     """Vrai si l'élément provient de ``<shared>``."""
     return element.vendor_extensions.get(EXT_SCOPE) == SHARED
