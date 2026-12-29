@@ -1,6 +1,6 @@
 # ADR-0020 — Conversion entre constructeurs, relecture et acquittement
 
-- **Statut :** proposé, en attente de validation
+- **Statut :** accepté (validé le 2026-12-29)
 - **Date :** 2026-12-28
 - **Décideurs :** responsable du projet (validation), agent de développement (proposition)
 

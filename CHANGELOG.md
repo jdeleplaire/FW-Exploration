@@ -157,7 +157,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
     `junos-host`, le mode paquet et les règles approchées ;
   - pack d'audit `rules/juniper` 1.0.0 (cinq règles, `reference_a_verifier: true`) ;
   - guide « Importer l'export d'une console centrale » : section Juniper.
-- Phase 6 — conversion (ADR-0020, proposé) :
+- Phase 6 — conversion (ADR-0020) :
   - conversion d'un équipement importé vers tout autre constructeur, par le NIR, dans le worker ;
   - contrôle indépendant : la configuration produite est relue par le parseur cible en sous-processus
     isolé, puis comparée règle par règle ; tout écart non déclaré par le renderer est ajouté au rapport,
