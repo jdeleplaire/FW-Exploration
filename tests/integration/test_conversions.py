@@ -207,12 +207,13 @@ def test_failures_are_results(world: World, monkeypatch: pytest.MonkeyPatch) -> 
     other = _import(world, auditor, CLEAN)
     gone = svc.create(other.id, svc.devices(other)[0].id, "cisco")
     db.commit()
+    job = db.get(JobRow, gone.job_id)
+    assert job is not None
     ImportService(db, world.clock, auditor).delete(other.id)
     db.commit()
     _work(world.settings)
-    job = db.scalars(select(JobRow).where(JobRow.kind == CONVERSION_JOB)).all()[-1]
+    db.refresh(job)
     assert job.state == "succeeded" and job.result == {"status": "skipped"}
-    assert gone.id
 
 
 # --- Interface web -------------------------------------------------------------------------------
