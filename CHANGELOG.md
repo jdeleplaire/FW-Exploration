@@ -203,6 +203,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 - Hook anti-données réelles : détection des adresses IPv6 hors plage de documentation.
 
 ### Corrigé
+- Test d'intégration des conversions : tâche ciblée par son identifiant ; une requête sans tri faisait échouer la CI au hasard.
 - Conversion vers PAN-OS et FortiOS : noms en double ou refusés par le format cible, qui pouvaient donner une destination fausse ou une configuration illisible ; version d'un autre constructeur reprise comme version PAN-OS ; groupes mêlant IPv4 et IPv6 vers FortiOS.
 - Renderer FortiOS : un document sans administration produisait une sauvegarde que l'import ne reconnaissait plus.
 - Parseur Check Point : un objet placé à côté de « Any » dans une colonne était tenu pour cité, marque perdue à l'aller-retour. Trouvé par les tests de mutation.
