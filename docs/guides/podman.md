@@ -9,6 +9,31 @@ image, les mêmes données et le même durcissement.
 
 Vérifiez d'abord la signature du paquet : étape 1 de [`installation.md`](installation.md).
 
+## Déploiement automatique
+Un script fait les étapes 1 et 2 ci-dessous, sans internet, et les mises à jour. **Après avoir vérifié la signature**, car
+le script vient du paquet, lancez avec votre compte d'administration :
+
+<!-- essai: non -->
+```bash
+tar -xf fwaudit-1.0.0.tar fwaudit-1.0.0/podman/deployer.sh
+sudo bash fwaudit-1.0.0/podman/deployer.sh fwaudit-1.0.0.tar --cle-publique fwaudit-signature.pub \
+  --nom fwaudit.example.com --admin admin
+```
+`fwaudit-1.0.0.tar.sig` doit être à côté du paquet. Le mot de passe de l'administrateur est demandé au clavier. À la fin, le
+script rappelle de **copier la clé maîtresse dans votre coffre-fort** ; il ne l'affiche jamais lui-même.
+
+| Besoin | Option |
+|---|---|
+| Contrôler le serveur et le paquet, sans rien modifier | `--verifier` |
+| Installer le certificat signé par votre autorité | `--certificat FICHIER`, et `--cle-tls FICHIER` si la clé vient d'ailleurs |
+| Ouvrir au réseau | `--ecoute 0.0.0.0`, et `--port PORT` |
+| Essayer un paquet non signé | `--sans-signature` au lieu de `--cle-publique` |
+
+Relancer le script est sans danger : clé, certificat, réglages et données sont conservés, et une sauvegarde est faite avant
+toute modification. Pour **mettre à jour**, lancez celui du nouveau paquet, sans `--admin`. En cas d'échec, il s'arrête et
+montre les logs, sans revenir seul à l'ancienne version : voir l'étape 6. Il ne touche pas au pare-feu de l'hôte et ne
+désinstalle rien.
+
 ## 1. Créer le compte dédié
 Avec votre compte d'administration, dans le répertoire qui contient le paquet :
 

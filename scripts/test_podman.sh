@@ -28,6 +28,13 @@ memory_limit() {
   echo "$group : $(cat "$group/memory.max")"
   case $group in *fwaudit-*.service*) ;; *) echo "aucune limite propre au service" >&2; exit 1 ;; esac
 }
+remove_account() {
+  local uid; uid=$(id -u fwaudit)
+  loginctl disable-linger fwaudit
+  loginctl terminate-user fwaudit || true
+  for _ in $(seq 20); do pgrep -u "$uid" > /dev/null || break; sleep 1; done
+  userdel --remove fwaudit
+}
 log=$(mktemp) password=$(openssl rand -hex 16)
 trap 'status=$?; rm -f "$log"; if [ $status != 0 ] && id fwaudit > /dev/null; then
   journalctl --no-pager -n 40 _UID="$(id -u fwaudit)" >&2 || true; fi' EXIT
@@ -90,4 +97,5 @@ refuse health 127.0.0.1
 test -z "$(user podman ps -aq)$(user podman volume ls -q)$(user podman images -q)"
 test ! -e /home/fwaudit/fwaudit
 offline -D
+remove_account
 echo "Paquet essayé avec succès sous Podman."
