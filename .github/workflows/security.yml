@@ -184,6 +184,9 @@ jobs:
           # un serveur ordinaire ne le fait pas, et le compte dédié ne peut pas les lire.
           sudo sed -i '/^XDG_/d' /etc/environment
           sudo scripts/test_podman.sh paquet "$FWAUDIT_VERSION"
+      - name: Déploiement automatique sous Podman
+        if: ${{ !cancelled() }}
+        run: sudo scripts/test_deployer.sh paquet "$FWAUDIT_VERSION"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: paquet

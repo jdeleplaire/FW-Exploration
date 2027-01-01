@@ -95,6 +95,7 @@ Import : fichier ► chiffrement et dépôt ► tâche ► parseur constructeur 
 | D25 | La CI exécute les commandes des guides, sur un Docker vide et sans réseau ; elle ne publie le paquet que si le scan est conforme | un guide faux ou une image vulnérable bloquent la livraison |
 | D26 | Réseau de `web` sans traduction d'adresse | coupe la sortie vers internet sans fermer le port publié |
 | D27 | Podman rootless à côté de Docker, par services Quadlet, sans Compose | aucun démon ni droit root ; `podman-compose` refuse notre fichier, et Podman ignore l'option de D26 : réseau `Internal` à la place |
+| D28 | Script de déploiement Podman en bash, livré dans le paquet signé | relançable, sauvegarde d'abord, signature exigée sauf option d'essai ; pas de retour arrière automatique, qui effacerait des données |
 
 ## 3. Dépendances proposées
 Versions résolues le 2027-01-01 avec empreintes, roues précompilées uniquement (Python 3.15, musl).
@@ -243,6 +244,8 @@ Podman (ajouté le 2027-01-01) :
   nocturne par minuterie. Guide : `docs/guides/podman.md`, exécuté par `scripts/test_podman.sh`.
 - Guide essayé en entier, compte coupé du réseau : sous Podman 5.7 par la CI, avec systemd et limites mémoire appliquées
   par le noyau ; sous Podman 4.9.3 sans ces deux points, faute de cgroups v2. Non essayé : SELinux (RHEL).
+- `deploy/podman/deployer.sh` (à valider) : installation et mise à jour en une commande. Essayé par `scripts/test_deployer.sh` :
+  refus sans signature, port déjà pris puis relance, certificat remplacé, données et clé conservées, version plus ancienne.
 
 ## 6. Points ouverts
 - Commandes `set` : mots et chemins d'une règle vérifiés dans la hiérarchie officielle de PAN-OS 11.1. **À confirmer sur

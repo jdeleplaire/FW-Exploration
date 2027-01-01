@@ -42,6 +42,8 @@ Mêmes processus, ports, limites et secrets ; différences :
 - aucun démon et aucun processus root : tout appartient au compte `fwaudit`. L'utilisateur 10001 du conteneur correspond sur
   l'hôte au début de sa plage `/etc/subuid`, plus 10000 ;
 - chaque conteneur a un processus `conmon` ; `web` y ajoute `rootlessport` et `slirp4netns` ou `pasta`, lancés par Podman ;
+- `deployer.sh` est un script shell lisible, lancé avec `sudo` par l'administrateur, jamais par l'application : il crée le
+  compte, puis tout le reste se fait sous ce compte. Ni téléchargement ni fichier temporaire ;
 - services systemd de l'utilisateur : `fwaudit-web`, `fwaudit-worker`, et `fwaudit-sauvegarde` chaque nuit ;
 - image et volume dans `/home/fwaudit/.local/share/containers` ; logs dans `journalctl` ;
 - réseau `fwaudit` interne : le conteneur n'a aucune route vers l'extérieur.

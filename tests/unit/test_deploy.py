@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -69,6 +70,18 @@ def test_podman_services_are_hardened(name: str) -> None:
     assert all({"noexec", "nosuid", "nodev"} <= set(t.split(",")) for t in keys["Tmpfs"])
     assert keys["Network"] == (["fwaudit.network"] if name == "web" else ["none"])
     assert not any("privileged" in args or ".sock" in args for args in keys.get("PodmanArgs", []))
+
+
+def test_deploy_script_stays_offline_and_rootless() -> None:
+    """Ni téléchargement ni fichier temporaire ; Podman n'est lancé que par le compte dédié."""
+    path = ROOT / "deploy" / "podman" / "deployer.sh"
+    lines = [line.split("#")[0].strip() for line in path.read_text(encoding="utf-8").splitlines()]
+    text = "\n".join(lines)
+    assert not any(word in text for word in ("curl", "wget", "podman pull", "mktemp"))
+    commands = [line for line in lines if re.search(r"\bpodman (run|load|exec|unshare) ", line)]
+    assert commands
+    for line in commands:
+        assert re.search(r"\buser podman |^echo |\(podman exec ", line), line
 
 
 def test_podman_matches_compose() -> None:
