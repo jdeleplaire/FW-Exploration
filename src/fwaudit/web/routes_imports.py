@@ -1,7 +1,7 @@
 """Pages des imports de configurations : dépôt, liste, détail, exports, suppression.
 
 Aucune analyse n'a lieu dans le processus web : le fichier est chiffré, mis en file, puis analysé
-par le worker dans un sous-processus isolé. Les contrôles d'accès par périmètre sont faits par
+par le worker. Les contrôles d'accès par projet sont faits par
 :class:`~fwaudit.imports.service.ImportService`.
 """
 
@@ -9,20 +9,17 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, File, Form, Query, UploadFile
+from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import HTMLResponse, Response
 
 from fwaudit.audit_runs.service import AuditRunService, available_packs
 from fwaudit.auth.rbac import Permission
 from fwaudit.auth.service import AuthContext
-from fwaudit.conversion.engine import rule_count
-from fwaudit.conversion_runs.service import ConversionRunService
 from fwaudit.core.config import Settings
-from fwaudit.core.errors import ValidationError
-from fwaudit.db.models import ConfigImportRow, JobRow
+from fwaudit.core.errors import NotFoundError, ValidationError
+from fwaudit.db.models import ConfigImportRow, JobRow, Project
 from fwaudit.imports.service import Export, ImportService, native_export_available
 from fwaudit.model.report import Severity
-from fwaudit.reports.conversion import VENDOR_LABELS
 from fwaudit.web.deps import Ctx, Web
 from fwaudit.web.render import CsrfForm, check_csrf, redirect
 
@@ -33,7 +30,7 @@ CHUNK = 1024 * 1024
 SEVERITY_RANK = {severity: rank for rank, severity in enumerate(reversed(Severity))}
 
 
-async def read_limited(upload: UploadFile, settings: Settings) -> bytes:
+def read_limited(upload: UploadFile, settings: Settings) -> bytes:
     """Lit le fichier téléversé par blocs, en refusant tout dépassement de la taille maximale.
 
     Raises:
@@ -42,7 +39,7 @@ async def read_limited(upload: UploadFile, settings: Settings) -> bytes:
     limit = settings.max_config_mb * CHUNK
     chunks: list[bytes] = []
     size = 0
-    while chunk := await upload.read(CHUNK):
+    while chunk := upload.file.read(CHUNK):
         size += len(chunk)
         if size > limit:
             msg = f"Fichier trop volumineux (maximum {settings.max_config_mb} Mio)."
@@ -91,35 +88,27 @@ def audit_panel(web: Web, ctx: AuthContext, row: ConfigImportRow) -> dict[str, A
     }
 
 
-def conversion_panel(web: Web, ctx: AuthContext, row: ConfigImportRow) -> dict[str, Any]:
-    """Section « Conversions » de la fiche : conversions passées, équipements, droit de lancer."""
-    if row.status != "succeeded":
-        return {"conversions": [], "devices": [], "vendors": {}, "can_convert": False}
-    svc = ConversionRunService(web.db, web.state.clock, ctx)
-    can_convert = svc.can_run(row)
-    devices = svc.devices(row) if can_convert else []
-    sources = {device.vendor for device in devices}
-    return {
-        "conversions": svc.list_for_import(row.id),
-        "devices": [(d.id, d.name, rule_count(d)) for d in devices],
-        # Un import ne porte qu'un constructeur : sa propre cible n'est pas proposée.
-        "vendors": {v.value: label for v, label in VENDOR_LABELS.items() if sources != {v}},
-        "can_convert": can_convert and bool(devices),
-    }
-
-
-def _list_page(web: Web, ctx: AuthContext, page: int = 1, **extra: Any) -> Response:
-    svc = _service(web, ctx)
-    rows = svc.list_visible(limit=PAGE_SIZE + 1, offset=(page - 1) * PAGE_SIZE)
+def list_page(
+    web: Web, ctx: AuthContext, project_id: int, page: int = 1, *, error: str | None = None
+) -> Response:
+    """Page d'un projet : imports et formulaire de dépôt ; « introuvable » s'il est invisible."""
+    project = web.db.get(Project, project_id)
+    if project is None or not ctx.can(Permission.CONFIG_VIEW, project_id):
+        raise NotFoundError(f"project:{project_id}")
+    rows = _service(web, ctx).list_visible(
+        limit=PAGE_SIZE + 1, offset=(page - 1) * PAGE_SIZE, project_id=project_id
+    )
     return web.render(
         "imports/list.html",
         ctx=ctx,
+        project=project,
         imports=rows[:PAGE_SIZE],
         has_next=len(rows) > PAGE_SIZE,
         page=page,
-        perimeters=svc.importable_perimeters(),
+        can_import=ctx.can(Permission.CONFIG_IMPORT, project_id),
         max_mb=web.state.settings.max_config_mb,
-        **extra,
+        error=error,
+        status_code=400 if error else 200,
     )
 
 
@@ -128,28 +117,22 @@ def _job_state(web: Web, row: ConfigImportRow) -> str | None:
     return job.state if job else None
 
 
-@router.get("", response_class=HTMLResponse)
-def imports(web: Web, ctx: Ctx, page: Annotated[int, Query(ge=1, le=100_000)] = 1) -> Response:
-    """Liste des imports visibles et formulaire de dépôt."""
-    return _list_page(web, ctx, page)
-
-
 @router.post("")
-async def upload(
+def upload(
     web: Web,
     ctx: Ctx,
     file: Annotated[UploadFile, File()],
-    perimeter_id: Annotated[int, Form()],
-    csrf_token: Annotated[str, Form(max_length=128)] = "",
+    project_id: Annotated[int, Form()],
+    csrf_token: Annotated[str | None, Form(max_length=128)] = None,
 ) -> Response:
     """Dépose un fichier de configuration et met son analyse en file."""
     check_csrf(web.token, csrf_token)
     try:
-        data = await read_limited(file, web.state.settings)
-        row = _service(web, ctx).create(perimeter_id, file.filename, data, web.state.box)
+        data = read_limited(file, web.state.settings)
+        row = _service(web, ctx).create(project_id, file.filename, data, web.state.box)
     except ValidationError as exc:
         web.db.rollback()
-        return _list_page(web, ctx, error=str(exc), status_code=400)
+        return list_page(web, ctx, project_id, error=str(exc))
     web.db.commit()
     return redirect(import_url(row.id))
 
@@ -160,7 +143,6 @@ def detail_page(
     import_id: int,
     *,
     audit_error: str | None = None,
-    conversion_error: str | None = None,
 ) -> Response:
     """Fiche d'un import ; les erreurs signalent un lancement refusé (statut 400)."""
     svc = _service(web, ctx)
@@ -173,20 +155,18 @@ def detail_page(
         job_state=_job_state(web, row),
         issues=issues[:MAX_ISSUES_SHOWN],
         issues_total=len(issues),
-        can_delete=ctx.can(Permission.CONFIG_DELETE, row.perimeter.path),
+        can_delete=ctx.can(Permission.CONFIG_DELETE, row.project_id),
         native_export=native_export_available(row),
+        can_export=ctx.can(Permission.CONFIG_EXPORT, row.project_id),
         audit_error=audit_error,
-        conversion_error=conversion_error,
-        vendor_labels=VENDOR_LABELS,
-        status_code=400 if audit_error or conversion_error else 200,
+        status_code=400 if audit_error else 200,
         **audit_panel(web, ctx, row),
-        **conversion_panel(web, ctx, row),
     )
 
 
 @router.get("/{import_id}", response_class=HTMLResponse)
 def detail(web: Web, ctx: Ctx, import_id: int) -> Response:
-    """Fiche d'un import : état, synthèse, rapport d'analyse, audits et conversions."""
+    """Fiche d'un import : état, synthèse, rapport d'analyse et audits."""
     return detail_page(web, ctx, import_id)
 
 
@@ -210,6 +190,8 @@ def download_native(web: Web, ctx: Ctx, import_id: int) -> Response:
 def delete(web: Web, ctx: Ctx, import_id: int, form: Annotated[CsrfForm, Form()]) -> Response:
     """Supprime un import."""
     check_csrf(web.token, form.csrf_token)
-    _service(web, ctx).delete(import_id)
+    svc = _service(web, ctx)
+    project_id = svc.get(import_id).project_id
+    svc.delete(import_id)
     web.db.commit()
-    return redirect("/imports")
+    return redirect("/projects/" + str(int(project_id)))

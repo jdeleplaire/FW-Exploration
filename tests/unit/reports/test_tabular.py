@@ -39,7 +39,7 @@ def test_csv_report(result: AuditResult) -> None:
     first = dict(zip(CSV_COLUMNS, table[1], strict=True))
     assert first["severite"] == "Critique"
     assert first["regle"] == "ANSSI-FLT-001"
-    assert first["reference_a_verifier"] == "oui"
+    assert first["reference_a_verifier"] == "non"
     assert first["element"] == "tout-ouvert"
 
 

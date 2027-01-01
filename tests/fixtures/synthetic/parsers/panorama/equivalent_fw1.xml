@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <!-- Pare-feu autonome SYNTHÉTIQUE dont la politique est, par construction, celle que l'export
-     panorama.xml pousse sur le vsys1 du pare-feu SN-LAB-0001 (test d'équivalence, ADR-0015). -->
+     panorama.xml pousse sur le vsys1 du pare-feu SN-LAB-0001 (test d'équivalence). -->
 <config version="11.1.0">
   <devices>
     <entry name="localhost.localdomain">

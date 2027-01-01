@@ -5,10 +5,11 @@ description: >-
   de réduction de la surface d'attaque, n'est pas exploitée.
 referential: paloalto
 reference:
-  document: "PAN-OS Administrator's Guide — Security Policy Best Practices"
-  version: "PAN-OS 11.x"
-  section: "Use App-ID instead of port-based rules"
-reference_a_verifier: true
+  document: "Security Policy Rule Best Practices"
+  version: "page mise à jour le 2026-01-16"
+  url: "https://docs.paloaltonetworks.com/best-practices/security-policy-best-practices/security-policy-best-practices/deploy-security-policy-best-practices/security-policy-rule-best-practices"
+  section: "Applications and Services"
+reference_a_verifier: false
 severity: medium
 vendors: [paloalto]
 condition:

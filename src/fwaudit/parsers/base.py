@@ -1,8 +1,9 @@
-"""Contrat commun des parseurs : détection par le contenu et production du NIR (ADR-0004, ADR-0008).
+"""Contrat commun des parseurs : détection par le contenu et production du NIR.
 
 Un parseur reçoit des octets hostiles et rend un :class:`ParseResult` : un document NIR validé et
 un rapport des points relevés (blocs non analysés, sémantique partiellement modélisée…). Il ne
-touche ni à la base de données ni au réseau : il s'exécute dans un sous-processus isolé.
+touche ni à la base de données ni au réseau : il s'exécute dans le worker, un conteneur séparé
+sans réseau.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
+from fwaudit.core.xml import MAX_ELEMENTS
 from fwaudit.model.base import Vendor
 from fwaudit.model.document import NirDocument
 from fwaudit.model.report import ConversionReport
@@ -25,12 +27,14 @@ class ParseRequest:
         filename: nom du fichier, sans chemin (pour ``SourceRef``).
         imported_at: date d'import, avec fuseau.
         fingerprint_key: clé d'empreinte des secrets (dérivée de la clé maîtresse).
+        max_elements: nombre maximal d'éléments XML acceptés.
     """
 
     data: bytes
     filename: str
     imported_at: datetime
     fingerprint_key: bytes
+    max_elements: int = MAX_ELEMENTS
 
 
 @dataclass(frozen=True)

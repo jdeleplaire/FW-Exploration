@@ -10,6 +10,8 @@ Règles :
       ni des exemples génériques autorisés ci-dessous.
     * Partout, refuse les adresses IPv6 hors de la plage de documentation (RFC 3849, 2001:db8::/32)
       et du bouclage.
+    * Seule exemption : les guides publics de l'ANSSI listés ci-dessous, si leur empreinte SHA-256
+      est exactement celle attendue (leurs octets compressés imitent des adresses IPv6).
 
 Usage : ``python scripts/check_no_real_data.py <fichiers...>``
 (appelé automatiquement par pre-commit).
@@ -17,6 +19,7 @@ Usage : ``python scripts/check_no_real_data.py <fichiers...>``
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import re
 import sys
@@ -28,6 +31,28 @@ SYNTHETIC_DIR = Path("tests/fixtures/synthetic")
 # Fichiers d'outillage exemptés de l'analyse par mots-clés
 # (ils contiennent ces mots-clés eux-mêmes).
 KEYWORD_EXEMPT = {Path("scripts/check_no_real_data.py")}
+
+# Guides publics de l'ANSSI (Licence Ouverte) : exemptés à l'identique. Accord du 2027-01-01.
+PUBLIC_DOCUMENTS = {
+    Path("docs/referentiels/anssi-dat-nt-006-v1.0.pdf"): (
+        "cae63c9ee41431afd3e904d58b3072593d721abca39c8f75b74f130143ce9964"
+    ),
+    Path("docs/referentiels/anssi-dat-nt-32-v1.0.pdf"): (
+        "dae533f93592f05123b1942bc7937716e7e961a00feb69b7181c8371d42435dc"
+    ),
+    Path("docs/referentiels/anssi-pa-012-v2.0.pdf"): (
+        "0678e0622c43dad22202d69b11bb3a50e746473ca061c4048a5243d2f6527dd4"
+    ),
+    Path("docs/referentiels/anssi-pa-022-v3.0.pdf"): (
+        "f7c943ec8788c797d4db829ddfca0919c543d3b046cec120e7433de2a3a25510"
+    ),
+    Path("docs/referentiels/anssi-pa-044-v1.0.pdf"): (
+        "bbbcd63e2189cf0d205c9c87ebfa2ad508eda7dbc79546e420067a5c7b8e40cf"
+    ),
+    Path("docs/referentiels/anssi-pa-066-v3.0.pdf"): (
+        "44021a8e36e5c15e7121a858bb0c0e7543bdfaa6cb49d410c30325e3ca99781f"
+    ),
+}
 
 # Signatures typiques de configurations constructeur (liste volontairement prudente).
 CONFIG_SIGNATURES = [
@@ -88,12 +113,20 @@ def _forbidden_ipv6(content: str) -> list[str]:
     return found
 
 
+def _is_public_document(path: Path, data: bytes) -> bool:
+    """Indique si le fichier est un document public attendu, non modifié."""
+    return PUBLIC_DOCUMENTS.get(path) == hashlib.sha256(data).hexdigest()
+
+
 def check_file(path: Path) -> list[str]:
     """Analyse un fichier et retourne la liste des problèmes détectés."""
     try:
-        content = path.read_text(encoding="utf-8", errors="ignore")
+        data = path.read_bytes()
     except OSError:
         return []
+    if _is_public_document(path, data):
+        return []
+    content = data.decode("utf-8", errors="ignore").replace("\r\n", "\n").replace("\r", "\n")
     problems: list[str] = []
     in_synthetic = SYNTHETIC_DIR in path.parents
     if not in_synthetic and path not in KEYWORD_EXEMPT:

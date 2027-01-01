@@ -25,17 +25,17 @@ def test_defaults_are_production_safe(tmp_path: Path) -> None:
 
 def test_toml_then_env_override(tmp_path: Path) -> None:
     cfg = tmp_path / "f.toml"
-    cfg.write_text('env = "development"\nmax_upload_mb = 10\nlog_level = "debug"\n')
-    settings = load_settings({"FWAUDIT_CONFIG": str(cfg), "FWAUDIT_MAX_UPLOAD_MB": "20"})
+    cfg.write_text('env = "development"\nmax_config_mb = 10\nlog_level = "debug"\n')
+    settings = load_settings({"FWAUDIT_CONFIG": str(cfg), "FWAUDIT_MAX_CONFIG_MB": "20"})
     assert settings.env is Environment.DEVELOPMENT
-    assert settings.max_upload_mb == 20
+    assert settings.max_config_mb == 20
     assert settings.log_level == "DEBUG"
 
 
 @pytest.mark.parametrize(
     "env",
     [
-        {"FWAUDIT_DATABASE_URL": "sqlite:///x.db"},
+        {"FWAUDIT_TLS_ENABLED": "false"},  # interdit en production
         {"FWAUDIT_LOG_LEVEL": "bavard"},
         {"FWAUDIT_COOKIE_SECURE": "false"},  # interdit en production
     ],

@@ -1,8 +1,7 @@
-"""Tâche ``config.import`` : analyse isolée d'un fichier déposé et enregistrement du NIR.
+"""Tâche ``config.import`` : analyse bornée d'un fichier déposé et enregistrement du modèle neutre.
 
 Un fichier refusé par le parseur (format invalide, hostile, trop coûteux) est un résultat, pas une
-panne : l'import passe à l'état ``failed`` avec le motif, et la tâche réussit sans nouvel essai.
-Seules les erreurs d'infrastructure (clé, base) font échouer la tâche.
+panne : l'import passe à l'état ``failed`` avec le motif et la tâche réussit.
 """
 
 from __future__ import annotations
@@ -15,28 +14,26 @@ from fwaudit.core.errors import ValidationError
 from fwaudit.db import audit_log
 from fwaudit.db.jobs import JobContext
 from fwaudit.db.models import ConfigImportRow
-from fwaudit.imports.sandbox import IsolatedResult, Limits, run_isolated
+from fwaudit.imports.analysis import analyse
 from fwaudit.imports.service import IMPORT_JOB, blob_context, document_stats
 from fwaudit.model import to_json
-from fwaudit.parsers.base import ParseRequest
+from fwaudit.parsers.base import ParseRequest, ParseResult
 
 __all__ = ["IMPORT_JOB", "run_import_job"]
 
 
-def _analyse(context: JobContext, row: ConfigImportRow) -> IsolatedResult:
-    """Déchiffre l'original et l'analyse dans le sous-processus borné."""
+def _analyse(context: JobContext, row: ConfigImportRow) -> ParseResult:
+    """Déchiffre l'original, libère la base, puis analyse."""
     data = open_blob(context.keys.box, row.original, context=blob_context(row.sha256))
     request = ParseRequest(
         data=data,
         filename=row.filename,
         imported_at=row.created_at,
         fingerprint_key=context.keys.fingerprint_key,
+        max_elements=context.settings.max_xml_elements,
     )
-    limits = Limits(
-        timeout_seconds=context.settings.parse_timeout_seconds,
-        memory_mb=context.settings.parse_memory_mb,
-    )
-    return run_isolated(row.parser, request, limits)
+    context.release()
+    return analyse(row.parser, request, timeout_seconds=context.settings.parse_timeout_seconds)
 
 
 def run_import_job(context: JobContext) -> dict[str, Any]:
@@ -44,16 +41,22 @@ def run_import_job(context: JobContext) -> dict[str, Any]:
     row = context.session.get(ConfigImportRow, int(context.params["import_id"]))
     if row is None:  # supprimé avant traitement
         return {"status": "skipped"}
-    details: dict[str, Any]
+    result: ParseResult | None = None
+    error: str | None = None
     try:
         result = _analyse(context, row)
     except ValidationError as exc:
-        row.status = "failed"
-        row.error = str(exc)[:2000]
-        details = {"error": row.error}
+        error = str(exc)[:2000]
+    context.release()
+    row = context.session.get(ConfigImportRow, row.id, populate_existing=True)
+    if row is None:  # supprimé pendant l'analyse
+        return {"status": "skipped"}
+    details: dict[str, Any]
+    if result is None:
+        row.status, row.error = "failed", error
+        details = {"error": error}
     else:
-        row.status = "succeeded"
-        row.error = None
+        row.status, row.error = "succeeded", None
         row.document = json.loads(to_json(result.document))
         row.report = result.report.model_dump(mode="json")
         row.stats = document_stats(result.document, result.report)
@@ -67,7 +70,7 @@ def run_import_job(context: JobContext) -> dict[str, Any]:
         actor="system",
         action=f"config.import.{row.status}",
         target=f"import:{row.id}",
-        details={"perimeter": row.perimeter.path, **details},
+        details={"project": row.project_id, **details},
     )
     context.session.flush()
     return {"status": row.status, "import_id": row.id}

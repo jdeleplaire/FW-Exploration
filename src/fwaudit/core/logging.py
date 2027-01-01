@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from typing import Any, override
 
 # Attributs standard d'un LogRecord, exclus des champs « extra » sérialisés.
-_RESERVED = set(vars(logging.makeLogRecord({})).keys()) | {"message", "asctime"}
+_RESERVED = set(vars(logging.makeLogRecord({})).keys()) | {"message", "asctime", "color_message"}
 
 
 class JsonFormatter(logging.Formatter):

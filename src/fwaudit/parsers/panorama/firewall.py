@@ -1,4 +1,4 @@
-"""Construction d'un pare-feu géré : objets hérités, politique effective, templates (ADR-0015).
+"""Construction d'un pare-feu géré : objets hérités, politique effective, templates.
 
 La politique et les objets sont lus dans l'export Panorama (device groups et ``shared``). Le
 réseau et l'administration sont lus dans la configuration superposée des templates du pare-feu,

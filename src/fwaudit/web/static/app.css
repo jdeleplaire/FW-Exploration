@@ -1,4 +1,4 @@
-/* Feuille de style locale (aucune ressource distante, ADR-0006). */
+/* Feuille de style locale (aucune ressource distante). */
 :root { --fg: #1d2433; --muted: #5b6475; --bg: #f6f7f9; --card: #fff; --accent: #1f4e8c;
         --danger: #a31d1d; --ok: #1d6b35; --border: #d6dae1; }
 * { box-sizing: border-box; }
@@ -34,9 +34,10 @@ th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--
 .alert.notice { background: #e8f4ec; color: var(--ok); }
 code.secret { font-size: 1.2rem; letter-spacing: .1em; }
 code.wrap { word-break: break-all; }
-.tree { list-style: none; padding: 0; }
-.depth-2 { padding-left: 1.5rem; }
-.depth-3 { padding-left: 3rem; }
+.cards { list-style: none; padding: 0; display: grid; gap: 1rem;
+         grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.cards .card { margin: 0; }
+.cards h2 { margin: 0 0 .5rem; font-size: 1.1rem; overflow-wrap: anywhere; }
 .pager { display: flex; gap: 1rem; margin-top: 1rem; }
 small { color: var(--muted); }
 /* Imports de configurations (phase 3) */
@@ -53,14 +54,3 @@ dl.facts dd { margin: 0; }
 .audit-low { color: #1d4ed8; }
 .verify { background: #fef3c7; color: #78350f; padding: 0 .25rem; border-radius: 3px; }
 fieldset label { display: block; }
-/* Conversions (phase 6) : comparaison avant / après */
-table.diff { table-layout: fixed; }
-table.diff th.state { width: 12rem; }
-table.diff td { overflow-wrap: anywhere; }
-dl.cells { display: grid; grid-template-columns: max-content 1fr; gap: 0 .6rem; margin: .2rem 0 0;
-           font-size: .9em; }
-dl.cells dt { color: var(--muted); }
-dl.cells dd { margin: 0; }
-.opens { color: var(--danger); font-weight: 600; }
-.rule-opens { background: #fdf0f0; }
-.rule-changed { background: #fef9ec; }

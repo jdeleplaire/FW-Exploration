@@ -1,4 +1,4 @@
-"""Ensembles d'adresses IP normalisés (ADR-0004 §4).
+"""Ensembles d'adresses IP normalisés.
 
 Une :class:`AddressSet` réunit :
 

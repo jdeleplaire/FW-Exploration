@@ -1,4 +1,4 @@
-"""Politique effective d'un vsys géré par Panorama : pré-règles, post-règles, ciblage (ADR-0015).
+"""Politique effective d'un vsys géré par Panorama : pré-règles, post-règles, ciblage.
 
 Ordre d'évaluation sur le pare-feu : pré-règles de ``shared``, pré-règles des device groups de la
 racine vers la feuille, (règles locales, absentes de l'export), post-règles des device groups de

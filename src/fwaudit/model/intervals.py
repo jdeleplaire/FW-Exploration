@@ -1,4 +1,4 @@
-"""Ensembles d'intervalles d'entiers : socle des opérations ensemblistes du NIR (ADR-0004 §4).
+"""Ensembles d'intervalles d'entiers : socle des opérations ensemblistes du NIR.
 
 Un :class:`IntervalSet` est une suite triée d'intervalles fermés ``[début, fin]`` disjoints et non
 adjacents (forme canonique) : deux ensembles égaux ont donc la même représentation, ce qui rend

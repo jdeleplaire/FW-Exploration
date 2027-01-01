@@ -1,4 +1,4 @@
-"""Constantes PAN-OS partagées par le parseur et le renderer (voir ADR-0012).
+"""Constantes PAN-OS partagées par le parseur et le renderer.
 
 Les clés d'extension sont toutes préfixées ``paloalto.`` (espace de noms imposé par le NIR).
 """
@@ -44,7 +44,7 @@ EXT_RECURRENCE_XML: Final = "paloalto.schedule_xml"
 EXT_ROLE_PROFILE: Final = "paloalto.role_profile"
 EXT_SERVICES_ONLY: Final = "paloalto.services_only"  # accès d'admin réduit aux services
 
-# --- Panorama (ADR-0015) --------------------------------------------------------------------------
+# --- Panorama --------------------------------------------------------------------------
 PANORAMA_PARSER_NAME: Final = "paloalto.panorama"
 PANORAMA_PARSER_VERSION: Final = "1.0.0"
 EXT_PANORAMA: Final = "paloalto.panorama"  # objet ou règle poussé par Panorama

@@ -1,4 +1,4 @@
-"""Parseur des exports Panorama (ADR-0015)."""
+"""Parseur des exports Panorama."""
 
 from fwaudit.parsers.panorama.parser import PanoramaParser
 

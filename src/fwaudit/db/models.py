@@ -1,18 +1,20 @@
-"""Modèles ORM (SQLAlchemy 2) du socle : périmètres, utilisateurs, rôles, sessions, journal, tâches.
+"""Modèles ORM (SQLAlchemy 2) : projets, utilisateurs, rôles, sessions, journal, tâches, imports.
 
 Conventions :
-    * horodatages toujours ``timestamptz`` (UTC) ;
+    * horodatages toujours en UTC, avec fuseau côté Python (:class:`UtcDateTime`) ;
+    * identifiants jamais réutilisés (``sqlite_autoincrement``) : le journal d'audit les cite ;
     * aucun secret en clair : empreinte Argon2id pour les mots de passe, empreinte SHA-256 pour les
-      jetons de session, chiffré AES-GCM pour les secrets TOTP ;
-    * la table ``audit_events`` est protégée en écriture par un déclencheur (voir la migration).
+      jetons de session, chiffré AES-GCM pour les secrets TOTP et les fichiers importés ;
+    * la table ``audit_events`` est protégée en écriture par des déclencheurs (voir la migration).
 """
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Any
+from datetime import UTC, datetime
+from typing import Any, override
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -25,39 +27,68 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.types import TypeDecorator
+
+NO_REUSE = {"sqlite_autoincrement": True}
+
+
+class UtcDateTime(TypeDecorator[datetime]):
+    """Horodatage UTC : SQLite ne conserve pas le fuseau, il est vérifié puis rétabli ici."""
+
+    impl = DateTime
+    cache_ok = True
+
+    @override
+    def process_bind_param(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        """Convertit en UTC sans fuseau ; refuse un horodatage sans fuseau."""
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            msg = "horodatage sans fuseau refusé"
+            raise ValueError(msg)
+        return value.astimezone(UTC).replace(tzinfo=None)
+
+    @override
+    def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        """Rétablit le fuseau UTC."""
+        return None if value is None else value.replace(tzinfo=UTC)
 
 
 class Base(DeclarativeBase):
     """Classe de base des modèles ORM."""
 
-    type_annotation_map = {dict[str, Any]: JSONB, datetime: DateTime(timezone=True)}  # noqa: RUF012
+    type_annotation_map = {  # noqa: RUF012 - attribut lu par SQLAlchemy
+        dict[str, Any]: JSON(none_as_null=True),
+        datetime: UtcDateTime(),
+    }
 
 
-class Perimeter(Base):
-    """Nœud de la hiérarchie de cloisonnement client > site > projet."""
+class Project(Base):
+    """Projet d'audit : unité de cloisonnement des accès et des configurations."""
 
-    __tablename__ = "perimeters"
-    __table_args__ = (
-        UniqueConstraint("parent_id", "name", name="uq_perimeters_parent_name"),
-        CheckConstraint("kind IN ('client', 'site', 'project')", name="ck_perimeters_kind"),
-    )
+    __tablename__ = "projects"
+    __table_args__ = (NO_REUSE,)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    kind: Mapped[str] = mapped_column(String(16))
     name: Mapped[str] = mapped_column(String(128))
-    parent_id: Mapped[int | None] = mapped_column(ForeignKey("perimeters.id", ondelete="RESTRICT"))
-    # Chemin matérialisé (ex. « /3/7/ ») : rend le test « est descendant de » trivial et indexable.
-    path: Mapped[str] = mapped_column(String(64), unique=True)
-    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Nom sans casse : unicité et tri (``lower()`` de SQLite ignore les lettres accentuées).
+    name_key: Mapped[str] = mapped_column(String(256), unique=True)
+    technology: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime]
 
 
 class User(Base):
     """Compte utilisateur local."""
 
     __tablename__ = "users"
+    __table_args__ = (
+        Index("uq_users_username_lower", text("lower(username)"), unique=True),
+        NO_REUSE,
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(64), unique=True)
@@ -80,30 +111,29 @@ class User(Base):
 
 
 class RoleBindingRow(Base):
-    """Attribution d'un rôle à un utilisateur, globale (admin) ou sur un périmètre."""
+    """Attribution d'un rôle à un utilisateur, globale (admin) ou sur un projet."""
 
     __tablename__ = "role_bindings"
     __table_args__ = (
-        UniqueConstraint("user_id", "role", "perimeter_id", name="uq_role_bindings"),
+        UniqueConstraint("user_id", "role", "project_id", name="uq_role_bindings"),
         CheckConstraint(
-            "(role = 'admin') = (perimeter_id IS NULL)", name="ck_role_bindings_admin_global"
+            "(role = 'admin') = (project_id IS NULL)", name="ck_role_bindings_admin_global"
         ),
         CheckConstraint(
-            "role IN ('admin', 'auditeur', 'validateur', 'analyste', 'lecteur')",
+            "role IN ('admin', 'auditeur', 'lecteur')",
             name="ck_role_bindings_role",
         ),
+        NO_REUSE,
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     role: Mapped[str] = mapped_column(String(16))
-    perimeter_id: Mapped[int | None] = mapped_column(
-        ForeignKey("perimeters.id", ondelete="RESTRICT")
-    )
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     user: Mapped[User] = relationship(back_populates="bindings")
-    perimeter: Mapped[Perimeter | None] = relationship(lazy="joined")
+    project: Mapped[Project | None] = relationship(lazy="joined")
 
 
 class SessionRow(Base):
@@ -138,30 +168,24 @@ class AuditEventRow(Base):
 
 
 class JobRow(Base):
-    """Tâche longue de la file interne (ADR-0007)."""
+    """Tâche longue de la file interne, exécutée une seule fois."""
 
     __tablename__ = "jobs"
     __table_args__ = (
-        Index("ix_jobs_claim", "state", "run_after"),
+        Index("ix_jobs_state", "state", "id"),
         CheckConstraint(
-            "state IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')",
-            name="ck_jobs_state",
+            "state IN ('queued', 'running', 'succeeded', 'failed')", name="ck_jobs_state"
         ),
+        NO_REUSE,
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     kind: Mapped[str] = mapped_column(String(64))
     params: Mapped[dict[str, Any]]
     state: Mapped[str] = mapped_column(String(16), default="queued")
-    attempts: Mapped[int] = mapped_column(Integer, default=0)
-    max_attempts: Mapped[int] = mapped_column(Integer, default=3)
-    run_after: Mapped[datetime]
-    locked_by: Mapped[str | None] = mapped_column(String(128))
-    locked_until: Mapped[datetime | None]
-    progress: Mapped[int] = mapped_column(Integer, default=0)
     result: Mapped[dict[str, Any] | None]
     error: Mapped[str | None] = mapped_column(Text)
-    perimeter_id: Mapped[int | None] = mapped_column(ForeignKey("perimeters.id"))
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id"))
     requested_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime]
     updated_at: Mapped[datetime]
@@ -177,19 +201,21 @@ class ConfigImportRow(Base):
 
     __tablename__ = "config_imports"
     __table_args__ = (
-        Index("ix_config_imports_perimeter", "perimeter_id", "created_at"),
+        Index("ix_config_imports_project", "project_id", "created_at"),
         CheckConstraint(
             "status IN ('queued', 'succeeded', 'failed')", name="ck_config_imports_status"
         ),
+        NO_REUSE,
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    perimeter_id: Mapped[int] = mapped_column(ForeignKey("perimeters.id", ondelete="RESTRICT"))
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"))
     uploaded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     filename: Mapped[str] = mapped_column(String(255))
     sha256: Mapped[str] = mapped_column(String(64))
     size: Mapped[int] = mapped_column(BigInteger)
-    original: Mapped[bytes] = mapped_column(LargeBinary)
+    # Chargé seulement par le worker : il peut être volumineux.
+    original: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
     status: Mapped[str] = mapped_column(String(16), default="queued")
     parser: Mapped[str] = mapped_column(String(64))
     parser_version: Mapped[str | None] = mapped_column(String(32))
@@ -202,7 +228,7 @@ class ConfigImportRow(Base):
     created_at: Mapped[datetime]
     updated_at: Mapped[datetime]
 
-    perimeter: Mapped[Perimeter] = relationship(lazy="joined")
+    project: Mapped[Project] = relationship(lazy="joined")
 
 
 class AuditRunRow(Base):
@@ -217,6 +243,7 @@ class AuditRunRow(Base):
     __table_args__ = (
         Index("ix_audit_runs_import", "import_id", "created_at"),
         CheckConstraint("status IN ('queued', 'succeeded', 'failed')", name="ck_audit_runs_status"),
+        NO_REUSE,
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -227,43 +254,6 @@ class AuditRunRow(Base):
     result: Mapped[dict[str, Any] | None]
     summary: Mapped[dict[str, Any] | None]
     error: Mapped[str | None] = mapped_column(Text)
-    job_id: Mapped[int | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
-    created_at: Mapped[datetime]
-    updated_at: Mapped[datetime]
-
-    config_import: Mapped[ConfigImportRow] = relationship(lazy="joined")
-
-
-class ConversionRunRow(Base):
-    """Conversion d'un équipement importé vers un autre constructeur (phase 6, ADR-0020).
-
-    Le texte produit est conservé tel qu'il a été comparé : l'export remet exactement la version
-    acquittée, même après une mise à jour du renderer. Une conversion disparaît avec son import.
-    """
-
-    __tablename__ = "conversion_runs"
-    __table_args__ = (
-        Index("ix_conversion_runs_import", "import_id", "created_at"),
-        CheckConstraint(
-            "status IN ('queued', 'succeeded', 'failed')", name="ck_conversion_runs_status"
-        ),
-    )
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    import_id: Mapped[int] = mapped_column(ForeignKey("config_imports.id", ondelete="CASCADE"))
-    requested_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
-    device_id: Mapped[str] = mapped_column(String(64))
-    device_name: Mapped[str] = mapped_column(Text)
-    target: Mapped[str] = mapped_column(String(32))
-    status: Mapped[str] = mapped_column(String(16), default="queued")
-    # Chargée seulement à l'export : elle peut être volumineuse.
-    output: Mapped[str | None] = mapped_column(Text, deferred=True)
-    result: Mapped[dict[str, Any] | None]
-    summary: Mapped[dict[str, Any] | None]
-    error: Mapped[str | None] = mapped_column(Text)
-    acknowledged_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
-    acknowledged_at: Mapped[datetime | None]
-    acknowledgement: Mapped[str | None] = mapped_column(Text)
     job_id: Mapped[int | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
     created_at: Mapped[datetime]
     updated_at: Mapped[datetime]

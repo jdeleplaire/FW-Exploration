@@ -1,6 +1,6 @@
 """Protections web transverses : en-têtes de sécurité, contrôle d'origine, jetons CSRF, cookies.
 
-* En-têtes (ADR-0006) : CSP **sans** ``script-src`` (aucun script exécutable, même injecté), HSTS,
+* En-têtes : CSP **sans** ``script-src`` (aucun script exécutable, même injecté), HSTS,
   interdiction d'encadrement, pas de détection de type MIME, référent limité au site lui-même,
   pas de cache.
 * Requêtes modifiantes (POST) : l'en-tête ``Origin`` (ou à défaut ``Referer``), s'il est présent,
@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse, Response
+from starlette.types import ASGIApp
 
 CSP = (
     "default-src 'none'; style-src 'self'; img-src 'self' data:; form-action 'self'; "
@@ -38,8 +39,37 @@ SECURITY_HEADERS = {
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 
+FORM_MAX_BYTES = 1024 * 1024
+UPLOAD_PATHS = frozenset({"/imports", "/api/v1/imports"})
+
+
+def body_refusal(request: Request, upload_max_bytes: int) -> Response | None:
+    """Refuse, avant toute lecture, un corps de requête trop grand ou de taille non annoncée.
+
+    Le serveur HTTP ne lit jamais au-delà de ``Content-Length`` : la taille annoncée suffit.
+    """
+    length = request.headers.get("content-length")
+    if length is None:
+        chunked = "transfer-encoding" in request.headers
+        return PlainTextResponse("Taille de requête absente.", 411) if chunked else None
+    limit = FORM_MAX_BYTES + (upload_max_bytes if request.url.path in UPLOAD_PATHS else 0)
+    if not length.isdigit() or int(length) > limit:
+        return PlainTextResponse("Requête trop volumineuse.", 413)
+    return None
+
+
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
-    """Ajoute les en-têtes de sécurité à toutes les réponses et refuse les POST d'origine tierce."""
+    """En-têtes de sécurité sur toute réponse ; refus des requêtes tierces ou trop grandes.
+
+    Args:
+        app: Application ASGI.
+        upload_max_bytes: Taille maximale d'un fichier importé.
+    """
+
+    def __init__(self, app: ASGIApp, *, upload_max_bytes: int) -> None:
+        """Mémorise la limite de taille."""
+        super().__init__(app)
+        self._upload_max_bytes = upload_max_bytes
 
     @override
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
@@ -47,7 +77,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         if request.method in UNSAFE_METHODS and not same_origin(request):
             response: Response = PlainTextResponse("Origine refusée.", status_code=403)
         else:
-            response = await call_next(request)
+            refusal = body_refusal(request, self._upload_max_bytes)
+            response = refusal or await call_next(request)
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
         return response

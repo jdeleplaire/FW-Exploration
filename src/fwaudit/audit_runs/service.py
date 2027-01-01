@@ -1,7 +1,7 @@
 """Service des audits : lancement, consultation et export des rapports d'un import.
 
-Comme pour les imports, chaque opération vérifie la permission **sur le périmètre de l'import
-audité** et laisse une trace dans le journal d'audit ; un audit hors des périmètres visibles est
+Comme pour les imports, chaque opération vérifie la permission **sur le projet de l'import
+audité** et laisse une trace dans le journal d'audit ; un audit hors des projets visibles est
 signalé « introuvable ». L'évaluation elle-même a lieu dans le worker (tâche ``audit.run``).
 """
 
@@ -59,21 +59,21 @@ class AuditRunService:
 
     def _import(self, import_id: int, permission: Permission) -> ConfigImportRow:
         row = self._db.get(ConfigImportRow, import_id)
-        if row is None or not self._ctx.can(Permission.CONFIG_VIEW, row.perimeter.path):
+        if row is None or not self._ctx.can(Permission.CONFIG_VIEW, row.project_id):
             raise NotFoundError(f"import:{import_id}")
-        self._ctx.require(permission, row.perimeter.path)
+        self._ctx.require(permission, row.project_id)
         return row
 
     def can_run(self, config_import: ConfigImportRow) -> bool:
         """Vrai si l'utilisateur peut auditer cet import."""
-        return self._ctx.can(Permission.AUDIT_RUN, config_import.perimeter.path)
+        return self._ctx.can(Permission.AUDIT_RUN, config_import.project_id)
 
     def create(self, import_id: int, packs: Iterable[str] | None = None) -> AuditRunRow:
         """Demande l'audit d'un import réussi par les packs choisis (tous par défaut).
 
         Raises:
             NotFoundError: import invisible.
-            PermissionDeniedError: audit non autorisé sur ce périmètre.
+            PermissionDeniedError: audit non autorisé sur ce projet.
             ValidationError: import sans NIR, pack inconnu ou invalide.
         """
         config_import = self._import(import_id, Permission.AUDIT_RUN)
@@ -103,7 +103,7 @@ class AuditRunService:
             self._clock,
             kind=AUDIT_JOB,
             params={"audit_id": row.id},
-            perimeter_id=config_import.perimeter_id,
+            project_id=config_import.project_id,
             requested_by=self._ctx.user_id,
         )
         row.job_id = job.id
@@ -122,10 +122,10 @@ class AuditRunService:
         return list(self._db.scalars(stmt))
 
     def get(self, audit_id: int, permission: Permission = Permission.CONFIG_VIEW) -> AuditRunRow:
-        """Audit ``audit_id`` si l'utilisateur détient ``permission`` sur son périmètre.
+        """Audit ``audit_id`` si l'utilisateur détient ``permission`` sur son projet.
 
         Raises:
-            NotFoundError: audit inexistant ou hors des périmètres de l'utilisateur.
+            NotFoundError: audit inexistant ou hors des projets de l'utilisateur.
             PermissionDeniedError: audit visible mais ``permission`` absente.
         """
         row = self._db.get(AuditRunRow, audit_id)
@@ -172,7 +172,7 @@ class AuditRunService:
             action=action,
             target=f"audit:{row.id}",
             details={
-                "perimeter": row.config_import.perimeter.path,
+                "project": row.config_import.project_id,
                 "import": row.import_id,
                 **details,
             },

@@ -6,9 +6,10 @@ description: >-
 referential: anssi
 reference:
   document: "Recommandations pour la définition d'une politique de filtrage réseau d'un pare-feu"
-  version: "ANSSI, note technique, 2013"
-  section: "Principes de construction de la politique de filtrage (moindre privilège)"
-reference_a_verifier: true
+  version: "DAT-NT-006/ANSSI/SDE/NP, v1.0 (2013-03-30)"
+  url: "https://messervices.cyber.gouv.fr/guides/definition-dune-politique-de-pare-feu"
+  section: "R4 (§ 3.3.4)"
+reference_a_verifier: false
 severity: critical
 condition:
   subject: security_rule

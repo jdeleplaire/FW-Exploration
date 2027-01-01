@@ -1,21 +1,20 @@
-"""Fixtures des tests d'intégration sur PostgreSQL.
+"""Fixtures des tests d'intégration sur une base SQLite temporaire.
 
-La base est indiquée par ``FWAUDIT_TEST_DATABASE_URL`` ; sans elle, les tests d'intégration sont
-ignorés (la CI la fournit toujours). Le schéma est recréé une fois par session de tests ; chaque
-test s'exécute dans une transaction annulée à la fin (les « commit » de l'application deviennent des
-points de sauvegarde), ce qui isole les tests malgré le journal d'audit en ajout seul.
+Le schéma est créé une fois par session de tests, par les migrations ; chaque test s'exécute dans
+une transaction annulée à la fin (les « commit » de l'application deviennent des points de
+sauvegarde), ce qui isole les tests malgré le journal d'audit en ajout seul.
 """
 
 from __future__ import annotations
 
-import os
+import sys
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, Engine, text
+from sqlalchemy import Connection, Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from fwaudit.core.clock import FixedClock
@@ -23,23 +22,38 @@ from fwaudit.core.config import Environment, Settings
 from fwaudit.core.crypto import SecretBox
 from fwaudit.db.engine import make_engine
 from fwaudit.db.migrate import upgrade
-from fwaudit.db.models import Perimeter
+from fwaudit.db.models import Project
 from fwaudit.web.app import create_app
 
-DATABASE_URL = os.environ.get("FWAUDIT_TEST_DATABASE_URL", "")
+PROCESS_EVENTS = {"subprocess.Popen", "os.system", "os.exec", "os.posix_spawn", "os.fork"}
+_process_events: list[str] = []
+# Les points d'audit de Python voient tout lancement de processus, bibliothèques comprises.
+sys.addaudithook(
+    lambda name, _args: _process_events.append(name) if name in PROCESS_EVENTS else None
+)
 RULES_DIR = Path(__file__).resolve().parents[2] / "rules"
 
 
+@pytest.fixture(autouse=True)
+def no_process_launched() -> Iterator[None]:
+    """Échoue si l'application lance un processus pendant un test."""
+    _process_events.clear()
+    yield
+    assert _process_events == []
+
+
 @pytest.fixture(scope="session")
-def engine() -> Iterator[Engine]:
-    """Moteur sur une base de test au schéma fraîchement créé par les migrations."""
-    if not DATABASE_URL:
-        pytest.skip("FWAUDIT_TEST_DATABASE_URL non défini")
-    eng = make_engine(DATABASE_URL)
-    with eng.begin() as conn:
-        conn.execute(text("DROP SCHEMA public CASCADE"))
-        conn.execute(text("CREATE SCHEMA public"))
-    upgrade(DATABASE_URL)
+def data_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Répertoire de données de la session de tests."""
+    return tmp_path_factory.mktemp("data")
+
+
+@pytest.fixture(scope="session")
+def engine(data_dir: Path) -> Iterator[Engine]:
+    """Moteur sur une base au schéma créé par les migrations."""
+    url = f"sqlite:///{data_dir / 'fwaudit.db'}"
+    upgrade(url)
+    eng = make_engine(url)
     yield eng
     eng.dispose()
 
@@ -81,41 +95,34 @@ def box() -> SecretBox:
 
 
 @pytest.fixture
-def settings() -> Settings:
+def settings(data_dir: Path) -> Settings:
     """Paramètres de test."""
     return Settings(
         env=Environment.TEST,
-        database_url=DATABASE_URL or "postgresql+psycopg://x@/x",
+        data_dir=data_dir,
+        tls_enabled=False,
         cookie_secure=False,
         rules_dir=RULES_DIR,
     )
 
 
-def perimeter(db: Session, name: str, parent: Perimeter | None = None) -> Perimeter:
-    """Crée un périmètre (client, site ou projet selon le parent) avec son chemin matérialisé."""
-    kinds = {None: "client", "client": "site", "site": "project"}
-    row = Perimeter(
-        kind=kinds[parent.kind if parent else None],
+def project(db: Session, name: str) -> Project:
+    """Crée un projet."""
+    row = Project(
         name=name,
-        parent_id=parent.id if parent else None,
-        path="/en-cours-" + name,  # provisoire : le chemin dépend de l'id
+        name_key=name.casefold(),
+        technology="paloalto",
+        created_at=datetime(2026, 5, 1, tzinfo=UTC),
     )
     db.add(row)
-    db.flush()
-    row.path = (parent.path if parent else "/") + f"{row.id}/"
     db.flush()
     return row
 
 
 @pytest.fixture
-def tree(db: Session) -> dict[str, Perimeter]:
-    """Deux clients, dont l'un avec un site."""
-    client_a = perimeter(db, "Client A")
-    return {
-        "a": client_a,
-        "a_site": perimeter(db, "Site A1", client_a),
-        "b": perimeter(db, "Client B"),
-    }
+def projects(db: Session) -> dict[str, Project]:
+    """Deux projets."""
+    return {"a": project(db, "Projet A"), "b": project(db, "Projet B")}
 
 
 @pytest.fixture

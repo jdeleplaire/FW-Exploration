@@ -1,4 +1,4 @@
-"""Politique, NAT, routage, administration et structure du document NIR (ADR-0004 §1, §3, §5).
+"""Politique, NAT, routage, administration et structure du document NIR.
 
 La sémantique d'évaluation est **explicite** : portée des bases de règles (globale, paire de
 zones, interface), étape (pré, principale, post, défaut), action implicite de fin de base

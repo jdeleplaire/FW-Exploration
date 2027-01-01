@@ -1,8 +1,8 @@
-# Pack de règles ANSSI (phase 4). Les références exactes (sections, identifiants de
-# recommandation) sont à vérifier : chaque règle porte reference_a_verifier: true.
+# Pack de règles ANSSI. Références relevées dans les documents le 2027-01-01 ; les règles que le
+# texte ne couvre pas entièrement gardent reference_a_verifier: true (docs/referentiels/README.md).
 id: anssi
 title: Recommandations ANSSI — filtrage, administration et journalisation des pare-feux
-version: 1.0.0
+version: 1.1.0
 referential: anssi
 nir: [1]
 description: >-

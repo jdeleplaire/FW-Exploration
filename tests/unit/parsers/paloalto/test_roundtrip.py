@@ -1,7 +1,7 @@
 """Critère de sortie de la phase 3 : aller-retour ``natif → NIR → natif → NIR`` équivalent.
 
 Également : rendu stable (rendre deux fois donne le même texte) et robustesse par propriétés
-(ADR-0008) — entrées aléatoires et mutations de fixtures, avec un délai maximal par exemple.
+— entrées aléatoires et mutations de fixtures, avec un délai maximal par exemple.
 """
 
 import contextlib

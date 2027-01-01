@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from anyio import to_thread
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
@@ -10,7 +14,6 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from fwaudit import __version__
 from fwaudit.api import audits as api_audits
-from fwaudit.api import conversions as api_conversions
 from fwaudit.api import imports as api_imports
 from fwaudit.api import v1
 from fwaudit.core.clock import Clock, SystemClock
@@ -21,7 +24,6 @@ from fwaudit.web import (
     routes_admin,
     routes_audits,
     routes_auth,
-    routes_conversions,
     routes_imports,
     routes_main,
 )
@@ -29,6 +31,19 @@ from fwaudit.web.deps import AppState, RedirectTo
 from fwaudit.web.i18n import translate
 from fwaudit.web.render import STATIC_DIR, make_templates, redirect
 from fwaudit.web.security import SecurityHeadersMiddleware
+from fwaudit.web.throttle import LoginThrottle
+
+# Une requête qui attend le verrou d'écriture de SQLite occupe un thread, et celle qui le détient a
+# besoin d'un thread pour se terminer : il en faut plus que de requêtes admises à la fois.
+MAX_CONCURRENCY = 100
+WORKER_THREADS = MAX_CONCURRENCY + 20
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Dimensionne le groupe de threads au démarrage."""
+    to_thread.current_default_thread_limiter().total_tokens = WORKER_THREADS
+    yield
 
 
 def create_app(
@@ -55,10 +70,14 @@ def create_app(
         docs_url=None,
         redoc_url=None,
         openapi_url="/api/v1/openapi.json",
+        lifespan=_lifespan,
     )
     templates = make_templates()
-    app.state.fw = AppState(settings, session_factory, clock or SystemClock(), box, templates)
-    app.add_middleware(SecurityHeadersMiddleware)
+    now = clock or SystemClock()
+    app.state.fw = AppState(settings, session_factory, now, box, templates, LoginThrottle(now))
+    app.add_middleware(
+        SecurityHeadersMiddleware, upload_max_bytes=settings.max_config_mb * 1024 * 1024
+    )
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     for module in (
         routes_auth,
@@ -66,11 +85,9 @@ def create_app(
         routes_admin,
         routes_imports,
         routes_audits,
-        routes_conversions,
         v1,
         api_imports,
         api_audits,
-        api_conversions,
     ):
         app.include_router(module.router)
     _install_error_handlers(app)

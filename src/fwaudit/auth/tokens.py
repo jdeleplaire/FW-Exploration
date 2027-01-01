@@ -1,6 +1,6 @@
 """Jetons de session et jetons anti-CSRF.
 
-Les sessions sont côté serveur (ADR-0002) : le cookie ne contient qu'un jeton aléatoire opaque ;
+Les sessions sont côté serveur : le cookie ne contient qu'un jeton aléatoire opaque ;
 la base n'en stocke que l'empreinte SHA-256. Une fuite de la base ne permet donc pas de rejouer des
 sessions.
 """

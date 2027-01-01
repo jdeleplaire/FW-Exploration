@@ -5,10 +5,11 @@ description: >-
   sont pas centralisés pour l'analyse.
 referential: anssi
 reference:
-  document: "Recommandations de sécurité pour la mise en œuvre d'un système de journalisation"
-  version: "ANSSI-PA-012"
-  section: "Centralisation des journaux"
-reference_a_verifier: true
+  document: "Recommandations de sécurité pour l'architecture d'un système de journalisation"
+  version: "ANSSI-PA-012, v2.0 (2022-01-28)"
+  url: "https://messervices.cyber.gouv.fr/guides/recommandations-de-securite-pour-larchitecture-dun-systeme-de-journalisation"
+  section: "R9 (§ 3.1)"
+reference_a_verifier: false
 severity: medium
 condition:
   subject: admin_access

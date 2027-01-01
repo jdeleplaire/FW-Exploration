@@ -1,4 +1,4 @@
-"""Catalogue des chaînes de l'interface (ADR-0006 : français seul en v1, i18n préparée).
+"""Catalogue des chaînes de l'interface.
 
 Les templates appellent ``_("cle")`` ; une clé absente est rendue telle quelle, ce qui la rend
 visible en recette plutôt que de produire une page vide.
@@ -9,17 +9,16 @@ from __future__ import annotations
 CATALOG: dict[str, dict[str, str]] = {
     "fr": {
         "app.name": "fwaudit",
-        "nav.home": "Accueil",
+        "nav.home": "Projets",
         "nav.users": "Utilisateurs",
-        "nav.perimeters": "Périmètres",
         "nav.audit": "Journal d'audit",
-        "nav.imports": "Imports",
         "nav.password": "Mot de passe",
         "nav.logout": "Se déconnecter",
         "login.title": "Connexion",
         "login.username": "Identifiant",
         "login.password": "Mot de passe",
         "login.submit": "Se connecter",
+        "login.throttled": "Trop de tentatives depuis cette adresse. Réessayez plus tard.",
         "mfa.title": "Second facteur",
         "mfa.code": "Code à 6 chiffres de votre application d'authentification",
         "mfa.submit": "Valider",
@@ -38,10 +37,22 @@ CATALOG: dict[str, dict[str, str]] = {
         "password.confirm": "Confirmation",
         "password.mismatch": "La confirmation ne correspond pas.",
         "password.changed": "Mot de passe modifié.",
-        "home.title": "Accueil",
-        "home.welcome": "Bienvenue",
-        "home.roles": "Vos attributions",
-        "home.none": "Aucune attribution : contactez un administrateur.",
+        "home.title": "Projets",
+        "home.search": "Rechercher",
+        "home.sort": "Trier par",
+        "home.sort.nom": "nom",
+        "home.sort.recent": "activité récente",
+        "home.apply": "Appliquer",
+        "home.technology": "Technologie",
+        "home.score": "Score",
+        "home.score.none": "non calculé",
+        "home.imports": "Configurations",
+        "home.last": "dernière le",
+        "home.none": "Aucun projet accessible : contactez un administrateur.",
+        "home.empty": "Aucun projet ne correspond à la recherche.",
+        "home.new": "Créer un projet",
+        "home.name": "Nom du projet",
+        "home.create": "Créer",
         "users.title": "Utilisateurs",
         "users.new": "Créer un utilisateur",
         "users.display_name": "Nom affiché",
@@ -57,8 +68,8 @@ CATALOG: dict[str, dict[str, str]] = {
         "user.grant": "Attribuer",
         "user.revoke": "Retirer",
         "user.role": "Rôle",
-        "user.perimeter": "Périmètre",
-        "user.global": "global",
+        "user.project": "Projet",
+        "user.global": "global (administrateur)",
         "user.actions": "Actions sur le compte",
         # Libellé d'interface, pas un secret (faux positif bandit B105).
         "user.reset_password": "Réinitialiser le mot de passe",  # nosec B105
@@ -66,14 +77,6 @@ CATALOG: dict[str, dict[str, str]] = {
         "user.unlock": "Déverrouiller",
         "user.disable": "Désactiver",
         "user.enable": "Réactiver",
-        "perimeters.title": "Périmètres",
-        "perimeters.name": "Nom",
-        "perimeters.parent": "Parent",
-        "perimeters.root": "(racine : nouveau client)",
-        "perimeters.create": "Créer",
-        "perimeters.kind.client": "client",
-        "perimeters.kind.site": "site",
-        "perimeters.kind.project": "projet",
         "audit.title": "Journal d'audit applicatif",
         "audit.verify": "Vérifier l'intégrité de la chaîne",
         "audit.valid": "Chaîne intègre",
@@ -86,17 +89,13 @@ CATALOG: dict[str, dict[str, str]] = {
         "audit.details": "Détails",
         "imports.title": "Imports de configurations",
         "imports.new": "Importer une configuration",
-        "imports.perimeter": "Périmètre",
+        "imports.project": "Projet",
         "imports.file": "Fichier",
         "imports.max": "maximum",
         "imports.help": (
-            "Format détecté d'après le contenu : PAN-OS, export Panorama, sauvegarde FortiOS "
-            "(FortiGate, ou révision téléchargée depuis FortiManager), politique "
-            "Check Point (archive ou JSON de la Management API), système Gaia "
-            "(show configuration), Cisco ASA et FTD (show running-config) politique Cisco FMC "
-            "(archive ou JSON de l'API REST) et Juniper SRX (show configuration, de préférence "
-            "avec « | display set »). Le fichier est chiffré, puis analysé dans un "
-            "processus isolé ; l'original n'est jamais restitué."
+            "Format détecté d'après le contenu : configuration PAN-OS (XML), export Panorama "
+            "(XML). Le fichier est chiffré, puis analysé hors du serveur web ; "
+            "l'original n'est jamais restitué."
         ),
         "imports.submit": "Importer",
         "imports.when": "Date (UTC)",
@@ -188,46 +187,6 @@ CATALOG: dict[str, dict[str, str]] = {
         "audit_severity.medium": "Moyenne",
         "audit_severity.low": "Faible",
         "audit_severity.info": "Information",
-        "conversions.title": "Conversions",
-        "conversions.device": "Équipement",
-        "conversions.rules_count": "règles",
-        "conversions.target": "Constructeur cible",
-        "conversions.run": "Lancer la conversion",
-        "conversions.none": "Aucune conversion pour cet import.",
-        "conversions.detail": "Conversion",
-        "conversions.to": "vers",
-        "conversions.import": "Import converti",
-        "conversions.pending": "Conversion en attente ou en cours.",
-        "conversions.rules": "Règles :",
-        "conversions.count.blocking": "Points bloquants",
-        "conversions.count.loss": "Pertes",
-        "conversions.count.warning": "Avertissements",
-        "conversions.count.info": "Informations",
-        "conversions.export": "Configuration convertie",
-        "conversions.locked": (
-            "point(s) bloquant(s) : la configuration n'est pas exportable tant qu'ils ne sont pas "
-            "acquittés. Les lire ci-dessous, puis indiquer comment ils seront traités."
-        ),
-        "conversions.reason": "Motif de l'acquittement",
-        "conversions.acknowledge": "Acquitter les points bloquants",
-        "conversions.acknowledged": "Points bloquants acquittés le",
-        "conversions.download": "Télécharger la configuration convertie",
-        "conversions.note": (
-            "Export seulement : rien n'est jamais envoyé à un équipement. À relire et à tester "
-            "avant tout chargement ; les secrets sont à ressaisir."
-        ),
-        "conversions.issues": "Points à reprendre",
-        "conversions.no_issues": "Aucun point relevé.",
-        "conversions.comparison": "Comparaison avant / après",
-        "conversions.before": "Avant",
-        "conversions.after": "Après",
-        "conversions.elements": "Éléments",
-        "conversions.inactive": "inactive",
-        "conversions.only_changes": "Seules les règles qui diffèrent de l'original sont affichées.",
-        "conversions.show_all": "Afficher toutes les règles",
-        "conversions.show_changes": "Afficher seulement les différences",
-        "conversions.hidden": "règle(s) non affichée(s) ; les rapports sont complets.",
-        "conversions.no_comparison": "Aucune comparaison disponible.",
         "pager.previous": "Précédent",
         "pager.next": "Suivant",
         "error.title": "Erreur",

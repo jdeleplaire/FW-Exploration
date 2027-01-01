@@ -1,4 +1,4 @@
-"""Superposition des templates Panorama et résolution des variables (ADR-0015).
+"""Superposition des templates Panorama et résolution des variables.
 
 Un template porte une section ``<config>`` de même forme qu'une configuration de pare-feu. Pour
 un pare-feu, les couches de sa pile sont superposées en une configuration unique, que le parseur

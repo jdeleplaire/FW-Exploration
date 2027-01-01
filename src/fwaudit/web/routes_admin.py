@@ -1,4 +1,4 @@
-"""Pages d'administration : utilisateurs, attributions, périmètres, journal d'audit.
+"""Pages d'administration : utilisateurs, attributions, journal d'audit.
 
 Toutes les routes exigent la permission globale correspondante (dépendance :func:`require`), puis
 le service d'administration la revérifie : défense en profondeur.
@@ -37,23 +37,16 @@ class NewUserForm(CsrfForm):
 
 
 class GrantForm(CsrfForm):
-    """Attribution d'un rôle ; ``perimeter_id`` vide pour le rôle global ``admin``."""
+    """Attribution d'un rôle ; ``project_id`` vide pour le rôle global ``admin``."""
 
     role: Role
-    perimeter_id: int | None = None
+    project_id: int | None = None
 
 
 class TemporaryPasswordForm(CsrfForm):
     """Attribution d'un mot de passe temporaire."""
 
     temporary_password: str = Field(max_length=256)
-
-
-class PerimeterForm(CsrfForm):
-    """Création d'un périmètre ; ``parent_id`` vide pour un nouveau client."""
-
-    name: str = Field(max_length=128)
-    parent_id: int | None = None
 
 
 def _service(web: Web, ctx: AuthContext) -> AdminService:
@@ -72,14 +65,9 @@ def _user_page(web: Web, ctx: AuthContext, user_id: int, **extra: Any) -> Respon
         ctx=ctx,
         user=svc.get_user(user_id),
         roles=[r.value for r in Role],
-        perimeters=svc.list_perimeters(),
+        projects=svc.list_projects(),
         **extra,
     )
-
-
-def _perimeters_page(web: Web, ctx: AuthContext, **extra: Any) -> Response:
-    perimeters = _service(web, ctx).list_perimeters()
-    return web.render("admin/perimeters.html", ctx=ctx, perimeters=perimeters, **extra)
 
 
 def user_url(user_id: int) -> str:
@@ -137,7 +125,7 @@ def grant(web: Web, ctx: Admin, user_id: int, form: Annotated[GrantForm, Form()]
     check_csrf(web.token, form.csrf_token)
     return _apply(
         web,
-        lambda: _service(web, ctx).grant(user_id, form.role, form.perimeter_id),
+        lambda: _service(web, ctx).grant(user_id, form.role, form.project_id),
         lambda msg: _user_page(web, ctx, user_id, error=msg, status_code=400),
         user_url(user_id),
     )
@@ -186,24 +174,6 @@ def user_action(
     actions[action]()
     web.db.commit()
     return redirect(user_url(user_id))
-
-
-@router.get("/perimeters", response_class=HTMLResponse)
-def perimeters(web: Web, ctx: Admin) -> Response:
-    """Arborescence des périmètres et formulaire de création."""
-    return _perimeters_page(web, ctx)
-
-
-@router.post("/perimeters")
-def create_perimeter(web: Web, ctx: Admin, form: Annotated[PerimeterForm, Form()]) -> Response:
-    """Crée un client, un site ou un projet."""
-    check_csrf(web.token, form.csrf_token)
-    return _apply(
-        web,
-        lambda: _service(web, ctx).create_perimeter(form.name, form.parent_id),
-        lambda msg: _perimeters_page(web, ctx, error=msg, status_code=400),
-        "/admin/perimeters",
-    )
 
 
 def _audit_page(

@@ -1,6 +1,6 @@
 """Point d'entrée unique vers lxml : lecture sûre et construction de documents XML.
 
-Pourquoi un module unique (ADR-0003, ADR-0008) : les fichiers importés sont hostiles. Toute lecture
+Pourquoi un module unique : les fichiers importés sont hostiles. Toute lecture
 XML passe par :func:`safe_parser`, configuré contre les attaques XXE (entités externes, accès
 réseau) et l'explosion d'entités (« billion laughs »). Un test d'architecture vérifie qu'aucun
 autre module n'importe lxml.
@@ -16,6 +16,7 @@ from typing import Final
 
 from lxml import etree
 
+from fwaudit.core.deadline import check_deadline
 from fwaudit.core.errors import ValidationError
 
 #: Type d'un élément XML, réexporté pour que les parseurs n'importent pas lxml.
@@ -23,6 +24,9 @@ Element = etree._Element
 
 #: Profondeur d'imbrication maximale acceptée (une configuration PAN-OS dépasse rarement 15).
 MAX_DEPTH: Final = 64
+#: Nombre maximal d'éléments par défaut, et taille des blocs lus entre deux contrôles du délai.
+MAX_ELEMENTS: Final = 3_000_000
+FEED_CHUNK: Final = 1024 * 1024
 
 
 def safe_parser() -> etree.XMLParser[etree._Element]:
@@ -42,24 +46,34 @@ def safe_parser() -> etree.XMLParser[etree._Element]:
     )
 
 
-def parse_bytes(data: bytes) -> Element:
+def parse_bytes(data: bytes, *, max_elements: int = MAX_ELEMENTS) -> Element:
     """Analyse un document XML hostile et retourne son élément racine.
 
     Args:
         data: Contenu brut du fichier.
+        max_elements: Nombre maximal d'éléments, vérifié avant toute construction de l'arbre.
 
     Returns:
         L'élément racine.
 
     Raises:
-        ValidationError: si le document est mal formé, déclare un DOCTYPE ou est trop profond.
+        ValidationError: si le document est mal formé, déclare un DOCTYPE est trop profond ou trop
+            volumineux, ou si le délai d'analyse est dépassé.
     """
     # Contrôle rapide avant analyse ; la vérification après analyse couvre les autres encodages.
     if b"<!DOCTYPE" in data:
         msg = "document XML refusé : déclaration DOCTYPE interdite"
         raise ValidationError(msg)
+    # Majorant : chaque élément s'ouvre par un « < » (et se ferme souvent par un second).
+    if data.count(b"<") > 2 * max_elements:
+        msg = f"document XML refusé : plus de {max_elements} éléments"
+        raise ValidationError(msg)
+    parser = safe_parser()
     try:
-        root = etree.fromstring(data, parser=safe_parser())
+        for start in range(0, len(data), FEED_CHUNK):
+            check_deadline()
+            parser.feed(data[start : start + FEED_CHUNK])
+        root = parser.close()
     except etree.XMLSyntaxError as exc:
         msg = f"document XML mal formé (ligne {exc.lineno})"
         raise ValidationError(msg) from None
@@ -74,6 +88,7 @@ def _check_depth(root: Element) -> None:
     """Refuse un arbre plus profond que :data:`MAX_DEPTH` (parcours itératif, sans récursion)."""
     stack: list[tuple[Element, int]] = [(root, 1)]
     while stack:
+        check_deadline()
         element, depth = stack.pop()
         if depth > MAX_DEPTH:
             msg = f"document XML refusé : profondeur supérieure à {MAX_DEPTH}"

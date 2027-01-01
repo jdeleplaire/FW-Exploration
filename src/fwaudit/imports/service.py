@@ -1,8 +1,8 @@
 """Service d'import de configurations : dépôt, consultation, export NIR et natif, suppression.
 
-Chaque opération vérifie la permission de l'utilisateur **sur le périmètre de la ressource**
+Chaque opération vérifie la permission de l'utilisateur **sur le projet de la ressource**
 (défense en profondeur : les routes ne font que relayer) et laisse une trace dans le journal
-d'audit. Une ressource hors des périmètres visibles est signalée « introuvable » plutôt
+d'audit. Une ressource hors des projets visibles est signalée « introuvable » plutôt
 qu'« interdite », pour ne pas révéler son existence.
 """
 
@@ -16,29 +16,28 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from fwaudit.auth.rbac import Permission, visible_perimeters
+from fwaudit.auth.rbac import Permission, visible_projects
 from fwaudit.auth.service import AuthContext
 from fwaudit.core.clock import Clock
 from fwaudit.core.crypto import SecretBox, seal_blob
 from fwaudit.core.errors import NotFoundError, ValidationError
 from fwaudit.db import audit_log, jobs
-from fwaudit.db.models import ConfigImportRow, Perimeter
+from fwaudit.db.models import ConfigImportRow, Project
 from fwaudit.model import from_json
 from fwaudit.model.document import NirDocument
 from fwaudit.model.report import ConversionReport, Severity
 from fwaudit.parsers.registry import detect_parser
 from fwaudit.renderers.base import RenderResult
 from fwaudit.renderers.registry import get_renderer
-from fwaudit.vendors.cisco import FMC_PARSER_NAME
 from fwaudit.vendors.paloalto import PANORAMA_PARSER_NAME
 
 IMPORT_JOB = "config.import"
 #: Parseurs dont le NIR ne permet pas de régénérer le fichier natif (console centrale : la
-#: politique est recomposée par pare-feu, ADR-0015).
-NO_NATIVE_EXPORT = frozenset({PANORAMA_PARSER_NAME, FMC_PARSER_NAME})
+#: politique est recomposée par pare-feu).
+NO_NATIVE_EXPORT = frozenset({PANORAMA_PARSER_NAME})
 FILENAME_MAX = 255
 DEFAULT_FILENAME = "configuration"
 
@@ -94,6 +93,17 @@ class Export:
     media_type: str
 
 
+def visible(db: Session, ctx: AuthContext, permission: Permission) -> list[Project]:
+    """Projets sur lesquels ``ctx`` détient ``permission``, par nom."""
+    if not ctx.fully_authenticated:
+        return []
+    allowed = visible_projects(ctx.bindings, permission)
+    stmt = select(Project).order_by(Project.name_key)
+    if allowed is not None:
+        stmt = stmt.where(Project.id.in_(allowed))
+    return list(db.scalars(stmt))
+
+
 class ImportService:
     """Opérations sur les imports de configurations, pour un utilisateur donné.
 
@@ -109,41 +119,30 @@ class ImportService:
         self._clock = clock
         self._ctx = ctx
 
-    def importable_perimeters(self) -> list[Perimeter]:
-        """Périmètres dans lesquels l'utilisateur peut importer (cible du formulaire)."""
-        return self._perimeters_with(Permission.CONFIG_IMPORT)
-
-    def _perimeters_with(self, permission: Permission) -> list[Perimeter]:
-        roots = visible_perimeters(self._ctx.bindings, permission)
-        if not roots or not self._ctx.fully_authenticated:
-            return []
-        stmt = (
-            select(Perimeter)
-            .where(or_(*(Perimeter.path.startswith(root) for root in roots)))
-            .order_by(Perimeter.path)
-        )
-        return list(self._db.scalars(stmt))
+    def importable_projects(self) -> list[Project]:
+        """Projets dans lesquels l'utilisateur peut importer (cible du formulaire)."""
+        return visible(self._db, self._ctx, Permission.CONFIG_IMPORT)
 
     def create(
-        self, perimeter_id: int, filename: str | None, data: bytes, box: SecretBox
+        self, project_id: int, filename: str | None, data: bytes, box: SecretBox
     ) -> ConfigImportRow:
         """Dépose un fichier : détection du format, chiffrement de l'original, mise en file.
 
         Raises:
-            PermissionDeniedError: import non autorisé sur ce périmètre.
-            ValidationError: périmètre inconnu, fichier vide ou format non reconnu.
+            PermissionDeniedError: import non autorisé sur ce projet.
+            ValidationError: fichier vide ou format non reconnu.
         """
-        perimeter = self._db.get(Perimeter, perimeter_id)
-        if perimeter is None:
-            raise ValidationError("Périmètre inconnu.")
-        self._ctx.require(Permission.CONFIG_IMPORT, perimeter.path)
+        project = self._db.get(Project, project_id)
+        if project is None or not self._ctx.can(Permission.CONFIG_VIEW, project.id):
+            raise NotFoundError(f"project:{project_id}")
+        self._ctx.require(Permission.CONFIG_IMPORT, project.id)
         if not data:
             raise ValidationError("Fichier vide.")
         parser = detect_parser(data)
         digest = hashlib.sha256(data).hexdigest()
         now = self._clock.now()
         row = ConfigImportRow(
-            perimeter=perimeter,
+            project=project,
             uploaded_by=self._ctx.user_id,
             filename=clean_filename(filename),
             sha256=digest,
@@ -161,38 +160,42 @@ class ImportService:
             self._clock,
             kind=IMPORT_JOB,
             params={"import_id": row.id},
-            perimeter_id=perimeter.id,
+            project_id=project.id,
             requested_by=self._ctx.user_id,
         )
         row.job_id = job.id
         self._audit("config.import.requested", row, {"sha256": digest, "parser": parser.name})
         return row
 
-    def list_visible(self, *, limit: int, offset: int = 0) -> list[ConfigImportRow]:
-        """Imports des périmètres visibles par l'utilisateur, du plus récent au plus ancien."""
-        roots = visible_perimeters(self._ctx.bindings, Permission.CONFIG_VIEW)
-        if not roots or not self._ctx.fully_authenticated:
+    def list_visible(
+        self, *, limit: int, offset: int = 0, project_id: int | None = None
+    ) -> list[ConfigImportRow]:
+        """Imports visibles par l'utilisateur (d'un seul projet au besoin), récents d'abord."""
+        if not self._ctx.fully_authenticated:
             return []
         stmt = (
             select(ConfigImportRow)
-            .join(Perimeter)
-            .where(or_(*(Perimeter.path.startswith(root) for root in roots)))
             .order_by(ConfigImportRow.created_at.desc(), ConfigImportRow.id.desc())
             .limit(limit)
             .offset(offset)
         )
+        allowed = visible_projects(self._ctx.bindings, Permission.CONFIG_VIEW)
+        if allowed is not None:
+            stmt = stmt.where(ConfigImportRow.project_id.in_(allowed))
+        if project_id is not None:
+            stmt = stmt.where(ConfigImportRow.project_id == project_id)
         return list(self._db.scalars(stmt))
 
     def get(
         self, import_id: int, permission: Permission = Permission.CONFIG_VIEW
     ) -> ConfigImportRow:
-        """Import ``import_id`` si l'utilisateur détient ``permission`` sur son périmètre.
+        """Import ``import_id`` si l'utilisateur détient ``permission`` sur son projet.
 
         Raises:
-            NotFoundError: import inexistant ou hors des périmètres de l'utilisateur.
+            NotFoundError: import inexistant ou hors des projets de l'utilisateur.
         """
         row = self._db.get(ConfigImportRow, import_id)
-        if row is None or not self._ctx.can(permission, row.perimeter.path):
+        if row is None or not self._ctx.can(permission, row.project_id):
             raise NotFoundError(f"import:{import_id}")
         return row
 
@@ -212,9 +215,15 @@ class ImportService:
             return ConversionReport()
         return ConversionReport.model_validate(row.report)
 
+    def _exportable(self, import_id: int) -> ConfigImportRow:
+        """Import visible dont l'utilisateur peut exporter la configuration."""
+        row = self.get(import_id)
+        self._ctx.require(Permission.CONFIG_EXPORT, row.project_id)
+        return row
+
     def export_nir(self, import_id: int) -> Export:
         """Export du NIR en JSON canonique (journalisé)."""
-        row = self.get(import_id)
+        row = self._exportable(import_id)
         content = json.dumps(row.document, sort_keys=True, ensure_ascii=False, indent=2)
         self.document(row)  # garantit un NIR présent et valide avant de l'exporter
         self._audit("config.import.export_nir", row, {})
@@ -222,7 +231,7 @@ class ImportService:
 
     def export_native(self, import_id: int) -> tuple[Export, RenderResult]:
         """Configuration native régénérée depuis le NIR (export seulement, jamais poussée)."""
-        row = self.get(import_id)
+        row = self._exportable(import_id)
         document = self.document(row)
         vendors = {device.vendor for device in document.devices} or {document.meta.detected_vendor}
         if len(vendors) != 1:
@@ -249,5 +258,5 @@ class ImportService:
             actor=self._ctx.username,
             action=action,
             target=f"import:{row.id}",
-            details={"perimeter": row.perimeter.path, **details},
+            details={"project": row.project_id, **details},
         )

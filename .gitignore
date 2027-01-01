@@ -5,6 +5,7 @@
 # =====================================================================
 
 # Répertoires de données de l'application (jamais versionnés)
+/docs/ref/
 /data/
 /var/
 /storage/

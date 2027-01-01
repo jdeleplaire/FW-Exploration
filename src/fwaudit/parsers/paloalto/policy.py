@@ -1,6 +1,6 @@
 """Politique PAN-OS : règles de sécurité et règles NAT d'un vsys.
 
-Sémantique retenue (ADR-0012) :
+Sémantique retenue :
 
 * une base de règles de sécurité globale par vsys, premier correspondant ; l'action implicite de
   fin de base (``interzone-default``) est un refus, le trafic intra-zone étant autorisé par

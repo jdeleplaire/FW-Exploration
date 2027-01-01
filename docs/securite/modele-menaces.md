@@ -1,69 +1,52 @@
-# Modèle de menaces (STRIDE) — fwaudit
+# Modèle de menaces
 
-- **Statut :** accepté (validé le 2026-12-19) (phase 0), à réviser à chaque phase qui ajoute une interface ou un flux
-- **Date :** 2026-12-19
-- **Référentiel de mesures :** OWASP ASVS 5.0 niveau 2 (les identifiants d'exigences seront reportés
-  en phase 10 dans la checklist de test d'intrusion interne)
+Proposé le 2027-01-01 (phase 0 de la refonte), révisé en phase 1. À réviser à chaque phase qui ajoute un flux.
+Architecture : `docs/PLAN.md`, § 2.
 
-## 1. Actifs
-| Actif | Sensibilité | Raison |
-|-------|-------------|--------|
-| Configurations importées et NIR | **Critique** | Cartographie complète du filtrage client : guide d'attaque. |
-| Secrets contenus dans les configurations | **Critique** | PSK, hash, communautés SNMP. |
-| Logs et agrégats | Élevée | Révèlent les flux internes et les adresses. |
-| Plans de durcissement approuvés | Élevée | Un plan altéré poussé par un administrateur affaiblirait le firewall. |
-| Comptes, secrets TOTP, sessions | Élevée | Accès à tout ce qui précède. |
-| Journal d'audit applicatif | Élevée | Preuve et traçabilité. |
-| Clé privée de signature des mises à jour | **Critique** | Hors application (ADR-0010), mais clé publique embarquée. |
-| Clé maîtresse de chiffrement | **Critique** | Déchiffre les fichiers d'origine conservés. |
+## Actifs
+| Actif | Sensibilité |
+|---|---|
+| Configurations importées, modèle et copies de travail (plan du filtrage) | critique |
+| Secrets des configurations : hashes, clés, PSK, communautés SNMP | critique |
+| Clé maîtresse, clé privée TLS, clé de signature (hors application) | critique |
+| Commandes set et rapports exportés | élevée |
+| Comptes, secrets TOTP, sessions ; journal d'audit | élevée |
 
-## 2. Diagramme de flux et frontières de confiance
-```
- [Navigateur utilisateur] ──HTTPS──► ║ [nginx] ──► [web : FastAPI] ──► [PostgreSQL]
-                                     ║                 │                    ▲
- [Administrateur sur l'hôte] ──CLI──►║ [fwaudit CLI] ───┤                    │
-                                     ║                 ▼                    │
-                                     ║          [table jobs] ◄── [worker] ──┘
-                                     ║                              │ spawn, rlimits, sans réseau
-                                     ║                              ▼
-                                     ║                   [sous-processus de parsing] ◄── fichier hostile
-                                     ║
- [Paquet .fwupd (support amovible)] ─►║ [module updates] ──► sauvegarde / application / retour arrière
-```
-Frontières : **F1** Internet/réseau utilisateur → nginx ; **F2** web → base ; **F3** worker →
-sous-processus de parsing (le contenu importé est hostile) ; **F4** support amovible → module de
-mise à jour ; **F5** hôte → conteneurs.
+## Frontières de confiance
+F1 navigateur → web ; F2 fichier importé → worker ; F3 web et worker → volume ; F4 paquet hors ligne → hôte ;
+F5 hôte → conteneurs.
 
-## 3. Menaces et mesures
+## Menaces et mesures
+| N° | Menace | Mesures | Phase |
+|---|---|---|---|
+| M1 | Mot de passe deviné ou réutilisé | Argon2id, TOTP, limitation des tentatives par compte et adresse, aucun mot de passe par défaut | 1 |
+| M2 | Vol de session, CSRF | TLS, cookie `Secure`, `HttpOnly`, `SameSite=Strict`, expiration, jeton CSRF, contrôle d'origine | 1 |
+| M3 | Accès au projet d'un autre, élévation de rôle | contrôle serveur sur chaque route, projet invisible = introuvable, matrice rôles × routes testée | 1 |
+| M4 | XSS par un nom d'objet importé | échappement Jinja2, CSP sans source en ligne, HTMX sans `eval` ni `hx-on`, réponses HTMX échappées | 1, 3 |
+| M5 | XXE, expansion d'entités, XML géant | DTD refusée, entités non résolues, bornes de taille, profondeur et nombre | 2 |
+| M6 | Archive piégée : traversée, lien, bombe | lecture en mémoire sans extraction, noms et types filtrés, bornes de taille, nombre et taux | 2 |
+| M7 | Fichier hostile qui épuise ou fait tomber l'analyseur | worker séparé, sans réseau, limites du conteneur, délai coopératif, échec sans nouvel essai | 1, 2 |
+| M8 | Faille d'une bibliothèque native (lxml) exploitée par un import | même isolement, lecture seule, aucune capacité, CVE suivies. Le worker a accès à la base et à la clé : voir les risques résiduels | 1, 2 |
+| M9 | Fuite de secret dans l'interface, les logs, un export ou une preuve | remplacement dès la lecture, modèle sans secret, test de fuite sur toutes les sorties avec secrets témoins | 2, 6 |
+| M10 | Vol du volume ou d'une sauvegarde | fichiers sources chiffrés en AES-256-GCM, clé hors volume, disque chiffré recommandé | 1, 7 |
+| M11 | Injection de formule dans CSV ou Excel | préfixe neutralisant, cellules Excel écrites en texte | 6 |
+| M12 | Injection dans une commande set par un nom piégé | échappement strict, caractères de contrôle refusés, commande par ligne, « à relire avant application » | 5 |
+| M13 | Correctif erroné qui ouvre du trafic | diff, réanalyse, retour arrière, aucune écriture vers un équipement | 5 |
+| M14 | Résultat d'audit trompeur : élément ignoré, règle masquée à tort | élément inconnu signalé, état « indéterminé », couverture affichée, références « à vérifier » | 2, 4 |
+| M15 | Audit détourné par une exception abusive | motif et date de fin obligatoires, auteur journalisé, exceptions comptées à part | 4 |
+| M16 | Action contestée, journal altéré | journal chaîné par empreinte, en ajout seul, sans secret | 1 |
+| M17 | Fuite par appel sortant ou ressource externe | aucune ressource externe, worker sans réseau, test réseau coupé, règle sortante sur l'hôte | 1 |
+| M18 | Dépendance, image ou paquet de mise à jour compromis | empreintes verrouillées, scan bloquant, SBOM, actions épinglées par SHA, paquet signé | 1, 7 |
+| M19 | Évasion du conteneur | non-root, rootless possible, lecture seule, `cap_drop: ALL`, `no-new-privileges`, pas de socket Docker | 1 |
+| M20 | Alerte ou blocage EDR | un processus par conteneur, aucun enfant, `/tmp` en `noexec`, processus, ports, volumes et digest documentés | 1, 7 |
+| M21 | Donnée réelle commitée | `.gitignore`, gitleaks, hook de détection, `docs/ref/` hors Git | 0 |
 
-| # | STRIDE | Menace | Mesures | Phase |
-|---|--------|--------|---------|-------|
-| T1 | S | Usurpation de compte par mot de passe deviné ou réutilisé | Argon2id, politique de mot de passe ANSSI, MFA TOTP obligatoire, verrouillage progressif, journalisation des échecs | 1 |
-| T2 | S | Vol ou rejeu de session | Jeton opaque aléatoire, empreinte en base, cookies `Secure`/`HttpOnly`/`SameSite=Strict`, expiration d'inactivité et absolue, rotation à la connexion | 1 |
-| T3 | S | CSRF sur une action d'approbation ou d'administration | Jeton CSRF synchronisé, `SameSite=Strict`, vérification de l'origine | 1 |
-| T4 | T | Paquet de mise à jour altéré ou malveillant | Signature Ed25519, empreintes, extraction contrôlée, anti-régression (ADR-0005) | 9 |
-| T5 | T | Altération d'un plan approuvé avant export | Plan figé à l'approbation (empreinte du contenu enregistrée dans le journal), export refusé si l'empreinte diffère | 8 |
-| T6 | T | Altération du journal d'audit | Chaînage par hash, vérification périodique et à la demande, compte applicatif sans droit `UPDATE`/`DELETE` sur la table | 1 |
-| T7 | T | Injection SQL | ORM et requêtes paramétrées, interdiction de `text()` par concaténation, bandit et CodeQL | 1 |
-| T8 | R | Contestation d'une approbation ou d'un export | Journal d'audit (qui, quoi, quand, empreintes), principe des 4 yeux (l'auteur ne peut pas approuver) | 1, 8 |
-| T9 | I | Accès à la configuration d'un autre périmètre (IDOR) | Contrôle d'autorisation côté serveur sur **chaque** accès, filtre de périmètre au niveau du dépôt de données, tests de permissions systématiques (matrice rôles × points d'accès) | 1 |
-| T10 | I | Fuite de secrets contenus dans les configurations | Masquage à l'import, chiffrement des fichiers d'origine, secrets jamais journalisés ni exportés | 3 |
-| T11 | I | XSS volant des données | Autoescape Jinja2, CSP sans `script-src` (aucun script exécutable) | 1 |
-| T12 | I | XXE : lecture de fichiers locaux via un XML importé | Parseur durci unique, tests XXE | 3 |
-| T13 | I | Fuite par un appel réseau sortant (télémétrie d'une dépendance, résolution de FQDN) | Aucun appel sortant (C5), test automatisé, worker sans réseau, revue des dépendances (ex. `opentelemetry-api` sans SDK) | 1 |
-| T14 | I | Fuite de données réelles dans le dépôt de code | `.gitignore`, gitleaks, hook anti-données réelles (IPv4 et IPv6), fixtures synthétiques uniquement | 0 |
-| T15 | D | Bombe d'archive, « billion laughs », fichier géant | Limites de taille, taux de compression, `huge_tree=False`, `rlimit`, délais | 3 |
-| T16 | D | ReDoS dans un parseur du projet | Expressions ancrées, tests par propriétés avec délai, sous-processus tué à expiration | 3 |
-| T17 | D | Saturation par l'import de logs (plus de 100 Go par jour) | Ingestion en flux, mémoire bornée, file de tâches avec quotas par périmètre, partitions purgeables | 4 |
-| T18 | E | Exécution de code via un fichier importé | Pas d'`eval`/`pickle`/`yaml.load`, sous-processus isolé, conteneur sans capacités | 3 |
-| T19 | E | Escalade horizontale ou verticale de rôle | RBAC côté serveur, rôle `admin` séparé, interdiction de s'attribuer un rôle, tests | 1 |
-| T20 | E | Évasion du conteneur ou de l'hôte via la mise à jour | Pas de socket Docker dans les conteneurs, CLI hôte pour la mise à jour Docker | 9 |
-| T21 | T | Compromission de la chaîne d'approvisionnement (dépendance, action CI) | Lockfile avec empreintes, actions épinglées par SHA, pip-audit et scan d'image bloquants, SBOM, minimum de dépendances | 0 |
-| T22 | S, E | Dérive de configuration du durcissement : un plan généré affaiblit le filtrage | Diff obligatoire, justification par changement, vérification ensembliste que le plan ne fait que **restreindre** (sauf mention explicite), approbation à 4 yeux | 8 |
-| T23 | T, E | Conversion qui ouvre en silence du trafic refusé à l'origine | Relecture de la configuration produite par le parseur cible, comparaison règle par règle, point bloquant sur toute ouverture possible, acquittement motivé et journalisé avant export (ADR-0020) | 6 |
-
-## 4. Hypothèses et risques résiduels
-- L'hôte et l'hyperviseur sont considérés comme de confiance ; un administrateur système malveillant
-  n'est pas dans le périmètre.
-- Le chiffrement du disque n'est pas supposé (recommandé dans le guide d'installation).
-- Les événements individuels de logs ne sont pas conservés (ADR-0007), ce qui réduit l'exposition.
+## Hypothèses et risques résiduels
+- Sans relais devant l'application, des connexions lentes peuvent occuper les 100 places : exposer à un réseau maîtrisé.
+- L'administrateur de l'hôte est de confiance : il peut lire la base et la clé.
+- L'administrateur de l'application voit tous les projets, par choix ; ses accès sont journalisés.
+- La base contient adresses et règles en clair ; sa protection au repos repose sur le disque chiffré.
+- **Recul par rapport à l'ancienne conception :** un sous-processus ne recevait ni la base ni la clé
+  maîtresse. Le worker les détient. C'est le prix de l'interdiction des sous-processus ; l'absence de réseau
+  limite l'exfiltration.
+- L'exactitude des constats dépend de la configuration fournie et des référentiels déposés.

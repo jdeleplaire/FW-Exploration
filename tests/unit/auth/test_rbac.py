@@ -1,79 +1,59 @@
-"""Tests exhaustifs du RBAC par périmètre."""
+"""Tests exhaustifs du contrôle d'accès par rôle et par projet."""
 
 import pytest
 
 from fwaudit.auth.rbac import (
     GLOBAL_PERMISSIONS,
-    ROLE_PERMISSIONS,
     Permission,
     Role,
     RoleBinding,
-    covers,
     has_permission,
-    is_valid_path,
-    visible_perimeters,
+    visible_projects,
 )
 
-CLIENT = "/1/"
-SITE = "/1/2/"
-PROJECT = "/1/2/3/"
-OTHER_CLIENT = "/4/"
+OWN, OTHER = 1, 2
+EXPECTED = {
+    Role.AUDITOR: {
+        Permission.CONFIG_VIEW,
+        Permission.CONFIG_IMPORT,
+        Permission.CONFIG_EXPORT,
+        Permission.CONFIG_DELETE,
+        Permission.AUDIT_RUN,
+        Permission.REPORT_EXPORT,
+    },
+    Role.READER: {Permission.CONFIG_VIEW, Permission.REPORT_EXPORT},
+}
 
 
-def test_admin_is_global_and_has_no_business_permission() -> None:
+def test_admin_can_do_everything_everywhere() -> None:
     admin = [RoleBinding(Role.ADMIN, None)]
-    for perm in GLOBAL_PERMISSIONS:
-        assert has_permission(admin, perm)
-    for perm in set(Permission) - GLOBAL_PERMISSIONS:
-        assert not has_permission(admin, perm, PROJECT)
+    assert all(has_permission(admin, perm, OWN) for perm in Permission)
+    assert all(has_permission(admin, perm) for perm in GLOBAL_PERMISSIONS)
 
 
-@pytest.mark.parametrize("role", [r for r in Role if r is not Role.ADMIN])
-def test_business_roles_match_matrix_on_own_perimeter(role: Role) -> None:
-    bindings = [RoleBinding(role, SITE)]
-    for perm in set(Permission) - GLOBAL_PERMISSIONS:
-        expected = perm in ROLE_PERMISSIONS[role]
-        assert has_permission(bindings, perm, SITE) is expected
-        assert has_permission(bindings, perm, PROJECT) is expected  # héritage descendant
-        assert not has_permission(bindings, perm, CLIENT)  # pas de remontée
-        assert not has_permission(bindings, perm, OTHER_CLIENT)  # cloisonnement
-    for perm in GLOBAL_PERMISSIONS:
-        assert not has_permission(bindings, perm)
+@pytest.mark.parametrize("role", EXPECTED)
+@pytest.mark.parametrize("permission", Permission)
+def test_project_roles(role: Role, permission: Permission) -> None:
+    bindings = [RoleBinding(role, OWN)]
+    assert has_permission(bindings, permission, OWN) is (permission in EXPECTED[role])
+    assert not has_permission(bindings, permission, OTHER)
 
 
-def test_business_permission_requires_perimeter() -> None:
-    with pytest.raises(ValueError, match="exige un périmètre"):
-        has_permission([RoleBinding(Role.READER, CLIENT)], Permission.CONFIG_VIEW)
+def test_project_permission_requires_project() -> None:
+    with pytest.raises(ValueError, match="exige un projet"):
+        has_permission([RoleBinding(Role.READER, OWN)], Permission.CONFIG_VIEW)
 
 
 def test_binding_consistency() -> None:
     with pytest.raises(ValueError, match="global"):
-        RoleBinding(Role.ADMIN, CLIENT)
+        RoleBinding(Role.ADMIN, OWN)
     with pytest.raises(ValueError, match="global"):
         RoleBinding(Role.READER, None)
-    with pytest.raises(ValueError, match="invalide"):
-        RoleBinding(Role.READER, "/1/2/3/4/")
 
 
-@pytest.mark.parametrize(
-    ("path", "valid"),
-    [("/1/", True), ("/1/2/3/", True), ("1/", False), ("/0/", False), ("/a/", False), ("/", False)],
-)
-def test_path_validation(path: str, valid: bool) -> None:
-    assert is_valid_path(path) is valid
-
-
-def test_covers_is_prefix_on_segments() -> None:
-    assert covers("/3/", "/3/7/")
-    assert not covers("/3/", "/31/")
-
-
-def test_visible_perimeters_deduplicates() -> None:
-    bindings = [
-        RoleBinding(Role.READER, PROJECT),
-        RoleBinding(Role.AUDITOR, CLIENT),
-        RoleBinding(Role.READER, OTHER_CLIENT),
-        RoleBinding(Role.APPROVER, "/9/"),
-    ]
-    assert visible_perimeters(bindings, Permission.CONFIG_IMPORT) == [CLIENT]
-    assert visible_perimeters(bindings, Permission.CONFIG_VIEW) == [CLIENT, OTHER_CLIENT, "/9/"]
+def test_visible_projects() -> None:
+    bindings = [RoleBinding(Role.READER, OWN), RoleBinding(Role.AUDITOR, OTHER)]
+    assert visible_projects(bindings, Permission.CONFIG_VIEW) == {OWN, OTHER}
+    assert visible_projects(bindings, Permission.CONFIG_IMPORT) == {OTHER}
+    assert visible_projects([RoleBinding(Role.ADMIN, None)], Permission.CONFIG_IMPORT) is None
+    assert visible_projects([], Permission.CONFIG_VIEW) == frozenset()

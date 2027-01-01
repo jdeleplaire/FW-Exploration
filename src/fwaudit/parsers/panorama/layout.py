@@ -1,8 +1,8 @@
 """Lecture de la structure d'un export Panorama : device groups, hiérarchie, membres, templates.
 
 Ce module ne construit aucun élément NIR : il repère, dans l'arbre XML, ce qui détermine la
-politique effective de chaque pare-feu géré (ADR-0015). Les chemins utilisés figurent dans les
-« points à vérifier » de l'ADR-0015.
+politique effective de chaque pare-feu géré. Les chemins utilisés figurent dans les
+« points à vérifier » de ``docs/PLAN.md``.
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """Parcours d'un arbre PAN-OS avec suivi de ce qui a été compris.
 
-Pourquoi : aucune perte silencieuse (ADR-0004). Le parseur marque chaque nœud qu'il lit :
+Pourquoi : aucune perte silencieuse. Le parseur marque chaque nœud qu'il lit :
 
 * **visité** : conteneur dont les enfants sont examinés un par un ;
 * **consommé** : sous-arbre entièrement compris (feuille, liste de membres).
@@ -22,6 +22,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 from fwaudit.core import xml
+from fwaudit.core.deadline import check_deadline
 from fwaudit.core.xml import Element
 from fwaudit.vendors.paloalto import YES
 
@@ -58,6 +59,7 @@ class Walker:
 
     def visit(self, element: Element) -> Element:
         """Marque ``element`` comme conteneur examiné et le retourne."""
+        check_deadline()
         self._visited.add(element)
         return element
 

@@ -7,6 +7,12 @@ repos:
     hooks:
       - id: check-added-large-files
         args: ["--maxkb=500"]
+        exclude: ^docs/referentiels/anssi-[a-z0-9.-]+\.pdf$
+      # Guides de l'ANSSI sous Licence Ouverte : seule exception, accordée le 2027-01-01.
+      - id: check-added-large-files
+        name: check for added large files (guides ANSSI)
+        args: ["--maxkb=3500"]
+        files: ^docs/referentiels/anssi-[a-z0-9.-]+\.pdf$
       - id: detect-private-key
       - id: check-merge-conflict
       - id: check-yaml

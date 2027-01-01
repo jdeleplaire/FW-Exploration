@@ -1,4 +1,5 @@
-# Contrôles de sécurité : bloquent la fusion au moindre constat (contrainte « zéro CVE »).
+# Contrôles de sécurité : bloquent la fusion. Bibliothèques : aucune CVE connue.
+# Image : aucune CVE haute ou critique, sans exception possible ; le reste est publié pour la SSI.
 # Exécutés à chaque PR et chaque nuit (une CVE peut apparaître sur une dépendance inchangée).
 # SÉCURITÉ : chaque action est épinglée par SHA de commit (le tag n'est qu'un commentaire).
 name: Security
@@ -37,12 +38,17 @@ jobs:
           uv run pip-audit --strict --disable-pip --require-hashes -r requirements-audit.txt
       - name: Analyse statique de sécurité
         run: uv run bandit -r src -c pyproject.toml
-      - name: SBOM CycloneDX
-        run: uv run cyclonedx-py environment -o sbom.json
+      - name: SBOM CycloneDX des bibliothèques d'exécution
+        run: |
+          UV_PROJECT_ENVIRONMENT=/tmp/runtime uv sync --no-dev --locked
+          uv run cyclonedx-py environment /tmp/runtime/bin/python -o sbom-python.json
+          uv run python scripts/component_list.py sbom-python.json > composants-python.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: sbom
-          path: sbom.json
+          name: sbom-python
+          path: |
+            sbom-python.json
+            composants-python.md
 
   codeql:
     runs-on: ubuntu-latest
@@ -60,9 +66,8 @@ jobs:
           languages: python
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
 
-  # Scan de l'image applicative (paquets OS et Python), bloquant au moindre constat (C7).
-  # Outil : Grype (ADR-0009), binaire en version épinglée, empreinte SHA-256 vérifiée.
-  # Exceptions : deploy/docker/grype.yaml (ADR-0011), datées ; le scan quotidien les fait expirer.
+  # Image : construction, durcissement, fonctionnement sans réseau, puis scan.
+  # Scanner : Grype, version épinglée et empreinte vérifiée ; base de vulnérabilités du jour.
   container-scan:
     runs-on: ubuntu-latest
     env:
@@ -73,20 +78,75 @@ jobs:
         with:
           persist-credentials: false
       - name: Construire l'image
-        run: docker build -t fwaudit:ci -f deploy/docker/Dockerfile .
-      - name: Vérifier l'image (démarrage de la CLI, absence de shell)
+        run: docker build -t fwaudit:0.0.0 -f deploy/docker/Dockerfile .
+      - name: Vérifier l'absence de shell
         run: |
-          docker run --rm --network none fwaudit:ci --help
-          if docker run --rm --network none --entrypoint /bin/sh fwaudit:ci -c true; then
-            echo "Un shell est présent dans l'image d'exécution" >&2; exit 1
-          fi
+          for shell in /bin/sh /bin/busybox /bin/ash /bin/bash; do
+            if docker run --rm --network none --entrypoint "$shell" fwaudit:0.0.0 -c true; then
+              echo "$shell est présent dans l'image" >&2; exit 1
+            fi
+          done
+      - name: Préparer des secrets jetables
+        working-directory: deploy/docker
+        run: |
+          mkdir -m 0777 secrets
+          docker run --rm --network none -v "$PWD/secrets:/out" fwaudit:0.0.0 \
+            generate-master-key /out/master.key
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 \
+            -subj /CN=fwaudit.example.com -keyout secrets/tls.key -out secrets/tls.crt
+          sudo chown 10001:10001 secrets/tls.key secrets/tls.crt
+          sudo chmod 0400 secrets/tls.key
+      - name: Démarrer avec le fichier Compose livré
+        working-directory: deploy/docker
+        run: |
+          docker compose up -d --wait --wait-timeout 60
+          curl --silent --show-error --fail --insecure https://127.0.0.1:8443/api/v1/health
+          for service in web worker; do
+            id=$(docker compose ps -q "$service")
+            test "$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' "$id")" = "true 0"
+            # Un seul processus par conteneur (docker top : une ligne d'en-tête, une ligne).
+            test "$(docker top "$id" -o pid | wc -l)" = 2
+          done
+          for _ in $(seq 20); do
+            if docker compose logs worker | grep "worker démarré"; then started=1; break; fi
+            sleep 1
+          done
+          test "${started:-0}" = 1
+          docker compose down
+      - name: Fonctionner sans aucun réseau
+        working-directory: deploy/docker
+        run: |
+          s=/run/secrets/fwaudit
+          docker run -d --name offline --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --tmpfs /tmp:noexec,nosuid,nodev \
+            -v "$PWD/secrets/master.key:${s}_master_key:ro" \
+            -v "$PWD/secrets/tls.crt:${s}_tls_cert:ro" -v "$PWD/secrets/tls.key:${s}_tls_key:ro" \
+            fwaudit:0.0.0
+          for _ in $(seq 30); do
+            if docker exec offline fwaudit healthcheck; then ok=1; break; fi
+            sleep 1
+          done
+          docker logs offline
+          test "${ok:-0}" = 1
+          docker rm -fv offline
       - name: Installer Grype (empreinte vérifiée)
         run: |
           curl -sSfL -o grype.tar.gz \
             "https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/grype_${GRYPE_VERSION}_linux_amd64.tar.gz"
           echo "${GRYPE_SHA256}  grype.tar.gz" | sha256sum --check --strict
           tar -xzf grype.tar.gz grype
-      - name: Vérifier les exceptions au scan (ADR-0011, dates d'expiration)
-        run: python3 scripts/check_scan_exceptions.py
-      - name: Scanner l'image (échec au moindre constat)
-        run: ./grype fwaudit:ci --config deploy/docker/grype.yaml --fail-on negligible
+      - name: Scanner l'image (échec dès la gravité haute)
+        run: |
+          mkdir ssi
+          docker image inspect -f '{{.Id}}' fwaudit:0.0.0 > ssi/image-digest.txt
+          ./grype db update && ./grype db status > ssi/base-vulnerabilites.txt
+          ./grype fwaudit:0.0.0 --fail-on high -o table \
+            -o json=ssi/scan-image.json -o cyclonedx-json=ssi/sbom-image.json
+      - name: Liste des composants et licences
+        if: always()
+        run: python3 scripts/component_list.py ssi/sbom-image.json > ssi/composants-image.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: dossier-ssi-image
+          path: ssi

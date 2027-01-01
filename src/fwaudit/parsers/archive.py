@@ -1,4 +1,4 @@
-"""Lecture bornée des exports de console : archive ``.tar.gz`` ou document JSON (ADR-0008).
+"""Lecture bornée des exports de console : archive ``.tar.gz`` ou document JSON.
 
 L'archive est hostile par hypothèse : elle est lue **en mémoire**, sans rien écrire sur disque, avec
 des bornes sur le nombre de fichiers, la taille décompressée et le taux de compression. Liens,

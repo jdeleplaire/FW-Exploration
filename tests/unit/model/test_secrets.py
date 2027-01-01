@@ -1,4 +1,4 @@
-"""Tests des empreintes et marqueurs de secrets (ADR-0004 §6)."""
+"""Tests des empreintes et marqueurs de secrets."""
 
 from fwaudit.model import secrets
 

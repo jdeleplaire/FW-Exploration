@@ -1,4 +1,4 @@
-"""Parseur PAN-OS : ``running-config.xml`` d'un pare-feu autonome vers le NIR (ADR-0012).
+"""Parseur PAN-OS : ``running-config.xml`` d'un pare-feu autonome vers le NIR.
 
 Étapes : lecture XML durcie, retrait des blancs, masquage des secrets, puis pour chaque
 équipement (``devices/entry``) et chaque vsys : objets partagés et locaux, zones, règles de
@@ -50,7 +50,7 @@ from fwaudit.vendors.paloalto import (
 _SIGNATURE: Final = re.compile(rb'<config\s[^>]{0,200}version="\d')
 #: Sections de premier niveau dont l'une au moins doit figurer dans une configuration PAN-OS.
 _SECTIONS: Final = (b"<devices>", b"<shared>", b"<mgt-config>")
-#: Éléments propres à Panorama : un tel export relève du parseur Panorama (ADR-0015).
+#: Éléments propres à Panorama : un tel export relève du parseur Panorama.
 PANORAMA_MARKERS: Final = re.compile(rb"<(?:device-group|template|template-stack)>")
 _HEAD: Final = 4096
 #: Début du message de refus quand le NIR produit serait incohérent (défaut du parseur).
@@ -99,7 +99,7 @@ class PanosParser:
         Raises:
             ValidationError: document invalide, hostile ou sans équipement.
         """
-        root = xml.parse_bytes(request.data)
+        root = xml.parse_bytes(request.data, max_elements=request.max_elements)
         if root.tag != "config":
             msg = "racine <config> attendue pour une configuration PAN-OS"
             raise ValidationError(msg)

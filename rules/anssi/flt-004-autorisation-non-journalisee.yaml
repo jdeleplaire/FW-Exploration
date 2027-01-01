@@ -5,9 +5,10 @@ description: >-
   peuvent être ni analysés ni corrélés lors d'un incident.
 referential: anssi
 reference:
-  document: "Recommandations de sécurité pour la mise en œuvre d'un système de journalisation"
-  version: "ANSSI-PA-012"
-  section: "Journalisation des équipements de filtrage"
+  document: "Recommandations de sécurité pour l'architecture d'un système de journalisation"
+  version: "ANSSI-PA-012, v2.0 (2022-01-28)"
+  url: "https://messervices.cyber.gouv.fr/guides/recommandations-de-securite-pour-larchitecture-dun-systeme-de-journalisation"
+  section: "R2 (§ 2.1), par équipement et non par règle"
 reference_a_verifier: true
 severity: medium
 condition:

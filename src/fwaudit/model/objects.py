@@ -1,4 +1,4 @@
-"""Objets du NIR : réseau, adresses, services, applications, identités (ADR-0004 §5-6)."""
+"""Objets du NIR : réseau, adresses, services, applications, identités."""
 
 from __future__ import annotations
 
@@ -253,7 +253,7 @@ class SecurityProfileRef(NirElement):
 
 
 class SecretRef(NirModel):
-    """Secret remplacé à l'import par une référence non réversible (ADR-0004 §6).
+    """Secret remplacé à l'import par une référence non réversible.
 
     Attributes:
         secret_type: nature du secret (``psk``, ``password_hash``, ``snmp_community``…).

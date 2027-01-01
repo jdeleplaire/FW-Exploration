@@ -1,4 +1,4 @@
-"""Document NIR, version, sérialisation canonique et migrations (ADR-0004 §1, §9).
+"""Document NIR, version, sérialisation canonique et migrations.
 
 Un :class:`NirDocument` ne peut exister que **valide** : identifiants uniques, références
 résolues vers des éléments du bon type, groupes sans cycle. Toute anomalie lève une erreur de

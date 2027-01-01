@@ -1,0 +1,9 @@
+# Seuls les fichiers nécessaires à la construction entrent dans le contexte.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/**
+!rules/**
+!deploy/docker/uv.txt
+**/__pycache__

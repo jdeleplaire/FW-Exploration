@@ -1,7 +1,7 @@
 """Tâche ``audit.run`` : évaluation des packs de règles sur le NIR d'un import.
 
 Le NIR stocké a été validé à l'import et l'évaluation est bornée (analyse de masquage plafonnée) :
-elle s'exécute dans le worker, sans sous-processus. Un pack devenu introuvable ou invalide entre
+elle s'exécute dans le worker. Un pack devenu introuvable ou invalide entre
 la demande et l'exécution est un résultat (audit ``failed`` avec le motif), pas une panne.
 """
 
@@ -29,6 +29,7 @@ def _evaluate(context: JobContext, row: AuditRunRow) -> AuditResult:
     if document is None:
         raise ValidationError("l'import n'a plus de NIR")
     requested = sorted(row.packs.get("requested", {}))
+    context.release()
     packs = load_packs(context.settings.rules_dir, requested)
     return evaluate(from_json(json.dumps(document)), packs, now=context.clock.now())
 
@@ -38,12 +39,20 @@ def run_audit_job(context: JobContext) -> dict[str, Any]:
     row = context.session.get(AuditRunRow, int(context.params["audit_id"]))
     if row is None:  # import supprimé entre-temps (suppression en cascade)
         return {"status": "skipped"}
-    details: dict[str, Any]
+    result: AuditResult | None = None
+    error: str | None = None
     try:
         result = _evaluate(context, row)
     except (PackError, ValidationError) as exc:
-        row.status, row.error = "failed", str(exc)[:2000]
-        details = {"error": row.error}
+        error = str(exc)[:2000]
+    context.release()
+    row = context.session.get(AuditRunRow, row.id, populate_existing=True)
+    if row is None:  # import supprimé pendant l'évaluation
+        return {"status": "skipped"}
+    details: dict[str, Any]
+    if result is None:
+        row.status, row.error = "failed", error
+        details = {"error": error}
     else:
         row.status, row.error = "succeeded", None
         row.result = result.model_dump(mode="json")
@@ -56,7 +65,7 @@ def run_audit_job(context: JobContext) -> dict[str, Any]:
         actor="system",
         action=f"audit.run.{row.status}",
         target=f"audit:{row.id}",
-        details={"perimeter": row.config_import.perimeter.path, "import": row.import_id, **details},
+        details={"project": row.config_import.project_id, "import": row.import_id, **details},
     )
     context.session.flush()
     return {"status": row.status, "audit_id": row.id}

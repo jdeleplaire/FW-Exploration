@@ -1,7 +1,7 @@
 """Chiffrement des secrets au repos (AES-256-GCM) avec une clé maîtresse.
 
 Usage en phase 1 : chiffrement des secrets TOTP des utilisateurs. Réutilisé plus tard pour les
-fichiers d'origine conservés (ADR-0008).
+fichiers d'origine conservés.
 
 Pourquoi AES-GCM avec données associées (AAD) : l'AAD lie le chiffré à son contexte (ex.
 ``"totp:<user_id>"``) ; un chiffré recopié sur une autre ligne de la base devient indéchiffrable.
@@ -106,7 +106,7 @@ def load_master_key(path: Path) -> bytes:
 def derive_key(master_key: bytes, purpose: str) -> bytes:
     """Dérive une sous-clé de 32 octets dédiée à un usage (HKDF-SHA256).
 
-    Pourquoi : un composant moins sûr (ex. le sous-processus de parsing, ADR-0008) reçoit une clé
+    Pourquoi : un composant moins sûr (ex. le sous-processus de parsing) reçoit une clé
     qui ne sert qu'à son usage, jamais la clé maîtresse elle-même.
 
     Args:
@@ -121,7 +121,7 @@ def derive_key(master_key: bytes, purpose: str) -> bytes:
 
 
 def seal_blob(box: SecretBox, data: bytes, *, context: str) -> bytes:
-    """Chiffre un fichier volumineux par enveloppe (clé par fichier enveloppée, ADR-0008 §3).
+    """Chiffre un fichier volumineux par enveloppe (clé par fichier enveloppée).
 
     La clé de fichier est aléatoire ; seule son enveloppe dépend de la clé maîtresse, ce qui
     permet une rotation sans rechiffrer les données.

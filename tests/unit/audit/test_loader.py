@@ -20,10 +20,6 @@ def test_shipped_packs_are_valid() -> None:
     packs = load_packs(RULES)
     assert [p.manifest.id for p in packs] == [
         "anssi",
-        "checkpoint",
-        "cisco",
-        "fortinet",
-        "juniper",
         "paloalto",
     ]
     for pack in packs:
@@ -32,9 +28,16 @@ def test_shipped_packs_are_valid() -> None:
         assert {r.referential for r in pack.rules} == {pack.manifest.referential}
 
 
-def test_shipped_rules_all_need_reference_check() -> None:
-    """Phase 4 : aucune référence n'a encore été vérifiée sur le document source (§12)."""
-    assert all(r.reference_a_verifier for p in load_packs(RULES) for r in p.rules)
+def test_shipped_rules_still_needing_a_reference_check() -> None:
+    """Règles que le document cité ne couvre pas entièrement (docs/referentiels/README.md)."""
+    rules = [r for p in load_packs(RULES) for r in p.rules]
+    assert {r.id for r in rules if r.reference_a_verifier} == {
+        "ANSSI-ADM-002",
+        "ANSSI-FLT-004",
+        "ANSSI-FLT-009",
+        "ANSSI-FLT-010",
+    }
+    assert all(r.reference.section and r.reference.version and r.reference.url for r in rules)
 
 
 def test_load_pack_returns_sorted_rules(tmp_path: Path) -> None:
@@ -90,7 +93,7 @@ def test_all_problems_are_reported_together(tmp_path: Path) -> None:
         {
             "a.yaml": rule_data(),
             "b.yaml": rule_data(),
-            "c.yaml": rule_data(id="ANSSI-TST-003", referential="cisco"),
+            "c.yaml": rule_data(id="ANSSI-TST-003", referential="paloalto"),
         },
         manifest=manifest_data(nir=[9]),
     )
@@ -98,7 +101,7 @@ def test_all_problems_are_reported_together(tmp_path: Path) -> None:
         load_pack(directory)
     text = str(caught.value)
     assert "identifiant en double : ANSSI-TST-001" in text
-    assert "référentiel cisco" in text
+    assert "référentiel paloalto" in text
     assert "NIR" in text
 
 

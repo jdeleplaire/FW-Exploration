@@ -1,4 +1,4 @@
-"""Tests du parseur Panorama (ADR-0015) sur l'export synthétique."""
+"""Tests du parseur Panorama sur l'export synthétique."""
 
 from datetime import UTC, datetime
 from typing import Any

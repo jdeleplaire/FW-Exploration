@@ -13,7 +13,7 @@ from fwaudit.auth.service import AuthService
 from fwaudit.core.clock import FixedClock
 from fwaudit.core.config import Settings
 from fwaudit.core.crypto import SecretBox
-from fwaudit.core.errors import AuthenticationError, PermissionDeniedError, ValidationError
+from fwaudit.core.errors import AuthenticationError, ValidationError
 from fwaudit.db.models import AuditEventRow, SessionRow, User
 
 from .helpers import PASSWORD, current_code, full_login, make_user
@@ -48,8 +48,7 @@ def test_full_login_with_enrollment(
     assert ctx.fully_authenticated
     assert ctx.is_admin
     ctx.require(Permission.MANAGE_USERS)
-    with pytest.raises(PermissionDeniedError):
-        ctx.require(Permission.CONFIG_VIEW, "/1/")
+    ctx.require(Permission.CONFIG_VIEW, 1)
     assert _actions(db)[-2:] == ["auth.login.password_ok", "auth.mfa.enrolled"]
 
 

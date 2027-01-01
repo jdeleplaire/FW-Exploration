@@ -1,21 +1,20 @@
-# Chaque dépendance d'exécution est justifiée par une fiche de l'ADR-0003.
+# Chaque dépendance d'exécution est justifiée dans docs/PLAN.md, § 3.
 # Les versions exactes sont figées par `uv lock` après vérification (pip-audit, maintenance, licence).
 [project]
 name = "fwaudit"
 version = "0.0.0"
-description = "Audit, durcissement et conversion de configurations firewall multi-constructeurs, hors ligne."
+description = "Audit de configurations firewall Palo Alto, hors ligne."
 readme = "README.md"
 requires-python = ">=3.15"
 license = { text = "Proprietary" }
 dependencies = [
-    "fastapi>=0.168.3",
+    "fastapi>=0.170.9",
     "uvicorn>=0.58.0",
     "python-multipart>=0.0.37",
     "jinja2>=3.1.6",
     "pydantic>=2.14.4",
     "sqlalchemy>=2.1.10",
     "alembic>=1.20.1",
-    "psycopg[binary,pool]>=3.3.10",
     "cryptography>=51.0.1",
     "lxml>=6.2.1",
     "pyyaml>=6.0.5",
@@ -26,6 +25,8 @@ fwaudit = "fwaudit.cli.main:main"
 
 
 [dependency-groups]
+# Construction de la roue dans l'image : même version, avec empreinte, que dans uv.lock.
+build = ["hatchling>=1.27"]
 dev = [
     "ruff",
     "mypy",
@@ -36,7 +37,7 @@ dev = [
     "pip-audit",
     "pre-commit",
     "cyclonedx-bom",
-    "httpx2",  # client HTTP du TestClient de Starlette (ADR-0003, développement)
+    "httpx2",  # client HTTP du TestClient de Starlette
     "types-lxml>=2026.2.16",
     "types-pyyaml>=6.0.12.20261220",
 ]
@@ -74,7 +75,7 @@ mypy_path = "src"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
-    "integration: nécessite PostgreSQL (variable FWAUDIT_TEST_DATABASE_URL)",
+    "integration: application complète sur une base SQLite temporaire",
 ]
 addopts = "--strict-markers --cov=fwaudit --cov-report=term-missing --cov-fail-under=85"
 

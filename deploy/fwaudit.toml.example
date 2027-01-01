@@ -1,18 +1,17 @@
-# Exemple de configuration (/etc/fwaudit/fwaudit.toml). Aucun secret ici : la clé maîtresse est un
-# fichier séparé (droits 0400) ; l'accès à PostgreSQL se fait par socket Unix et authentification
-# « peer » (mode Linux) ou par fichier pgpass monté en secret (mode Docker).
+# Exemple de configuration (fichier désigné par FWAUDIT_CONFIG). Chaque clé existe aussi en variable
+# d'environnement : max_config_mb → FWAUDIT_MAX_CONFIG_MB. Aucun secret ici : clé maîtresse et clé TLS
+# sont des fichiers séparés (secrets Docker), lisibles par le seul utilisateur applicatif.
 env = "production"
-database_url = "postgresql+psycopg://fwaudit@/fwaudit?host=/run/postgresql"
-data_dir = "/var/lib/fwaudit"
-master_key_file = "/etc/fwaudit/master.key"
+data_dir = "/data"
+master_key_file = "/run/secrets/fwaudit_master_key"
+tls_cert_file = "/run/secrets/fwaudit_tls_cert"
+tls_key_file = "/run/secrets/fwaudit_tls_key"
 session_idle_minutes = 15
 session_absolute_hours = 8
-max_upload_mb = 512
-# Imports de configurations (phase 3) : taille maximale, puis bornes du sous-processus d'analyse.
-# parse_memory_mb doit rester sous la limite mémoire du worker (MemoryMax=4G en systemd).
+# Bornes des imports.
 max_config_mb = 64
+max_xml_elements = 3000000
 parse_timeout_seconds = 300
-parse_memory_mb = 2048
-# Audit (phase 4) : packs de règles YAML, un sous-répertoire par pack (copie de rules/ du dépôt).
+# Packs de règles d'audit (un sous-répertoire par pack).
 rules_dir = "/opt/fwaudit/rules"
 log_level = "INFO"

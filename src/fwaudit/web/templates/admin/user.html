@@ -8,12 +8,12 @@
 
 <h2>{{ _("user.bindings") }}</h2>
 <table>
-  <thead><tr><th>{{ _("user.role") }}</th><th>{{ _("user.perimeter") }}</th><th></th></tr></thead>
+  <thead><tr><th>{{ _("user.role") }}</th><th>{{ _("user.project") }}</th><th></th></tr></thead>
   <tbody>
   {% for b in user.bindings %}
     <tr>
       <td>{{ b.role }}</td>
-      <td>{{ b.perimeter.name ~ " (" ~ _("perimeters.kind." ~ b.perimeter.kind) ~ ")" if b.perimeter else _("user.global") }}</td>
+      <td>{{ b.project.name if b.project else _("user.global") }}</td>
       <td>
         <form method="post" action="/admin/bindings/{{ b.id }}/revoke" class="inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -28,10 +28,10 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <label for="role">{{ _("user.role") }}</label>
   <select id="role" name="role">{% for r in roles %}<option value="{{ r }}">{{ r }}</option>{% endfor %}</select>
-  <label for="perimeter_id">{{ _("user.perimeter") }}</label>
-  <select id="perimeter_id" name="perimeter_id">
+  <label for="project_id">{{ _("user.project") }}</label>
+  <select id="project_id" name="project_id">
     <option value="">{{ _("user.global") }}</option>
-    {% for p in perimeters %}<option value="{{ p.id }}">{{ p.path }} — {{ p.name }} ({{ _("perimeters.kind." ~ p.kind) }})</option>{% endfor %}
+    {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
   </select>
   <button type="submit">{{ _("user.grant") }}</button>
 </form>

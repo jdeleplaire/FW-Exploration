@@ -5,7 +5,7 @@
 
 ## Vérifications
 - [ ] Aucune donnée réelle (configs, logs, IP, noms) — uniquement des fixtures synthétiques
-- [ ] Aucune nouvelle dépendance, **ou** ADR joint
+- [ ] Aucune nouvelle dépendance, **ou** justifiée dans `docs/PLAN.md`
 - [ ] Aucun appel réseau sortant ajouté
 - [ ] Tests ajoutés / mis à jour, couverture maintenue
 - [ ] Code commenté et docstrings à jour

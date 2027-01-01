@@ -1,4 +1,4 @@
-"""Rapport de conversion : pertes et ambiguïtés, jamais silencieuses (ADR-0004 §8)."""
+"""Rapport de conversion : pertes et ambiguïtés, jamais silencieuses."""
 
 from __future__ import annotations
 

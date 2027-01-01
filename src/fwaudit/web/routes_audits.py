@@ -1,6 +1,6 @@
 """Pages des audits : lancement depuis la fiche d'un import, résultat, rapports téléchargeables.
 
-L'évaluation a lieu dans le worker ; les contrôles d'accès par périmètre sont faits par
+L'évaluation a lieu dans le worker ; les contrôles d'accès par projet sont faits par
 :class:`~fwaudit.audit_runs.service.AuditRunService`.
 """
 
@@ -79,7 +79,7 @@ def audit_detail(web: Web, ctx: Ctx, audit_id: int) -> Response:
         job_state=_job_state(web, row),
         max_findings=MAX_FINDINGS_SHOWN,
         formats=list(ReportFormat),
-        can_export=ctx.can(Permission.REPORT_EXPORT, row.config_import.perimeter.path),
+        can_export=ctx.can(Permission.REPORT_EXPORT, row.config_import.project_id),
     )
 
 

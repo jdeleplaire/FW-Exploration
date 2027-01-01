@@ -1,4 +1,4 @@
-"""Tests par propriétés des ensembles d'intervalles (ADR-0004 §4).
+"""Tests par propriétés des ensembles d'intervalles.
 
 Chaque opération est comparée à une implémentation de référence naïve (``set`` Python) sur un
 petit univers, et les lois de l'algèbre d'ensembles sont vérifiées.

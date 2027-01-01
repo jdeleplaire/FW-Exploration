@@ -20,7 +20,7 @@ from fwaudit.core.clock import FixedClock
 from fwaudit.core.config import Settings
 from fwaudit.core.crypto import SecretBox
 from fwaudit.core.errors import NotFoundError, PermissionDeniedError, ValidationError
-from fwaudit.db.models import AuditEventRow, AuditRunRow, ConfigImportRow, JobRow, Perimeter
+from fwaudit.db.models import AuditEventRow, AuditRunRow, ConfigImportRow, JobRow, Project
 from fwaudit.imports.service import ImportService
 from fwaudit.reports.formats import ReportFormat
 
@@ -33,25 +33,25 @@ AUDIT_CASES = Path("tests/fixtures/synthetic/audit/audit_cases.xml").read_bytes(
 
 @dataclass
 class World:
-    """Contexte d'un test : base, horloge, clé, paramètres et périmètres."""
+    """Contexte d'un test : base, horloge, clé, paramètres et projets."""
 
     db: Session
     clock: FixedClock
     box: SecretBox
     settings: Settings
-    tree: dict[str, Perimeter]
+    projects: dict[str, Project]
 
-    def user(self, name: str, role: Role, perimeter: str | None = "a") -> AuthContext:
-        """Crée un utilisateur connecté (rôle sur le périmètre ``perimeter``)."""
-        perimeter_id = self.tree[perimeter].id if perimeter else None
+    def user(self, name: str, role: Role, project: str | None = "a") -> AuthContext:
+        """Crée un utilisateur connecté (rôle sur le projet ``project``)."""
+        project_id = self.projects[project].id if project else None
         return _ctx(
-            self.db, self.clock, self.box, self.settings, name, role=role, perimeter_id=perimeter_id
+            self.db, self.clock, self.box, self.settings, name, role=role, project_id=project_id
         )
 
-    def imported(self, ctx: AuthContext, perimeter: str = "a") -> ConfigImportRow:
+    def imported(self, ctx: AuthContext, project: str = "a") -> ConfigImportRow:
         """Importe et analyse la fixture d'audit."""
         svc = ImportService(self.db, self.clock, ctx)
-        row = svc.create(self.tree[perimeter].id, "audit_cases.xml", AUDIT_CASES, self.box)
+        row = svc.create(self.projects[project].id, "audit_cases.xml", AUDIT_CASES, self.box)
         self.db.commit()
         _work(self.settings)
         self.db.refresh(row)
@@ -70,15 +70,15 @@ def _wire(monkeypatch: pytest.MonkeyPatch, session_factory: sessionmaker[Session
 
 @pytest.fixture
 def world(
-    db: Session, clock: FixedClock, box: SecretBox, settings: Settings, tree: dict[str, Perimeter]
+    db: Session, clock: FixedClock, box: SecretBox, settings: Settings, projects: dict[str, Project]
 ) -> World:
-    return World(db, clock, box, settings, tree)
+    return World(db, clock, box, settings, projects)
 
 
 def test_audit_pipeline_end_to_end(world: World) -> None:
     db = world.db
     auditor = world.user("auditeur", Role.AUDITOR)
-    config_import = world.imported(auditor, "a_site")
+    config_import = world.imported(auditor, "a")
     svc = world.service(auditor)
     assert svc.can_run(config_import)
 
@@ -87,17 +87,13 @@ def test_audit_pipeline_end_to_end(world: World) -> None:
     assert row.status == "queued"
     assert row.packs == {
         "requested": {
-            "anssi": "1.0.0",
-            "checkpoint": "1.0.0",
-            "cisco": "1.0.0",
-            "fortinet": "1.0.0",
-            "juniper": "1.0.0",
-            "paloalto": "1.0.0",
+            "anssi": "1.1.0",
+            "paloalto": "1.1.0",
         }
     }
     job = db.get(JobRow, row.job_id)
     assert job is not None and job.kind == AUDIT_JOB
-    assert job.perimeter_id == world.tree["a_site"].id
+    assert job.project_id == world.projects["a"].id
     with pytest.raises(ValidationError, match="Aucun résultat"):
         svc.result(row)
 
@@ -135,10 +131,10 @@ def test_audit_requests_are_validated(world: World) -> None:
     with pytest.raises(ValidationError, match="Aucun pack"):
         svc.create(config_import.id, [])
     only = svc.create(config_import.id, ["paloalto", "paloalto"])
-    assert only.packs == {"requested": {"paloalto": "1.0.0"}}
+    assert only.packs == {"requested": {"paloalto": "1.1.0"}}
 
     imports = ImportService(world.db, world.clock, auditor)
-    pending = imports.create(world.tree["a"].id, "x.xml", AUDIT_CASES, world.box)
+    pending = imports.create(world.projects["a"].id, "x.xml", AUDIT_CASES, world.box)
     with pytest.raises(ValidationError, match="analysé avec succès"):
         svc.create(pending.id)
     with pytest.raises(NotFoundError):
@@ -163,7 +159,7 @@ def test_audit_job_failures_are_results(world: World, tmp_path: Path) -> None:
     job = db.get(JobRow, broken.job_id)
     assert job is not None and job.state == "succeeded"
 
-    # NIR disparu (cas défensif) : échec motivé, sans nouvel essai.
+    # NIR disparu (cas défensif) : échec motivé.
     lost = svc.create(config_import.id)
     config_import.document = None
     db.commit()
@@ -186,9 +182,9 @@ def test_audit_of_a_deleted_import_is_skipped(world: World) -> None:
     assert job.state == "succeeded" and job.result == {"status": "skipped"}
 
 
-def test_audit_perimeter_isolation_and_roles(world: World) -> None:
+def test_audit_project_isolation_and_roles(world: World) -> None:
     auditor = world.user("auditeur", Role.AUDITOR)
-    config_import = world.imported(auditor, "a_site")
+    config_import = world.imported(auditor, "a")
     row = world.service(auditor).create(config_import.id)
     world.db.commit()
     _work(world.settings)
@@ -209,25 +205,18 @@ def test_audit_perimeter_isolation_and_roles(world: World) -> None:
     assert not reader.can_run(config_import)
     with pytest.raises(PermissionDeniedError):
         reader.create(config_import.id)
-    with pytest.raises(PermissionDeniedError):
-        reader.report(row.id, ReportFormat.PDF)
-
-    analyst = world.service(world.user("analyste", Role.ANALYST))
-    assert analyst.report(row.id, ReportFormat.CSV).content
-    with pytest.raises(PermissionDeniedError):
-        analyst.create(config_import.id)
+    assert reader.report(row.id, ReportFormat.CSV).content
 
     admin = world.service(world.user("admin", Role.ADMIN, None))
-    with pytest.raises(NotFoundError):
-        admin.get(row.id)
+    assert admin.get(row.id).id == row.id
 
 
 def test_web_audit_flow(client: TestClient, world: World) -> None:
-    make_user(world.db, "auditeur", role=Role.AUDITOR, perimeter_id=world.tree["a"].id)
+    make_user(world.db, "auditeur", role=Role.AUDITOR, project_id=world.projects["a"].id)
     world.db.commit()
     csrf = _web_login(client, world.clock, "auditeur")
     files = {"file": ("audit_cases.xml", AUDIT_CASES, "application/xml")}
-    form = {"perimeter_id": str(world.tree["a"].id), "csrf_token": csrf}
+    form = {"project_id": str(world.projects["a"].id), "csrf_token": csrf}
     location = client.post("/imports", data=form, files=files).headers["location"]
     assert "Lancer l&#39;audit" not in client.get(location).text  # pas encore analysé
     _work(world.settings)
@@ -265,22 +254,18 @@ def test_web_audit_flow(client: TestClient, world: World) -> None:
 
 
 def test_api_audits(client: TestClient, world: World) -> None:
-    make_user(world.db, "auditeur", role=Role.AUDITOR, perimeter_id=world.tree["a"].id)
+    make_user(world.db, "auditeur", role=Role.AUDITOR, project_id=world.projects["a"].id)
     world.db.commit()
     _web_login(client, world.clock, "auditeur")
     headers = {"X-CSRF-Token": client.get("/api/v1/me").json()["csrf_token"]}
     files = {"file": ("audit_cases.xml", AUDIT_CASES, "application/xml")}
-    data = {"perimeter_id": str(world.tree["a"].id)}
+    data = {"project_id": str(world.projects["a"].id)}
     import_id = client.post("/api/v1/imports", data=data, files=files, headers=headers).json()["id"]
     _work(world.settings)
 
     packs = client.get("/api/v1/audit-packs").json()
     assert [p["id"] for p in packs] == [
         "anssi",
-        "checkpoint",
-        "cisco",
-        "fortinet",
-        "juniper",
         "paloalto",
     ]
     url = f"/api/v1/imports/{import_id}/audits"
@@ -289,7 +274,7 @@ def test_api_audits(client: TestClient, world: World) -> None:
     launched = client.post(url, json={"packs": ["paloalto"]}, headers=headers)
     assert launched.status_code == 202
     body = launched.json()
-    assert body["status"] == "queued" and body["packs"] == {"paloalto": "1.0.0"}
+    assert body["status"] == "queued" and body["packs"] == {"paloalto": "1.1.0"}
     assert client.get(f"/api/v1/audits/{body['id']}").json()["result"] is None
 
     _work(world.settings)

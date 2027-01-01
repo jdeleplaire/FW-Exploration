@@ -3,6 +3,18 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnement sémantique.
 
 ## [Non publié]
+### Refonte, phase 1 : socle (2027-01-01)
+- Périmètre réduit à Palo Alto PAN-OS et Panorama ; autres constructeurs, conversion et ADR retirés.
+- **Rupture** : SQLite remplace PostgreSQL, sans reprise des données ; configurations à réimporter.
+- Trois rôles (administrateur, auditeur, lecteur) attribués par projet ; l'administrateur voit tous les projets.
+- Accueil : une carte par projet, recherche, tri, création. Matrice des rôles et des routes testée.
+- Deux conteneurs d'une image Alpine sans shell ni gestionnaire de paquets ; TLS dans l'application, sans nginx.
+- Worker sans réseau ni sous-processus ; analyse bornée en taille, éléments et durée ; aucun nouvel essai.
+- Connexion limitée aussi par adresse ; corps de requête bornés avant lecture ; recherches absentes des logs.
+- CI : scan bloquant dès la gravité haute sans exception, SBOM, licences, rapport daté, test sans réseau.
+- Référentiels ANSSI et Palo Alto lus et catalogués (`docs/referentiels/`) ; packs de règles 1.1.0 : recommandation
+  ou section citée pour chaque contrôle, 18 références vérifiées sur 22. Six guides de l'ANSSI ajoutés (Licence Ouverte).
+
 ### Ajouté
 - Initialisation du dépôt : structure, garde-fous de confidentialité, CI qualité et sécurité, prompt maître, ADR-0001.
 - Phase 0 : décisions de cadrage, relevé des versions, périmètre v1 et matrice RBAC (`docs/phase0/`).
@@ -173,6 +185,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
   systemd.
 
 ### Modifié
+- Refonte, phase 0 : `CLAUDE.md` réécrit, `docs/PLAN.md` créé, modèle de menaces réécrit, `docs/ref/` exclu de Git. Aucun code modifié ni supprimé.
 - Périmètre v1 : Panorama y entre (prévu en v1.1), à la demande du responsable du projet.
 - Périmètre v1 : FortiManager couvert par import de la révision de chaque équipement géré.
 - Périmètre v1 : serveur Check Point multi-domaine couvert (phase 5.3).
@@ -203,6 +216,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 - Hook anti-données réelles : détection des adresses IPv6 hors plage de documentation.
 
 ### Corrigé
+- Test d'intégration des conversions : tâche ciblée par son identifiant ; une requête sans tri faisait échouer la CI au hasard.
 - Conversion vers PAN-OS et FortiOS : noms en double ou refusés par le format cible, qui pouvaient donner une destination fausse ou une configuration illisible ; version d'un autre constructeur reprise comme version PAN-OS ; groupes mêlant IPv4 et IPv6 vers FortiOS.
 - Renderer FortiOS : un document sans administration produisait une sauvegarde que l'import ne reconnaissait plus.
 - Parseur Check Point : un objet placé à côté de « Any » dans une colonne était tenu pour cité, marque perdue à l'aller-retour. Trouvé par les tests de mutation.

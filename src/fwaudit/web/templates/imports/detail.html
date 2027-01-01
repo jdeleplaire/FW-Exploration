@@ -3,7 +3,7 @@
 {% block content %}
 <h1>{{ _("imports.detail") }} n° {{ row.id }} — {{ row.filename }}</h1>
 <dl class="facts">
-  <dt>{{ _("imports.perimeter") }}</dt><dd>{{ row.perimeter.name }} <small>({{ row.perimeter.path }})</small></dd>
+  <dt>{{ _("imports.project") }}</dt><dd><a href="/projects/{{ row.project_id }}">{{ row.project.name }}</a></dd>
   <dt>{{ _("imports.when") }}</dt><dd>{{ row.created_at.strftime("%Y-%m-%d %H:%M:%S") }} UTC</dd>
   <dt>{{ _("imports.size") }}</dt><dd>{{ row.size }} octets</dd>
   <dt>SHA-256</dt><dd><code>{{ row.sha256 }}</code></dd>
@@ -21,12 +21,14 @@
   {% endfor %}
   </tbody>
 </table>
+{% if can_export %}
 <p>
   <a href="/imports/{{ row.id }}/nir">{{ _("imports.download_nir") }}</a>
   {% if native_export %}· <a href="/imports/{{ row.id }}/export">{{ _("imports.download_native") }}</a>{% endif %}
 </p>
 {% if not native_export %}<p><small>{{ _("imports.native_unavailable") }}</small></p>{% endif %}
 <p><small>{{ _("imports.export_note") }}</small></p>
+{% endif %}
 <h2>{{ _("imports.report") }} ({{ issues_total }})</h2>
 {% if issues_total > issues|length %}<p><small>{{ _("imports.truncated") }} {{ issues|length }}.</small></p>{% endif %}
 <table>
@@ -71,48 +73,11 @@
 <p>{{ _("audits.none") }}</p>
 {% endif %}
 {% endif %}
-{% if row.status == "succeeded" %}
-<h2 id="conversions">{{ _("conversions.title") }}</h2>
-{% if conversion_error %}<p class="alert error" role="alert">{{ conversion_error }}</p>{% endif %}
-{% if can_convert %}
-<form method="post" action="/imports/{{ row.id }}/conversions" class="row">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <label for="device_id">{{ _("conversions.device") }}</label>
-  <select id="device_id" name="device_id">
-    {% for id, name, count in devices %}<option value="{{ id }}">{{ name }} ({{ count }} {{ _("conversions.rules_count") }})</option>{% endfor %}
-  </select>
-  <label for="target">{{ _("conversions.target") }}</label>
-  <select id="target" name="target">
-    {% for value, label in vendors.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
-  </select>
-  <button type="submit">{{ _("conversions.run") }}</button>
-</form>
-{% endif %}
-{% if conversions %}
-<table>
-  <thead><tr><th>n°</th><th>{{ _("imports.when") }}</th><th>{{ _("conversions.device") }}</th><th>{{ _("conversions.target") }}</th><th>{{ _("imports.status") }}</th>{% for sev in ["blocking", "loss", "warning"] %}<th>{{ _("conversions.count." ~ sev) }}</th>{% endfor %}</tr></thead>
-  <tbody>
-  {% for c in conversions %}
-    <tr>
-      <td><a href="/conversions/{{ c.id }}">{{ c.id }}</a></td>
-      <td>{{ c.created_at.strftime("%Y-%m-%d %H:%M:%S") }}</td>
-      <td>{{ c.device_name }}</td>
-      <td>{{ vendor_labels[c.target] }}</td>
-      <td class="status-{{ c.status }}">{{ _("audits.status." ~ c.status) }}</td>
-      {% for sev in ["blocking", "loss", "warning"] %}<td>{{ c.summary[sev] if c.summary else "" }}</td>{% endfor %}
-    </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% else %}
-<p>{{ _("conversions.none") }}</p>
-{% endif %}
-{% endif %}
 {% if can_delete %}
 <form method="post" action="/imports/{{ row.id }}/delete" class="inline">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <button type="submit" class="danger">{{ _("imports.delete") }}</button>
 </form>
 {% endif %}
-<p><a href="/imports">{{ _("imports.back") }}</a></p>
+<p><a href="/projects/{{ row.project_id }}">{{ _("imports.back") }}</a></p>
 {% endblock %}

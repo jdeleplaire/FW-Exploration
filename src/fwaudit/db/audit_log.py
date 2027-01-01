@@ -1,7 +1,7 @@
 """Écriture et vérification du journal d'audit applicatif en base.
 
-L'ajout d'un événement prend un verrou consultatif transactionnel : deux transactions concurrentes
-ne peuvent pas calculer leur chaînage à partir du même événement précédent.
+Toute transaction prend le verrou d'écriture de SQLite dès son début (``fwaudit.db.engine``) : deux
+transactions concurrentes ne peuvent pas chaîner leur événement au même événement précédent.
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from fwaudit.core.audit_trail import (
@@ -21,9 +21,6 @@ from fwaudit.core.audit_trail import (
 )
 from fwaudit.core.clock import Clock
 from fwaudit.db.models import AuditEventRow
-
-# Identifiant arbitraire mais fixe du verrou consultatif du journal.
-_AUDIT_LOCK_ID = 0x0F_A0_D1_70
 
 
 def append_event(  # noqa: PLR0913 - champs de l'événement, tous explicites
@@ -48,7 +45,6 @@ def append_event(  # noqa: PLR0913 - champs de l'événement, tous explicites
     Returns:
         La ligne insérée.
     """
-    session.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": _AUDIT_LOCK_ID})
     last = session.execute(
         select(AuditEventRow.seq, AuditEventRow.hash).order_by(AuditEventRow.seq.desc()).limit(1)
     ).first()
