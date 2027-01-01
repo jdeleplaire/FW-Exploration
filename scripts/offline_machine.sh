@@ -4,10 +4,11 @@
 # Espace réseau neuf, réduit à la boucle locale ; second démon Docker, séparé de celui de l'hôte.
 set -euo pipefail
 if [ "${1:-}" != --inside ]; then
-  exec unshare --net --mount --propagation private "$0" --inside "$@"
+  # Environnement vierge : ni proxy, ni répertoire temporaire ou d'exécution propre à l'hôte.
+  exec env -i PATH="$PATH" HOME=/root LANG=C.UTF-8 \
+    unshare --net --mount --propagation private "$0" --inside "$@"
 fi
 shift
-unset HTTP_PROXY HTTPS_PROXY http_proxy https_proxy DOCKER_HOST
 ip link set lo up
 mount -t tmpfs tmpfs /run
 store=$(mktemp -d /var/lib/docker-essai.XXXXXX)
