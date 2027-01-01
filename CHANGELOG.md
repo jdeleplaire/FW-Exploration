@@ -13,7 +13,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 - Connexion limitée aussi par adresse ; corps de requête bornés avant lecture ; recherches absentes des logs.
 - CI : scan bloquant dès la gravité haute sans exception, SBOM, licences, rapport daté, test sans réseau.
 - Référentiels ANSSI et Palo Alto lus et catalogués (`docs/referentiels/`) ; packs de règles 1.1.0 : recommandation
-  ou section citée pour chaque contrôle, 18 références vérifiées sur 22.
+  ou section citée pour chaque contrôle, 18 références vérifiées sur 22. Six guides de l'ANSSI ajoutés (Licence Ouverte).
 
 ### Ajouté
 - Initialisation du dépôt : structure, garde-fous de confidentialité, CI qualité et sécurité, prompt maître, ADR-0001.

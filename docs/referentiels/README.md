@@ -1,6 +1,7 @@
 # Référentiels utilisés par les contrôles
 
-Catalogue des sources citées dans `rules/` : métadonnées, liens et empreintes, sans le texte des documents.
+Catalogue des sources citées dans `rules/` : métadonnées, liens, et copie des guides
+de l'ANSSI que leur licence permet de rediffuser.
 Tous ont été consultés le 2027-01-01. Aucun lien n'est suivi par l'application à l'exécution.
 
 ## ANSSI
@@ -19,16 +20,16 @@ source et de la date. Fichiers publiés sur MesServicesCyber, la plateforme de l
 
 Aucun guide de l'ANSSI propre à PAN-OS n'a été trouvé. PA-044 et PA-066 ne sont cités par aucun contrôle.
 
-Empreintes SHA-256 des PDF lus :
+Copies non modifiées, téléchargées le 2027-01-01. Source : ANSSI ; dates dans le tableau ci-dessus.
 
-| Référence | SHA-256 |
+| Fichier | SHA-256 |
 |---|---|
-| DAT-NT-006 | `cae63c9ee41431afd3e904d58b3072593d721abca39c8f75b74f130143ce9964` |
-| DAT-NT-32 | `dae533f93592f05123b1942bc7937716e7e961a00feb69b7181c8371d42435dc` |
-| PA-044 | `bbbcd63e2189cf0d205c9c87ebfa2ad508eda7dbc79546e420067a5c7b8e40cf` |
-| PA-066 | `44021a8e36e5c15e7121a858bb0c0e7543bdfaa6cb49d410c30325e3ca99781f` |
-| PA-022 | `f7c943ec8788c797d4db829ddfca0919c543d3b046cec120e7433de2a3a25510` |
-| PA-012 | `0678e0622c43dad22202d69b11bb3a50e746473ca061c4048a5243d2f6527dd4` |
+| [anssi-dat-nt-006-v1.0.pdf](anssi-dat-nt-006-v1.0.pdf) | `cae63c9ee41431afd3e904d58b3072593d721abca39c8f75b74f130143ce9964` |
+| [anssi-dat-nt-32-v1.0.pdf](anssi-dat-nt-32-v1.0.pdf) | `dae533f93592f05123b1942bc7937716e7e961a00feb69b7181c8371d42435dc` |
+| [anssi-pa-044-v1.0.pdf](anssi-pa-044-v1.0.pdf) | `bbbcd63e2189cf0d205c9c87ebfa2ad508eda7dbc79546e420067a5c7b8e40cf` |
+| [anssi-pa-066-v3.0.pdf](anssi-pa-066-v3.0.pdf) | `44021a8e36e5c15e7121a858bb0c0e7543bdfaa6cb49d410c30325e3ca99781f` |
+| [anssi-pa-022-v3.0.pdf](anssi-pa-022-v3.0.pdf) | `f7c943ec8788c797d4db829ddfca0919c543d3b046cec120e7433de2a3a25510` |
+| [anssi-pa-012-v2.0.pdf](anssi-pa-012-v2.0.pdf) | `0678e0622c43dad22202d69b11bb3a50e746473ca061c4048a5243d2f6527dd4` |
 
 ## Palo Alto Networks
 

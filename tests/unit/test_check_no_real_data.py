@@ -6,6 +6,7 @@ données ressemblant à des données réelles et qu'il laisse passer les plages 
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import sys
 from pathlib import Path
@@ -84,3 +85,28 @@ def test_main_returns_error_code(tmp_path: Path) -> None:
     ko = _write(tmp_path, "ko.txt", REAL_V4_OTHER)
     assert hook.main([str(ok)]) == 0
     assert hook.main([str(ok), str(ko)]) == 1
+
+
+def test_public_document_is_exempt_only_when_unchanged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ni une copie modifiée, ni le même contenu sous un autre nom ne sont exemptés."""
+    monkeypatch.chdir(tmp_path)
+    content = f"%PDF {REAL_V6_GLOBAL}".encode()
+    known, other = Path("guide.pdf"), Path("autre.pdf")
+    monkeypatch.setattr(hook, "PUBLIC_DOCUMENTS", {known: hashlib.sha256(content).hexdigest()})
+    known.write_bytes(content)
+    other.write_bytes(content)
+    assert hook.check_file(known) == []
+    assert hook.check_file(other)
+    known.write_bytes(content + b"\n")
+    assert hook.check_file(known)
+
+
+def test_exempt_documents_are_those_of_the_catalog() -> None:
+    root = SCRIPT.parents[1]
+    actual = {
+        p.relative_to(root): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in (root / "docs" / "referentiels").glob("*.pdf")
+    }
+    assert actual == hook.PUBLIC_DOCUMENTS
