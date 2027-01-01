@@ -7,6 +7,7 @@ referential: anssi
 reference:
   document: "Recommandations pour la définition d'une politique de filtrage réseau d'un pare-feu"
   version: "ANSSI, note technique, 2013"
+  url: "https://cyber.gouv.fr/sites/default/files/IMG/pdf/NP_Politique_pare_feu_NoteTech.pdf"
   section: "Flux à proscrire ou à restreindre"
 reference_a_verifier: true
 severity: high

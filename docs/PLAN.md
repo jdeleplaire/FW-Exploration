@@ -119,5 +119,6 @@ Reste à prouver en phase 1, sur l'image construite : présence des correctifs d
   les fichiers sources sont chiffrés. Recommandation : volume sur disque chiffré.
 - Sortie réseau : le worker n'a aucun réseau ; Docker ne sait pas publier un port et couper simplement la sortie
   du conteneur web. Règle de pare-feu de l'hôte à documenter ; test en réseau coupé en CI.
-- `docs/ref/` est vide : toutes les références restent « à vérifier » tant que les documents n'y sont pas.
+- Référentiels ANSSI et Palo Alto : catalogue dans `docs/referentiels/` (demande du 2027-01-01). Documents pas
+  encore lus, sites bloqués par le réseau de développement : références « à vérifier » jusqu'à leur lecture.
 - Échantillon synthétique de tech-support : structure à confirmer par l'utilisateur, sans fichier réel.

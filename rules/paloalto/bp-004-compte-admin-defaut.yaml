@@ -5,8 +5,9 @@ description: >-
   comptes nominatifs et la suppression ou le renommage du compte par défaut.
 referential: paloalto
 reference:
-  document: "Best Practices for Securing Administrative Access"
-  version: "PAN-OS 11.x"
+  document: "Deploy Administrative Access Best Practices"
+  version: "10.1"
+  url: "https://docs.paloaltonetworks.com/best-practices/10-1/administrative-access-best-practices/administrative-access-best-practices/deploy-administrative-access-best-practices"
   section: "Administrative accounts"
 reference_a_verifier: true
 severity: high

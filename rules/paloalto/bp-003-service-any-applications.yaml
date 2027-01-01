@@ -5,8 +5,8 @@ description: >-
   être utilisée sur un port non standard pour contourner le filtrage.
 referential: paloalto
 reference:
-  document: "PAN-OS Administrator's Guide — Security Policy Best Practices"
-  version: "PAN-OS 11.x"
+  document: "Security Policy Rule Best Practices"
+  url: "https://docs.paloaltonetworks.com/best-practices/security-policy-best-practices/security-policy-best-practices/deploy-security-policy-best-practices/security-policy-rule-best-practices"
   section: "Use application-default for the service"
 reference_a_verifier: true
 severity: low

@@ -2,7 +2,7 @@
 # reference_a_verifier: true.
 id: paloalto
 title: Bonnes pratiques Palo Alto Networks — politique de sécurité et administration
-version: 1.0.0
+version: 1.0.1
 referential: paloalto
 nir: [1]
 description: >-

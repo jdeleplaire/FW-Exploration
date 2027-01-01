@@ -2,7 +2,7 @@
 # recommandation) sont à vérifier : chaque règle porte reference_a_verifier: true.
 id: anssi
 title: Recommandations ANSSI — filtrage, administration et journalisation des pare-feux
-version: 1.0.0
+version: 1.0.1
 referential: anssi
 nir: [1]
 description: >-

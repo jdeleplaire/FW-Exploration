@@ -29,7 +29,8 @@ Menaces : `docs/securite/modele-menaces.md`. L'ancien cahier des charges et les 
 ## Données
 - Aucune donnée réelle dans le dépôt : fixtures synthétiques dans `tests/fixtures/synthetic/` seulement,
   adresses RFC 5737 et RFC 3849, domaines `example.com/.net/.org`.
-- `docs/ref/` (référentiels) est hors Git : ne jamais le commiter ni recopier son texte.
+- Référentiels : catalogue versionné dans `docs/referentiels/`. Un PDF n'y entre que si sa licence, lue dans le
+  document, l'autorise. `docs/ref/` reste hors Git pour les autres ; ne jamais recopier leur texte.
 - N'inventer ni exigence ni numéro ; sans source, `reference_a_verifier: true`.
 
 ## Périmètre

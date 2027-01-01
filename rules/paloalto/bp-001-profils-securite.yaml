@@ -5,8 +5,8 @@ description: >-
   URL, fichiers) : les menaces véhiculées par des flux légitimes ne sont pas bloquées.
 referential: paloalto
 reference:
-  document: "PAN-OS Administrator's Guide — Security Policy Best Practices"
-  version: "PAN-OS 11.x"
+  document: "Security Policy Rule Best Practices"
+  url: "https://docs.paloaltonetworks.com/best-practices/security-policy-best-practices/security-policy-best-practices/deploy-security-policy-best-practices/security-policy-rule-best-practices"
   section: "Attach security profiles to allow rules"
 reference_a_verifier: true
 severity: medium

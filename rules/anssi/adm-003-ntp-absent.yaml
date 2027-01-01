@@ -5,8 +5,9 @@ description: >-
   corrélation d'événements entre équipements devient impossible.
 referential: anssi
 reference:
-  document: "Recommandations de sécurité pour la mise en œuvre d'un système de journalisation"
-  version: "ANSSI-PA-012"
+  document: "Recommandations de sécurité pour l'architecture d'un système de journalisation"
+  version: "ANSSI-PA-012, v2.0 (2022-01-28)"
+  url: "https://cyber.gouv.fr/sites/default/files/2022/01/anssi-guide-recommandations_securite_architecture_systeme_journalisation.pdf"
   section: "Synchronisation des horloges"
 reference_a_verifier: true
 severity: medium

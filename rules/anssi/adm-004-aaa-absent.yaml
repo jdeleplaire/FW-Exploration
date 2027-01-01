@@ -6,7 +6,7 @@ description: >-
 referential: anssi
 reference:
   document: "Recommandations relatives à l'administration sécurisée des systèmes d'information"
-  version: "ANSSI-PA-022"
+  version: "ANSSI-PA-022, v3.0 (2021-05-11)"
   section: "Authentification des administrateurs"
 reference_a_verifier: true
 severity: low
