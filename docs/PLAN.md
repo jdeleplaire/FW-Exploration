@@ -11,7 +11,7 @@ Règles permanentes : `CLAUDE.md`. Menaces : `docs/securite/modele-menaces.md`.
 | 3 | Onglets Sécurité et Système, recherche, filtres | validée (2027-01-01) |
 | 4 | Moteur d'audit, score, suivi des constats | validée (2027-01-01) |
 | 5 | Édition et commandes set | validée (2027-01-01) |
-| 6 | Rapports et exports | **à valider** |
+| 6 | Rapports et exports | validée (2027-01-01) |
 | 7 | Paquet hors ligne et guides | à faire |
 
 ## 1. État du dépôt avant la refonte
