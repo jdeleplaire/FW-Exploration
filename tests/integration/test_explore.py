@@ -226,8 +226,9 @@ def test_all_views_render(client: TestClient, full: ConfigImportRow) -> None:
         # Aucun libellé manquant, aucun secret, aucun script ni style en ligne.
         assert not re.search(r">\s*(view|field|explore)\.[a-z_.]+", text), item.key
         assert "FWAUDIT-SECRET-REF" not in text
-        assert not re.search(r"\son[a-z]+=|\sstyle=|hx-on|<style|javascript:", text)
-        assert re.findall(r"<script[^>]*>", text) == ['<script src="/static/htmx.min.js" defer>']
+        assert not re.search(r"\son[a-z]+=|\sstyle=|hx-on|<style|javascript:", text, re.IGNORECASE)
+        assert text.lower().count("<script") == 1
+        assert '<script src="/static/htmx.min.js" defer></script>' in text
     assert client.get(f"/imports/{full.id}/security", params={"view": "ha"}).status_code == 404
 
 
