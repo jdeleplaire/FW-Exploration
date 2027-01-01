@@ -39,6 +39,20 @@ def test_one_version_everywhere() -> None:
         assert set(named) <= {VERSION}, guide.name
 
 
+def test_guide_uses_the_scanner_of_the_ci() -> None:
+    """Le guide « depuis GitHub » emploie le Grype et les commandes de la CI."""
+    workflow = (ROOT / ".github" / "workflows" / "security.yml").read_text(encoding="utf-8")
+    guide = (ROOT / "docs" / "guides" / "depuis-github.md").read_text(encoding="utf-8")
+    version = re.search(r'GRYPE_VERSION: "(.+)"', workflow)
+    digest = re.search(r"GRYPE_SHA256: (\w{64})", workflow)
+    assert version is not None
+    assert digest is not None
+    assert f"GRYPE={version[1]}\n" in guide
+    assert digest[1] in guide
+    assert f"docker build -t fwaudit:{VERSION} -f deploy/docker/Dockerfile ." in guide
+    assert f"scripts/build_package.sh {VERSION} ssi paquet" in guide
+
+
 def test_guides_links_resolve() -> None:
     assert {"installation.md", "mise-a-jour.md", "sauvegarde.md"} <= {g.name for g in GUIDES}
     for guide in GUIDES:

@@ -101,3 +101,5 @@ Thumbs.db
 # Sauvegardes chiffrées et paquets hors ligne
 *.fwbackup
 /paquet/
+/ssi/
+/grype
