@@ -17,7 +17,27 @@ Compter une heure. Le serveur emploie ici Podman sans privilège. Avec Docker, s
 puis la partie 6 avec `--sans-signature` au lieu de `--cle-publique fwaudit-signature.pub`.
 
 ## 1. Récupérer les sources
-Sur le poste connecté :
+Sur le poste connecté, installez d'abord les outils. Debian 13, Ubuntu 24.04 ou WSL 2 :
+
+<!-- essai: non -->
+```bash
+sudo apt-get update
+sudo apt-get install git curl unzip openssl python3 docker.io
+```
+Autorisez votre compte à employer Docker, puis **fermez la session et rouvrez-la**. Ce droit équivaut à celui de root : à
+réserver au poste de construction.
+
+<!-- essai: non -->
+```bash
+sudo usermod -aG docker "$USER"
+```
+Vérifiez : la version affichée pour le serveur doit être 25 ou plus récente. Sinon, suivez la documentation de Docker.
+
+<!-- essai: non -->
+```bash
+docker version
+```
+Récupérez ensuite les sources :
 
 <!-- essai: non -->
 ```bash
@@ -249,6 +269,8 @@ sudo -iu fwaudit podman unshare ls -l /home/fwaudit/fwaudit/sauvegardes
 ## En cas de problème
 | Symptôme | Que faire |
 |---|---|
+| `curl : commande introuvable`, ou autre outil absent | installer les outils au début de la partie 1, puis relancer tout le bloc |
+| `permission denied` avec `docker` | partie 1 : groupe `docker`, puis rouvrir la session |
 | `docker build` échoue au téléchargement | proxy d'entreprise : régler celui de Docker, et vérifier l'accès à Docker Hub, PyPI et `cdn.alpinelinux.org` |
 | `contient déjà fwaudit-1.0.0` | effacer le répertoire `paquet`, puis relancer l'assemblage |
 | `signature incorrecte` | recopier le paquet et sa signature ; vérifier que la clé publique est la bonne |
