@@ -1,14 +1,16 @@
 # Déploiement hors ligne : deux conteneurs d'une même image, un seul processus chacun.
 # Compatible Docker rootless. Aucun socket Docker, aucune capacité, aucun privilège.
-# Secrets : fichiers de ./secrets, lisibles par le seul utilisateur 10001 (voir README.md).
+# Secrets : fichiers de ./secrets, lisibles par le seul utilisateur 10001 (guide d'installation).
+# Réglages de l'application : ./fwaudit.env, facultatif (voir fwaudit.env.exemple).
 name: fwaudit
 
 x-app: &app
-  image: fwaudit:${FWAUDIT_VERSION:-0.0.0}
+  image: fwaudit:${FWAUDIT_VERSION:-1.0.0}
   pull_policy: never  # image chargée depuis une archive, jamais téléchargée
   user: "10001:10001"
   read_only: true
   cap_drop: [ALL]
+  env_file: [{path: ./fwaudit.env, required: false}]
   security_opt: ["no-new-privileges:true"]
   # Fichiers en cours de réception seulement ; rien n'y est exécutable.
   tmpfs: ["/tmp:size=256m,mode=1777,noexec,nosuid,nodev"]
@@ -39,6 +41,11 @@ services:
     mem_limit: 4g
     cpus: 1
     pids_limit: 32
+
+networks:
+  # Sans traduction d'adresse : l'application répond, mais ne peut pas joindre l'extérieur.
+  default:
+    driver_opts: {com.docker.network.bridge.enable_ip_masquerade: "false"}
 
 volumes:
   data: {}

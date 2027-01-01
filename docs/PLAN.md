@@ -12,7 +12,7 @@ Règles permanentes : `CLAUDE.md`. Menaces : `docs/securite/modele-menaces.md`.
 | 4 | Moteur d'audit, score, suivi des constats | validée (2027-01-01) |
 | 5 | Édition et commandes set | validée (2027-01-01) |
 | 6 | Rapports et exports | validée (2027-01-01) |
-| 7 | Paquet hors ligne et guides | à faire |
+| 7 | Paquet hors ligne et guides | **à valider** ; livraison bloquée par CVE-2026-120664 (§ 6) |
 
 ## 1. État du dépôt avant la refonte
 37 500 lignes de code et 13 400 de tests. Base saine : typage strict, 99 % de couverture, parseurs PAN-OS et
@@ -90,6 +90,10 @@ Import : fichier ► chiffrement et dépôt ► tâche ► parseur constructeur 
 | D20 | Les commandes naissent de la différence nette entre original et copie ; le retour arrière est la même fonction, états échangés | aucun état intermédiaire ; les deux sens sont prouvés par un équipement simulé en test |
 | D21 | Un seul contenu de rapport, en blocs, mis en forme pour PDF, Word et HTML ; un seul plan d'action pour Excel et CSV | mêmes chiffres et mêmes réserves partout |
 | D22 | Rapports produits à la demande par l'interface, un à la fois, après la fin de la transaction, et jamais enregistrés | quelques secondes au plus : une tâche du worker et un stockage n'apporteraient rien |
+| D23 | Sauvegarde par l'application (`backup`, `restore`), chiffrée par une clé dérivée de la clé maîtresse, services en marche | copie cohérente sans outil externe ; un fichier volé est illisible |
+| D24 | Signature ECDSA P-384 avec `openssl`, faite à la main hors ligne ; la CI ne détient aucune clé | `openssl` est déjà sur les serveurs, et un dépôt compromis ne peut pas signer |
+| D25 | La CI exécute les commandes des guides, sur un Docker vide et sans réseau ; elle ne publie le paquet que si le scan est conforme | un guide faux ou une image vulnérable bloquent la livraison |
+| D26 | Réseau de `web` sans traduction d'adresse | coupe la sortie vers internet sans fermer le port publié |
 
 ## 3. Dépendances proposées
 Versions résolues le 2027-01-01 avec empreintes, roues précompilées uniquement (Python 3.15, musl).
@@ -223,6 +227,13 @@ Choix faits en phase 6 :
 - Commandes `set` : livrées en phase 5, depuis l'onglet Modifications.
 - Mesure sur 40 000 constats : lecture en 1,1 s, PDF 0,2 s, Word 0,9 s, Excel 3 à 4 s, moins de 300 Mo de mémoire.
 
+Choix faits en phase 7 :
+- Paquet : image, `compose.yaml`, guides, dossier SSI (SBOM, licences, rapport de scan daté), empreintes de l'image.
+- Restauration : services arrêtés, sinon refus ; ancienne base conservée, sessions fermées, action journalisée. Une base
+  plus récente que l'application est refusée, avec un message clair.
+- Réglages dans `fwaudit.env`, conservé lors des mises à jour.
+- Le paquet est essayé même si le scan échoue, pour ne pas masquer un autre défaut, mais il n'est alors pas publié.
+
 ## 6. Points ouverts
 - Commandes `set` : mots et chemins d'une règle vérifiés dans la hiérarchie officielle de PAN-OS 11.1. **À confirmer sur
   un équipement de test**, faute de page publique : `move`, `rename`, suppression d'un seul membre, et chemins Panorama
@@ -239,8 +250,12 @@ Choix faits en phase 6 :
 - HA, VPN et routage concernent l'équipement entier ; ils sont rattachés au premier vsys.
 - Base SQLite : sans secret, mais adresses et règles en clair, car la recherche côté serveur l'exige. Seuls
   les fichiers sources sont chiffrés. Recommandation : volume sur disque chiffré.
-- Sortie réseau : le worker n'a aucun réseau ; Docker ne sait pas publier un port et couper simplement la sortie
-  du conteneur web. Règle de pare-feu de l'hôte à documenter ; test en réseau coupé en CI.
+- Sortie réseau de `web` : ni internet ni réseau distant, mais l'hôte lui-même reste joignable, comme un réseau ayant une
+  route vers le conteneur. Une règle du pare-feu de l'entreprise est recommandée dans le dossier SSI.
+- Mode rootless : documenté, non essayé en CI.
+- Première version : 1.0.0. La mise à jour est essayée depuis une base au schéma précédent, pas encore depuis une vraie
+  version antérieure.
+- Clé de signature à créer par l'éditeur (`docs/guides/publication.md`) ; la CI n'en emploie qu'une jetable.
 - Référentiels ANSSI et Palo Alto : lus le 2027-01-01, catalogue et empreintes dans `docs/referentiels/`. 21 contrôles
   sur 27 ont une référence vérifiée. Les six PDF de l'ANSSI (Licence Ouverte) sont dans le dépôt : exception
   accordée le 2027-01-01 à la limite de 500 Ko, pour ces seuls fichiers et plafonnée à 3 500 Ko.

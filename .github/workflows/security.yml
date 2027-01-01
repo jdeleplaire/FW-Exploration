@@ -7,6 +7,7 @@ name: Security
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
   schedule:
     - cron: "17 3 * * *"
@@ -71,18 +72,22 @@ jobs:
   container-scan:
     runs-on: ubuntu-latest
     env:
+      FWAUDIT_VERSION: "1.0.0"  # même version que pyproject.toml (vérifié par un test)
       GRYPE_VERSION: "0.124.0"
       GRYPE_SHA256: eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+      - name: Vérifier que l'étiquette Git est celle de la version
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$FWAUDIT_VERSION"
       - name: Construire l'image
-        run: docker build -t fwaudit:0.0.0 -f deploy/docker/Dockerfile .
+        run: docker build -t "fwaudit:${FWAUDIT_VERSION}" -f deploy/docker/Dockerfile .
       - name: Vérifier l'absence de shell
         run: |
           for shell in /bin/sh /bin/busybox /bin/ash /bin/bash; do
-            if docker run --rm --network none --entrypoint "$shell" fwaudit:0.0.0 -c true; then
+            if docker run --rm --network none --entrypoint "$shell" "fwaudit:${FWAUDIT_VERSION}" -c true; then
               echo "$shell est présent dans l'image" >&2; exit 1
             fi
           done
@@ -90,7 +95,7 @@ jobs:
         working-directory: deploy/docker
         run: |
           mkdir -m 0777 secrets
-          docker run --rm --network none -v "$PWD/secrets:/out" fwaudit:0.0.0 \
+          docker run --rm --network none -v "$PWD/secrets:/out" "fwaudit:${FWAUDIT_VERSION}" \
             generate-master-key /out/master.key
           openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 \
             -subj /CN=fwaudit.example.com -keyout secrets/tls.key -out secrets/tls.crt
@@ -112,7 +117,15 @@ jobs:
             sleep 1
           done
           test "${started:-0}" = 1
-          docker compose down
+          # Le réseau de l'application ne donne pas accès à internet ; le réseau ordinaire, si.
+          address=$(getent ahostsv4 github.com | awk 'NR == 1 { print $1 }')
+          reach() {
+            docker run --rm --network "$1" --entrypoint python "fwaudit:${FWAUDIT_VERSION}" -c \
+              "import socket, sys; socket.create_connection((sys.argv[1], 443), 5)" "$address"
+          }
+          reach bridge
+          if reach fwaudit_default; then echo "sortie vers internet possible" >&2; exit 1; fi
+          docker compose down --volumes
       - name: Fonctionner sans aucun réseau
         working-directory: deploy/docker
         run: |
@@ -121,7 +134,7 @@ jobs:
             --security-opt no-new-privileges --tmpfs /tmp:noexec,nosuid,nodev \
             -v "$PWD/secrets/master.key:${s}_master_key:ro" \
             -v "$PWD/secrets/tls.crt:${s}_tls_cert:ro" -v "$PWD/secrets/tls.key:${s}_tls_key:ro" \
-            fwaudit:0.0.0
+            "fwaudit:${FWAUDIT_VERSION}"
           for _ in $(seq 30); do
             if docker exec offline fwaudit healthcheck; then ok=1; break; fi
             sleep 1
@@ -138,18 +151,34 @@ jobs:
       - name: Scanner l'image (échec dès la gravité haute)
         run: |
           mkdir ssi
-          docker image inspect -f '{{.Id}}' fwaudit:0.0.0 > ssi/image-digest.txt
+          docker image inspect -f '{{.Id}}' "fwaudit:${FWAUDIT_VERSION}" > ssi/image-digest.txt
           ./grype db update && ./grype db status > ssi/base-vulnerabilites.txt
           # HTMX est un simple fichier : invisible dans l'image, il a son propre SBOM.
           cp deploy/sbom-embarque.json ssi/
           ./grype sbom:deploy/sbom-embarque.json --fail-on high -o table -o json=ssi/scan-embarque.json
-          ./grype fwaudit:0.0.0 --fail-on high -o table \
+          ./grype "fwaudit:${FWAUDIT_VERSION}" --fail-on high -o table \
             -o json=ssi/scan-image.json -o cyclonedx-json=ssi/sbom-image.json
-      - name: Liste des composants et licences
+      - name: Liste des composants et licences, rapport de scan daté
         if: always()
-        run: python3 scripts/component_list.py ssi/sbom-image.json ssi/sbom-embarque.json > ssi/composants-image.md
+        run: |
+          python3 scripts/component_list.py ssi/sbom-image.json ssi/sbom-embarque.json > ssi/composants-image.md
+          python3 scripts/scan_report.py ssi/scan-image.json ssi/scan-embarque.json > ssi/rapport-scan.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:
           name: dossier-ssi-image
           path: ssi
+      # Essayé même si le scan échoue, pour ne pas masquer un autre défaut ; publié seulement s'il réussit.
+      - name: Assembler le paquet hors ligne
+        if: ${{ !cancelled() }}
+        run: scripts/build_package.sh "$FWAUDIT_VERSION" ssi paquet
+      - name: Installer, sauvegarder, restaurer, mettre à jour et désinstaller sans réseau
+        if: ${{ !cancelled() }}
+        run: sudo scripts/offline_machine.sh scripts/test_package.sh paquet "$FWAUDIT_VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: paquet
+          path: |
+            paquet/*.tar
+            paquet/*.sha256
+          retention-days: 14

@@ -28,7 +28,7 @@ F5 hôte → conteneurs.
 | M7 | Fichier hostile qui épuise ou fait tomber l'analyseur | worker séparé, sans réseau, limites du conteneur, délai coopératif, échec sans nouvel essai | 1, 2 |
 | M8 | Faille d'une bibliothèque native (lxml) exploitée par un import | même isolement, lecture seule, aucune capacité, CVE suivies. Le worker a accès à la base et à la clé : voir les risques résiduels | 1, 2 |
 | M9 | Fuite de secret dans l'interface, les logs, un export ou une preuve | remplacement dès la lecture, modèle sans secret, test de fuite sur toutes les sorties avec secrets témoins | 2, 6 |
-| M10 | Vol du volume ou d'une sauvegarde | fichiers sources chiffrés en AES-256-GCM, clé hors volume, disque chiffré recommandé | 1, 7 |
+| M10 | Vol du volume ou d'une sauvegarde | fichiers sources chiffrés en AES-256-GCM, sauvegardes entièrement chiffrées, clé hors volume et jamais sauvegardée avec, disque chiffré recommandé | 1, 7 |
 | M11 | Injection de formule dans CSV ou Excel | préfixe neutralisant, cellules Excel écrites en texte | 6 |
 | M12 | Injection dans une commande set par un nom piégé | valeur toujours entre guillemets sauf mot simple ; contrôle, caractère invisible, guillemet, « ? » et secret jamais écrits : note à la place ; « à relire avant application » | 5 |
 | M13 | Correctif erroné qui ouvre du trafic | diff, réanalyse, retour arrière, aucune écriture vers un équipement | 5 |
@@ -36,7 +36,7 @@ F5 hôte → conteneurs.
 | M15 | Audit détourné par une exception abusive | motif et date de fin obligatoires, auteur journalisé, exceptions comptées à part | 4 |
 | M16 | Action contestée, journal altéré | journal chaîné par empreinte, en ajout seul, sans secret | 1 |
 | M17 | Fuite par appel sortant ou ressource externe | aucune ressource externe, worker sans réseau, test réseau coupé, règle sortante sur l'hôte | 1 |
-| M18 | Dépendance, image ou paquet de mise à jour compromis | empreintes verrouillées, scan bloquant, SBOM, actions épinglées par SHA, paquet signé | 1, 7 |
+| M18 | Dépendance, image ou paquet de mise à jour compromis | empreintes verrouillées, scan bloquant, SBOM, actions épinglées par SHA, paquet signé hors ligne, clé absente du dépôt et de la CI | 1, 7 |
 | M19 | Évasion du conteneur | non-root, rootless possible, lecture seule, `cap_drop: ALL`, `no-new-privileges`, pas de socket Docker | 1 |
 | M20 | Alerte ou blocage EDR | un processus par conteneur, aucun enfant, `/tmp` en `noexec`, processus, ports, volumes et digest documentés | 1, 7 |
 | M21 | Donnée réelle commitée | `.gitignore`, gitleaks, hook de détection, `docs/ref/` hors Git | 0 |

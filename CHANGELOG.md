@@ -3,6 +3,13 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnement sémantique.
 
 ## [Non publié]
+### Refonte, phase 7 : paquet hors ligne (2027-01-01)
+- Version 1.0.0. Paquet pour serveur isolé : image, fichier Compose, guides, SBOM, licences, rapport de scan, empreintes.
+- Commandes `fwaudit backup` et `fwaudit restore` (`--check` pour vérifier) : sauvegarde chiffrée, service en marche.
+- Guides : installation et désinstallation, mise à jour et retour arrière, sauvegarde, dossier SSI, publication signée.
+- La CI exécute les guides sans réseau et ne publie le paquet que si le scan est conforme.
+- Le conteneur web ne peut plus joindre internet. Réglages facultatifs dans `fwaudit.env`.
+
 ### Refonte, phase 6 : rapports et exports (2027-01-01)
 - Rapport PDF refait et nouveau rapport Word : synthèse pour la direction, détail technique, méthode et limites ; même
   contenu en HTML.

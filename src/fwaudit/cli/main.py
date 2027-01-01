@@ -4,6 +4,8 @@ Exemples :
     fwaudit generate-master-key master.key
     fwaudit create-admin --username admin --display-name "Administrateur"
     fwaudit verify-audit-log
+    fwaudit backup /sauvegardes
+    fwaudit restore /sauvegardes/fwaudit-20270101T120000Z.fwbackup
     fwaudit serve
     fwaudit worker
 """
@@ -23,9 +25,10 @@ from collections.abc import Sequence
 from functools import lru_cache
 from pathlib import Path
 
-from sqlalchemy import update
+from sqlalchemy import delete, update
 from sqlalchemy.orm import Session, sessionmaker
 
+from fwaudit import __version__
 from fwaudit.audit_runs.job import AUDIT_JOB, run_audit_job
 from fwaudit.auth.admin import create_initial_admin
 from fwaudit.core.clock import SystemClock
@@ -33,10 +36,10 @@ from fwaudit.core.config import Settings, load_settings
 from fwaudit.core.crypto import SecretBox, derive_key, generate_master_key, load_master_key
 from fwaudit.core.errors import ConfigurationError, FwauditError
 from fwaudit.core.logging import configure_logging
-from fwaudit.db import audit_log, jobs
+from fwaudit.db import audit_log, backup, jobs
 from fwaudit.db.engine import make_engine, make_session_factory, transaction
 from fwaudit.db.migrate import is_current, upgrade
-from fwaudit.db.models import AuditRunRow, ConfigImportRow, JobRow
+from fwaudit.db.models import AuditRunRow, ConfigImportRow, JobRow, SessionRow
 from fwaudit.imports.job import IMPORT_JOB, run_import_job
 from fwaudit.model import NIR_VERSION, json_schema_text
 
@@ -117,6 +120,59 @@ def cmd_verify_audit_log(_args: argparse.Namespace, settings: Settings | None) -
         return 0
     print(f"Journal ROMPU à l'événement {result.broken_at}.", file=sys.stderr)
     return 2
+
+
+def cmd_backup(args: argparse.Namespace, settings: Settings | None) -> int:
+    """Sauvegarde la base, services en marche ; le fichier est chiffré par la clé maîtresse."""
+    config, clock = _required(settings), SystemClock()
+    key = load_master_key(config.master_key_file)
+    path = backup.create(config.database_path, Path(args.directory), key, clock.now())
+    with transaction(session_factory_for(config)) as session:
+        audit_log.append_event(
+            session, clock, actor="system", action="backup.created", target=path.name
+        )
+    print(f"Sauvegarde créée et vérifiée : {path}")
+    return 0
+
+
+def cmd_restore(args: argparse.Namespace, settings: Settings | None) -> int:
+    """Remplace la base par une sauvegarde, services arrêtés ; ``--check`` la vérifie seulement."""
+    config, source = _required(settings), Path(args.file)
+    key = load_master_key(config.master_key_file)
+    with backup.opened(source, config.data_dir, key) as restored:
+        if args.check:
+            print(f"Sauvegarde valide : {source}")
+            return 0
+        intact = _mark_restored(restored, source.name)
+        previous = backup.replace(config.database_path, restored)
+    print(f"Base restaurée depuis {source}. Toutes les sessions sont fermées.")
+    if previous is not None:
+        print(f"Ancienne base conservée : {previous}")
+    if not intact:
+        print("Attention : le journal d'audit de la sauvegarde est ROMPU.", file=sys.stderr)
+        return 2
+    return 0
+
+
+def _mark_restored(database: Path, name: str) -> bool:
+    """Met une base restaurée au schéma courant, ferme ses sessions et trace la restauration.
+
+    Returns:
+        Vrai si le journal d'audit de la sauvegarde est intègre.
+    """
+    url = f"sqlite:///{database}"
+    upgrade(url)
+    engine = make_engine(url)
+    try:
+        with transaction(make_session_factory(engine)) as session:
+            intact = audit_log.verify(session).valid
+            session.execute(delete(SessionRow))
+            audit_log.append_event(
+                session, SystemClock(), actor="system", action="backup.restored", target=name
+            )
+    finally:
+        engine.dispose()
+    return intact
 
 
 def cmd_serve(args: argparse.Namespace, settings: Settings | None) -> int:
@@ -259,6 +315,7 @@ def cmd_export_nir_schema(args: argparse.Namespace, _settings: Settings | None) 
 def build_parser() -> argparse.ArgumentParser:
     """Construit l'analyseur des arguments de la ligne de commande."""
     parser = argparse.ArgumentParser(prog="fwaudit", description="Administration de fwaudit.")
+    parser.add_argument("--version", action="version", version=f"fwaudit {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
     key = sub.add_parser("generate-master-key", help="créer le fichier de clé maîtresse")
     key.add_argument("path")
@@ -271,6 +328,13 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("verify-audit-log", help="vérifier le journal d'audit").set_defaults(
         func=cmd_verify_audit_log
     )
+    save = sub.add_parser("backup", help="sauvegarder la base, chiffrée")
+    save.add_argument("directory", help="répertoire de destination")
+    save.set_defaults(func=cmd_backup)
+    restore = sub.add_parser("restore", help="restaurer une sauvegarde, services arrêtés")
+    restore.add_argument("file")
+    restore.add_argument("--check", action="store_true", help="vérifier sans restaurer")
+    restore.set_defaults(func=cmd_restore)
     serve = sub.add_parser("serve", help="démarrer le serveur web")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8443)

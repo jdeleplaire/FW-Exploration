@@ -4,4 +4,4 @@ La version exposée ici est la version de l'application. Le NIR et les packs de 
 propres versions, indépendantes.
 """
 
-__version__ = "0.0.0"
+__version__ = "1.0.0"
