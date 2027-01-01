@@ -3,6 +3,15 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnement sémantique.
 
 ## [Non publié]
+### Refonte, phase 5 : édition et commandes set (2027-01-01)
+- Copie de travail par configuration, l'original restant intact : modifier, renommer, activer, désactiver, déplacer, créer
+  et supprimer une règle ; historique, annulation, différences, nouvelle analyse et comparaison des scores.
+- Règle Panorama modifiée dans tous les pare-feu qui la portent ; règle poussée par Panorama non modifiable localement.
+- Correctif depuis un constat, pour une règle ou toutes celles du contrôle ; packs `anssi` et `paloalto` 2.1.0.
+- Commandes PAN-OS d'application et de retour arrière, adaptées au pare-feu, au vsys ou à Panorama, à relire avant usage.
+- Nouvelle permission de modification : administrateur et auditeur. Le lecteur consulte les différences.
+- Migration 0005, appliquée au démarrage ; exports Panorama à réimporter avant modification.
+
 ### Refonte, phase 4 : moteur d'audit, score et suivi (2027-01-01)
 - Quatre résultats par contrôle : conforme, non conforme, non applicable, indéterminé ; preuve jointe à chaque constat.
 - Règles masquées et redondantes : zones, adresses, utilisateurs, applications, services, catégories d'URL, négations,

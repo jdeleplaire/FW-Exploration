@@ -21,6 +21,17 @@
   <tbody>{% for fact in finding.detail.evidence %}<tr><td>{{ fact.label }}</td><td>{{ fact.value }}</td></tr>{% endfor %}</tbody>
 </table>
 {% endif %}
+{% if can_fix %}
+<section class="card" aria-labelledby="titre-correctif">
+  <h2 id="titre-correctif">{{ _("fix.title") }}</h2>
+  <p>{{ _("fix." ~ control.fix.value) }} {{ _("fix.help") }}</p>
+  <form method="post" action="/audits/{{ run.id }}/findings/{{ finding.id }}/fix" class="row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" name="scope" value="one">{{ _("fix.one") }}</button>
+    <button type="submit" name="scope" value="all">{{ _("fix.all") }}</button>
+  </form>
+</section>
+{% endif %}
 <section class="card" aria-labelledby="titre-suivi">
   <h2 id="titre-suivi">{{ _("analysis.tracking") }}</h2>
   {% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}

@@ -10,7 +10,7 @@ Règles permanentes : `CLAUDE.md`. Menaces : `docs/securite/modele-menaces.md`.
 | 2 | Parseurs et modèle neutre | validée (2027-01-01) |
 | 3 | Onglets Sécurité et Système, recherche, filtres | validée (2027-01-01) |
 | 4 | Moteur d'audit, score, suivi des constats | validée (2027-01-01) |
-| 5 | Édition et commandes set | à faire |
+| 5 | Édition et commandes set | validée (2027-01-01) |
 | 6 | Rapports et exports | à faire |
 | 7 | Paquet hors ligne et guides | à faire |
 
@@ -85,6 +85,9 @@ Import : fichier ► chiffrement et dépôt ► tâche ► parseur constructeur 
 | D15 | Archive lue en flux par le worker ; l'interface n'en vérifie que la signature | aucune décompression côté web |
 | D16 | Logique à trois valeurs (vrai, faux, inconnu) du fait jusqu'au score ; un contrôle a deux conditions, « concerné » et « non conforme » | les quatre résultats demandés, sans cas particulier par contrôle |
 | D17 | Suivi rattaché au projet, au contrôle et à l'identifiant déterministe de l'élément (migration 0004) | il survit à une nouvelle analyse et à un nouvel import ; un élément renommé repart « à traiter » |
+| D18 | Une copie de travail, commune à l'équipe, par configuration : ligne d'import rattachée à l'original, index recopié, journal des modifications (migration 0005) | onglets, recherche, analyse et droits servent sans code propre à la copie ; l'original n'est jamais écrit |
+| D19 | Une modification porte sur la règle décrite par des noms, pas par des identifiants | une règle Panorama se modifie dans tous les pare-feu qui la portent ; même forme pour l'écran, les différences et les commandes |
+| D20 | Les commandes naissent de la différence nette entre original et copie ; le retour arrière est la même fonction, états échangés | aucun état intermédiaire ; les deux sens sont prouvés par un équipement simulé en test |
 
 ## 3. Dépendances proposées
 Versions résolues le 2027-01-01 avec empreintes, roues précompilées uniquement (Python 3.15, musl).
@@ -186,7 +189,30 @@ Choix faits en phase 4 :
 - Mesure : 10 000 règles analysées en 3 s, 40 000 constats enregistrés en 0,6 s, page affichée en 0,1 s.
 - Rapports HTML, PDF, CSV et JSON adaptés au strict nécessaire ; ils sont refaits en phase 6.
 
+Choix faits en phase 5 :
+- Modifiables : règles de sécurité (contenu, nom, état, place, création, suppression). NAT, objets et règles par défaut
+  restent en lecture seule : les commandes ne créent donc aucun objet.
+- Zones, objets, services, profils et plages doivent exister ; adresse IP, application du catalogue, catégorie d'URL et
+  utilisateur se saisissent directement, signalés comme à l'import. Zone absente d'un export Panorama : admise.
+- Règle poussée par Panorama : non modifiable sur le pare-feu. Règle Panorama : modifiée dans tous ses contextes.
+- Suppression refusée si la règle porte un réglage non interprété ou un ciblage : le retour arrière la recréerait plus
+  large. La désactiver reste possible.
+- Annulation de la plus récente à la plus ancienne, un correctif groupé d'un bloc. L'historique garde ce qui est annulé.
+  Un écran périmé est refusé, pour ne pas écraser le travail d'un collègue.
+- Changer un critère remet l'utilisation de la règle à « indéterminé ».
+- Correctifs en un clic, pour les seuls cas sans choix à faire : log de fin de session (FLT-004, BP-005), désactivation
+  (FLT-008, 009, 013, 014), suppression (FLT-006). Les exceptions valides sont épargnées. Packs 2.1.0.
+- Commandes : une valeur qui ne s'écrit pas sûrement devient une note « à traiter à la main ». Pas de `commit`.
+  Lecture et téléchargement réservés à l'auditeur et à l'administrateur ; téléchargement journalisé.
+- Exports Panorama importés avant cette phase : à réimporter avant de les modifier (ciblage non retenu).
+- Mesure sur 10 000 règles : copie ouverte en 0,25 s, chaque modification sous 0,3 s, 1 000 règles corrigées en 3,6 s,
+  commandes en 0,6 s.
+
 ## 6. Points ouverts
+- Commandes `set` : mots et chemins d'une règle vérifiés dans la hiérarchie officielle de PAN-OS 11.1. **À confirmer sur
+  un équipement de test**, faute de page publique : `move`, `rename`, suppression d'un seul membre, et chemins Panorama
+  `device-group … pre-rulebase` et `shared pre-rulebase`.
+- Une règle créée sur Panorama n'apparaît dans la copie que pour les pare-feu ayant déjà une règle de la même base.
 - À confirmer sur des fichiers réels, la documentation publique ne le précisant pas : emplacement des règles
   poussées dans la configuration fusionnée, disposition du tableau `show rule-hit-count`, chemin des sorties de
   commandes dans l'archive, chemin des règles par défaut redéfinies. Lecture tolérante ; tout écart est signalé.

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ _("copy.title") }} — {{ row.project.name }}{% endblock %}
+{% block main_attributes %} class="wide"{% endblock %}
+{% block content %}
+<h1>{{ row.project.name }}</h1>
+<p>{{ _("explore.configuration") }} n° {{ row.base_id }} — {{ row.filename }} · {{ _("copy.state") }} {{ row.revision }}</p>
+{% include "explore/_tabs.html" %}
+<section class="card" aria-labelledby="titre-score">
+  <h2 id="titre-score">{{ _("copy.score") }}</h2>
+  <ul>
+  {% for key, score, id in [("original", scores[0], row.base_id), ("copy", scores[1], row.id)] %}
+    <li>{{ _("copy.score." ~ key) }} : <strong>{% if score.value is not none %}{{ score.value }} / 100{% else %}{{ _("copy.score.none") }}{% endif %}</strong>{% if score.stale %} ({{ _("copy.score.stale") }}){% endif %} — <a href="/imports/{{ id }}/analysis">{{ _("copy.score.run") }}</a></li>
+  {% endfor %}
+  </ul>
+</section>
+<h2>{{ _("copy.diff") }}</h2>
+{% if layers and can_export %}<p><a href="/imports/{{ row.id }}/commands">{{ _("copy.commands") }}</a></p>{% endif %}
+{% for title, items in layers %}
+<h3>{{ mask(title) }}</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="{{ mask(title) }}">
+<table class="dense">
+  <thead><tr><th scope="col">{{ _("copy.history.rule") }}</th><th scope="col">{{ _("copy.change") }}</th><th scope="col">{{ _("copy.field") }}</th><th scope="col">{{ _("copy.before") }}</th><th scope="col">{{ _("copy.after") }}</th></tr></thead>
+  {% for change, fields in items %}
+  <tbody>
+    {% for field, before, after in fields or [("", "", "")] %}
+    <tr>
+      {% if loop.first %}
+      <th scope="rowgroup" rowspan="{{ loop.length }}">{% if change.kind == "deleted" %}{{ mask(change.name) }}{% else %}<a href="/imports/{{ row.id }}/elements/{{ change.element_id }}">{{ mask(change.name) }}</a>{% endif %}</th>
+      <td rowspan="{{ loop.length }}">{{ _("copy.kind." ~ change.kind) }}{% if change.moved and change.kind == "modified" %}, {{ _("copy.moved") }}{% endif %}{% if change.exemplars > 1 %}<br><small>{{ _("copy.contexts") }} : {{ change.exemplars }}</small>{% endif %}</td>
+      {% endif %}
+      <td>{% if field %}{{ _("field." ~ field) }}{% endif %}</td><td class="pre">{{ before }}</td><td class="pre">{{ after }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  {% endfor %}
+</table>
+</div>
+{% else %}<p>{{ _("copy.diff.none") }}</p>{% endfor %}
+{% if history %}
+<h2>{{ _("copy.history") }}</h2>
+{% if can_edit and history | rejectattr("undone_at") | list %}
+<form method="post" action="/imports/{{ row.id }}/undo" class="spaced">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="revision" value="{{ row.revision }}">
+  <button type="submit">{{ _("copy.undo") }}</button>
+</form>
+{% endif %}
+{% if history | length == history_max %}<p><small>{{ _("copy.history.max") }} {{ history_max }}.</small></p>{% endif %}
+<table>
+  <thead><tr><th scope="col">{{ _("copy.history.when") }}</th><th scope="col">{{ _("copy.history.by") }}</th><th scope="col">{{ _("copy.change") }}</th><th scope="col">{{ _("copy.history.rule") }}</th><th scope="col">{{ _("copy.history.control") }}</th><th scope="col">{{ _("copy.history.state") }}</th></tr></thead>
+  <tbody>
+  {% for edit in history %}
+    <tr>
+      <td>{{ edit.created_at.strftime("%Y-%m-%d %H:%M") }}</td>
+      <td>{{ edit.author.username if edit.author else "" }}</td>
+      <td>{{ _("copy.operation." ~ edit.kind) }}</td>
+      <td>{{ mask(edit.rule_name) }}</td>
+      <td>{{ edit.control or "" }}</td>
+      <td>{% if edit.undone_at %}{{ _("copy.history.undone") }}{% if edit.undoer %} ({{ edit.undoer.username }}, {{ edit.undone_at.strftime("%Y-%m-%d %H:%M") }}){% endif %}{% else %}{{ _("copy.history.applied") }}{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if can_delete %}
+<details>
+  <summary>{{ _("copy.discard") }}</summary>
+  <p>{{ _("copy.discard.help") }}</p>
+  <form method="post" action="/imports/{{ row.id }}/delete">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="danger">{{ _("copy.discard.confirm") }}</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

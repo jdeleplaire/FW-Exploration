@@ -26,6 +26,7 @@ from fwaudit.core.crypto import SecretBox, seal_blob
 from fwaudit.core.errors import NotFoundError, ValidationError
 from fwaudit.db import audit_log, jobs
 from fwaudit.db.models import ConfigImportRow, Project
+from fwaudit.editing.document import current_document
 from fwaudit.model import from_json
 from fwaudit.model.document import NirDocument
 from fwaudit.model.policy import Stage
@@ -45,7 +46,7 @@ DEFAULT_FILENAME = "configuration"
 
 def native_export_available(row: ConfigImportRow) -> bool:
     """Vrai si la configuration native peut être régénérée pour cet import."""
-    return row.parser not in NO_NATIVE_EXPORT
+    return row.parser not in NO_NATIVE_EXPORT and row.base_id is None
 
 
 def blob_context(sha256: str) -> str:
@@ -173,11 +174,15 @@ class ImportService:
     def list_visible(
         self, *, limit: int, offset: int = 0, project_id: int | None = None
     ) -> list[ConfigImportRow]:
-        """Imports visibles par l'utilisateur (d'un seul projet au besoin), récents d'abord."""
+        """Imports visibles par l'utilisateur (d'un seul projet au besoin), récents d'abord.
+
+        Une copie de travail se consulte depuis son import : elle n'est pas listée.
+        """
         if not self._ctx.fully_authenticated:
             return []
         stmt = (
             select(ConfigImportRow)
+            .where(ConfigImportRow.base_id.is_(None))
             .order_by(ConfigImportRow.created_at.desc(), ConfigImportRow.id.desc())
             .limit(limit)
             .offset(offset)
@@ -195,7 +200,11 @@ class ImportService:
             return None
         stmt = (
             select(ConfigImportRow)
-            .where(ConfigImportRow.project_id == project_id, ConfigImportRow.status == "succeeded")
+            .where(
+                ConfigImportRow.project_id == project_id,
+                ConfigImportRow.status == "succeeded",
+                ConfigImportRow.base_id.is_(None),
+            )
             .order_by(ConfigImportRow.created_at.desc(), ConfigImportRow.id.desc())
             .limit(1)
         )
@@ -215,14 +224,18 @@ class ImportService:
         return row
 
     def document(self, row: ConfigImportRow) -> NirDocument:
-        """NIR revalidé d'un import réussi.
+        """NIR revalidé d'un import réussi, ou d'une copie de travail dans son état actuel.
 
         Raises:
             ValidationError: l'import n'a pas (encore) produit de NIR.
         """
-        if row.status != "succeeded" or row.document is None:
+        return from_json(json.dumps(self._document(row)))
+
+    def _document(self, row: ConfigImportRow) -> dict[str, Any]:
+        document = current_document(self._db, row) if row.status == "succeeded" else None
+        if document is None:
             raise ValidationError("Aucun NIR disponible pour cet import.")
-        return from_json(json.dumps(row.document))
+        return document
 
     def report(self, row: ConfigImportRow) -> ConversionReport:
         """Rapport d'analyse d'un import (vide tant que l'analyse n'a pas abouti)."""
@@ -239,14 +252,17 @@ class ImportService:
     def export_nir(self, import_id: int) -> Export:
         """Export du NIR en JSON canonique (journalisé)."""
         row = self._exportable(import_id)
-        content = json.dumps(row.document, sort_keys=True, ensure_ascii=False, indent=2)
-        self.document(row)  # garantit un NIR présent et valide avant de l'exporter
+        document = self._document(row)
+        from_json(json.dumps(document))  # garantit un NIR valide avant de l'exporter
+        content = json.dumps(document, sort_keys=True, ensure_ascii=False, indent=2)
         self._audit("config.import.export_nir", row, {})
         return Export(content, f"import-{row.id}.nir.json", "application/json")
 
     def export_native(self, import_id: int) -> tuple[Export, RenderResult]:
         """Configuration native régénérée depuis le NIR (export seulement, jamais poussée)."""
         row = self._exportable(import_id)
+        if row.base_id is not None:
+            raise ValidationError("Copie de travail : exporter plutôt les commandes.")
         document = self.document(row)
         vendors = {device.vendor for device in document.devices} or {document.meta.detected_vendor}
         if len(vendors) != 1:

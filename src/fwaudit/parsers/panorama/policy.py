@@ -33,6 +33,7 @@ from fwaudit.vendors.paloalto import (
     EXT_PANORAMA,
     EXT_RULEBASE_STAGE,
     EXT_SCOPE,
+    EXT_TARGETED,
     SHARED,
     YES,
 )
@@ -184,6 +185,8 @@ class EffectivePolicy:
                 self.tracker.applied.add(entry)
                 if rule is not None:
                     extensions = {**rule.vendor_extensions, **layer.extensions()}
+                    if entry.find("target") is not None:
+                        extensions[EXT_TARGETED] = True
                     update = {"vendor_extensions": extensions, "stage": Stage(layer.stage)}
                     rules.append(rule.model_copy(update=update))
         return rules

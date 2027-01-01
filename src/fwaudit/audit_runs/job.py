@@ -19,6 +19,7 @@ from fwaudit.core.errors import ValidationError
 from fwaudit.db import audit_log
 from fwaudit.db.jobs import JobContext
 from fwaudit.db.models import AuditRunRow
+from fwaudit.editing.document import current_document
 from fwaudit.model import from_json
 
 __all__ = ["AUDIT_JOB", "run_audit_job"]
@@ -26,7 +27,8 @@ __all__ = ["AUDIT_JOB", "run_audit_job"]
 
 def _evaluate(context: JobContext, row: AuditRunRow) -> AuditResult:
     """Évalue les packs demandés sur le NIR de l'import."""
-    document = row.config_import.document
+    row.revision = row.config_import.revision
+    document = current_document(context.session, row.config_import)
     if document is None:
         raise ValidationError("l'import n'a plus de NIR")
     requested = sorted(row.packs.get("requested", {}))

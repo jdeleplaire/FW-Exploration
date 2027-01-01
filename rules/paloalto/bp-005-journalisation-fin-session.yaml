@@ -23,3 +23,4 @@ message: "La règle « {name} » ne journalise pas les sessions à leur fin."
 remediation:
   generic: Activer la journalisation en fin de session.
   paloalto: Cocher « Log at Session End » dans l'onglet Actions de la règle.
+fix: log_end

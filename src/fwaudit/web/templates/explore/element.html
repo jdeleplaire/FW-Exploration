@@ -6,6 +6,41 @@
 <p>{{ _("view." ~ view.key) }} · {{ element.device }} / {{ element.context }} · <a href="{{ back }}">{{ _("explore.element.back") }}</a></p>
 {% include "explore/_tabs.html" %}
 {% for remark in remarks %}<p class="alert warning">⚠ {{ remark }}</p>{% endfor %}
+{% if editor %}
+<section class="card" aria-labelledby="titre-edition">
+  <h2 id="titre-edition">{{ _("copy.edit") }}</h2>
+  {% if editor.refusal %}<p>{{ editor.refusal }}</p>
+  {% elif not row.base_id %}
+  <p>{{ _("copy.explain") }}</p>
+  <form method="post" action="/imports/{{ row.id }}/copy">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="rule" value="{{ element.element_id }}">
+    <button type="submit">{{ _("copy.edit.here") }}</button>
+  </form>
+  {% else %}
+  {% if editor.exemplars > 1 %}<p class="alert warning">⚠ {{ _("copy.shared") }} {{ editor.exemplars }}.</p>{% endif %}
+  {% set base = "/imports/" ~ row.id ~ "/elements/" ~ element.element_id %}
+  <p><a href="{{ base }}/edit">{{ _("copy.edit.content") }}</a> · <a href="{{ base }}/new">{{ _("copy.new.near") }}</a> · <a href="/imports/{{ row.id }}/changes">{{ _("explore.tab.changes") }}</a></p>
+  <form method="post" action="{{ base }}/action" class="row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="revision" value="{{ row.revision }}">
+    <button type="submit" name="action" value="{{ "disable" if element.enabled else "enable" }}">{{ _("copy.disable") if element.enabled else _("copy.enable") }}</button>
+    <button type="submit" name="action" value="delete" class="danger">{{ _("copy.delete") }}</button>
+  </form>
+  <form method="post" action="{{ base }}/action" class="row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="revision" value="{{ row.revision }}">
+    <input type="hidden" name="action" value="move">
+    <label for="place">{{ _("copy.move") }}</label>
+    <select id="place" name="where">{% for where in ["before", "after", "top", "bottom"] %}<option value="{{ where }}">{{ _("copy.where." ~ where) }}</option>{% endfor %}</select>
+    <label for="cible">{{ _("copy.move.target") }}</label>
+    <input id="cible" name="target" maxlength="255" aria-describedby="aide-cible">
+    <button type="submit">{{ _("copy.move.submit") }}</button>
+    <small id="aide-cible">{{ _("copy.move.help") }}</small>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
 <dl class="facts">
   {% if origin %}<dt>{{ _("explore.element.origin") }}</dt><dd>{{ origin }}</dd>{% endif %}
   {% for line in lines %}

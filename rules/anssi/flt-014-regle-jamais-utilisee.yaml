@@ -25,3 +25,4 @@ remediation:
     de la supprimer.
 false_positives:
   - Compteur remis à zéro récemment (redémarrage, mise à jour, bascule de haute disponibilité).
+fix: disable

@@ -198,11 +198,16 @@ class ConfigImportRow(Base):
     Le fichier d'origine contient des secrets : il n'est conservé que chiffré par enveloppe
     (:func:`fwaudit.core.crypto.seal_blob`, contexte ``config-import:<sha256>``) et n'est jamais
     restitué par l'interface. Le NIR ne porte que des empreintes de secrets.
+
+    Une copie de travail est une ligne dont ``base_id`` désigne l'import d'origine, jamais modifié :
+    elle n'a ni fichier ni document, seulement ses éléments en lignes et ses modifications
+    (:class:`RuleEditRow`).
     """
 
     __tablename__ = "config_imports"
     __table_args__ = (
         Index("ix_config_imports_project", "project_id", "created_at"),
+        Index("uq_config_imports_base", "base_id", unique=True),
         CheckConstraint(
             "status IN ('queued', 'succeeded', 'failed')", name="ck_config_imports_status"
         ),
@@ -211,6 +216,9 @@ class ConfigImportRow(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"))
+    # Copie de travail : import d'origine, et nombre de changements qu'elle a connus.
+    base_id: Mapped[int | None] = mapped_column(ForeignKey("config_imports.id", ondelete="CASCADE"))
+    revision: Mapped[int] = mapped_column(default=0)
     uploaded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     filename: Mapped[str] = mapped_column(String(255))
     sha256: Mapped[str] = mapped_column(String(64))
@@ -256,6 +264,7 @@ class ElementRow(Base):
     kind: Mapped[str] = mapped_column(String(32))
     device: Mapped[str] = mapped_column(Text)
     context: Mapped[str] = mapped_column(Text)
+    context_id: Mapped[str | None] = mapped_column(String(64))
     name: Mapped[str] = mapped_column(Text)
     name_key: Mapped[str] = mapped_column(Text)
     stage: Mapped[str | None] = mapped_column(String(16))
@@ -304,6 +313,49 @@ class AddressRangeRow(Base):
     last: Mapped[str] = mapped_column(String(32))
 
 
+class RuleEditRow(Base):
+    """Modification d'une règle dans une copie de travail.
+
+    Les modifications ne sont jamais réécrites : une annulation les marque. L'état de la copie est
+    celui de l'import d'origine, auquel s'ajoutent les modifications non annulées, dans l'ordre.
+    """
+
+    __tablename__ = "rule_edits"
+    __table_args__ = (
+        Index("ix_rule_edits_import", "import_id", "id"),
+        CheckConstraint(
+            "kind IN ('create', 'update', 'move', 'delete')", name="ck_rule_edits_kind"
+        ),
+        NO_REUSE,
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    import_id: Mapped[int] = mapped_column(ForeignKey("config_imports.id", ondelete="CASCADE"))
+    # Modifications faites, et annulées, ensemble.
+    batch: Mapped[int]
+    kind: Mapped[str] = mapped_column(String(16))
+    # Base de règles, clé de la règle, et nom dans l'import (``None`` : règle créée).
+    layer: Mapped[dict[str, Any]]
+    rule_key: Mapped[str] = mapped_column(String(64))
+    base_name: Mapped[str | None] = mapped_column(Text)
+    # Règle avant et après, par noms ; nom affiché.
+    rule_name: Mapped[str] = mapped_column(Text)
+    before: Mapped[dict[str, Any] | None]
+    after: Mapped[dict[str, Any] | None]
+    # Place d'une règle créée ou déplacée.
+    anchor_key: Mapped[str | None] = mapped_column(String(64))
+    anchor_after: Mapped[bool | None]
+    # Contrôle dont la modification est le correctif.
+    control: Mapped[str | None] = mapped_column(String(64))
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime]
+    undone_at: Mapped[datetime | None]
+    undone_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+    author: Mapped[User | None] = relationship(lazy="joined", foreign_keys=[user_id])
+    undoer: Mapped[User | None] = relationship(lazy="joined", foreign_keys=[undone_by])
+
+
 class SavedFilterRow(Base):
     """Filtre enregistré par un utilisateur pour une vue (paramètres d'URL déjà validés)."""
 
@@ -346,6 +398,8 @@ class AuditRunRow(Base):
     summary: Mapped[dict[str, Any] | None]
     controls: Mapped[dict[str, Any] | None]
     error: Mapped[str | None] = mapped_column(Text)
+    # État de la copie de travail analysée ; 0 pour un import.
+    revision: Mapped[int] = mapped_column(default=0)
     job_id: Mapped[int | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
     created_at: Mapped[datetime]
     updated_at: Mapped[datetime]

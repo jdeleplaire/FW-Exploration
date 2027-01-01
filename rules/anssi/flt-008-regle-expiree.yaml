@@ -25,3 +25,4 @@ false_positives:
   - >-
     La date de fin est comparée à la date d'import. À moins de 14 heures près, le fuseau de
     l'équipement étant inconnu, le contrôle est indéterminé.
+fix: disable

@@ -17,3 +17,4 @@ condition:
 message: "La règle « {name} » est désactivée."
 remediation:
   generic: Supprimer la règle si elle n'a plus d'usage, ou documenter la raison de sa conservation.
+fix: delete

@@ -35,6 +35,7 @@ from sqlalchemy.orm import Session, aliased
 
 from fwaudit.audit import vendor_hints
 from fwaudit.db.models import AddressRangeRow, ElementRow, ReferenceRow
+from fwaudit.editing.layers import REMOVED
 from fwaudit.explore.views import CLAIMED_SECTIONS, VIEWS, Column, Filter, View
 
 PAGE_SIZE: Final = 100
@@ -221,7 +222,9 @@ class Explorer:
         """Élément ``element_id`` de cet import."""
         return self._db.scalar(
             select(ElementRow).where(
-                ElementRow.import_id == self._import, ElementRow.element_id == element_id
+                ElementRow.import_id == self._import,
+                ElementRow.element_id == element_id,
+                ElementRow.kind != REMOVED,
             )
         )
 

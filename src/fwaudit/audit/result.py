@@ -7,7 +7,7 @@ from enum import StrEnum
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict
 
-from fwaudit.audit.rules import Reference, Referential, Severity, Subject
+from fwaudit.audit.rules import Fix, Reference, Referential, Severity, Subject
 from fwaudit.model.base import SourceRef
 
 
@@ -85,6 +85,7 @@ class Control(ResultModel):
         examined: éléments concernés.
         findings: éléments non conformes.
         undetermined: éléments indéterminés.
+        fix: correctif applicable sur une copie de travail.
         error: erreur d'évaluation ; le contrôle est alors indéterminé, jamais l'audit entier.
     """
 
@@ -103,6 +104,7 @@ class Control(ResultModel):
     examined: int = 0
     findings: int = 0
     undetermined: int = 0
+    fix: Fix | None = None
     error: str | None = None
 
 

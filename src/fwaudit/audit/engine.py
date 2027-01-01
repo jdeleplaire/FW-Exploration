@@ -133,6 +133,7 @@ def evaluate_rule(
         examined=counts.total() - counts[Status.NOT_APPLICABLE],
         findings=counts[Status.NON_COMPLIANT],
         undetermined=counts[Status.UNDETERMINED],
+        fix=rule.fix,
         error=error,
     )
     return control, findings

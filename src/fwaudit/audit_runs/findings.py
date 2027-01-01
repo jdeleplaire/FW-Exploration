@@ -27,6 +27,7 @@ from fwaudit.db.models import (
     FindingRow,
     FindingTrackingRow,
 )
+from fwaudit.editing.layers import REMOVED
 
 PAGE_SIZE: Final = 100
 MAX_PAGE: Final = 100_000
@@ -267,6 +268,7 @@ class FindingStore:
                 select(ElementRow.element_id).where(
                     ElementRow.import_id == self._run.import_id,
                     ElementRow.element_id.in_(set(elements.values())),
+                    ElementRow.kind != REMOVED,
                 )
             )
         )
@@ -335,6 +337,26 @@ def excepted(session: Session, run_ids: Sequence[int], today: date) -> dict[tupl
     return {(run, rule): count for run, rule, count in session.execute(stmt)}
 
 
+def fixable(session: Session, run: AuditRunRow, rule_id: str, today: date) -> list[str]:
+    """Éléments non conformes à un contrôle, hors exception valide, dans l'ordre des constats."""
+    accepted = select(FindingTrackingRow.element_id).where(
+        FindingTrackingRow.project_id == run.config_import.project_id,
+        FindingTrackingRow.rule_id == rule_id,
+        _valid_exception(today),
+    )
+    stmt = (
+        select(FindingRow.element_id)
+        .where(
+            FindingRow.run_id == run.id,
+            FindingRow.rule_id == rule_id,
+            FindingRow.status == Status.NON_COMPLIANT.value,
+            FindingRow.element_id.not_in(accepted),
+        )
+        .order_by(FindingRow.id)
+    )
+    return list(dict.fromkeys(session.scalars(stmt)))
+
+
 def score(
     controls: Mapping[str, Any], exceptions: Mapping[str, int], weighting: Mapping[Severity, int]
 ) -> Score:
@@ -369,7 +391,11 @@ def latest_scores(
     """Score de la dernière analyse de la dernière configuration de chaque projet."""
     newest = (
         select(ConfigImportRow.project_id, func.max(ConfigImportRow.id).label("import_id"))
-        .where(ConfigImportRow.project_id.in_(project_ids), ConfigImportRow.status == "succeeded")
+        .where(
+            ConfigImportRow.project_id.in_(project_ids),
+            ConfigImportRow.status == "succeeded",
+            ConfigImportRow.base_id.is_(None),
+        )
         .group_by(ConfigImportRow.project_id)
         .subquery()
     )

@@ -235,6 +235,14 @@ class Remediation(StrictModel):
         return specific if isinstance(specific, str) else self.generic
 
 
+class Fix(StrEnum):
+    """Correctif applicable tel quel à la règle de sécurité d'un constat."""
+
+    LOG_END = "log_end"
+    DISABLE = "disable"
+    DELETE = "delete"
+
+
 class AuditRule(StrictModel):
     """Règle d'audit déclarative.
 
@@ -253,6 +261,7 @@ class AuditRule(StrictModel):
         message: texte du constat ; ``{name}`` est remplacé par le nom de l'élément.
         remediation: remédiation.
         false_positives: faux positifs connus.
+        fix: correctif applicable sans choix à faire, sur une copie de travail.
     """
 
     id: str = Field(pattern=RULE_ID.pattern, max_length=64)
@@ -269,6 +278,13 @@ class AuditRule(StrictModel):
     message: str = Field(default="{name}", max_length=400)
     remediation: Remediation
     false_positives: tuple[str, ...] = ()
+    fix: Fix | None = None
+
+    @model_validator(mode="after")
+    def _fixes_a_rule(self) -> Self:
+        if self.fix is not None and self.condition.subject is not Subject.SECURITY_RULE:
+            raise ValueError("un correctif ne porte que sur une règle de sécurité")
+        return self
 
 
 class PackManifest(StrictModel):

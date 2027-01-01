@@ -27,3 +27,4 @@ false_positives:
   - >-
     Un masquage par la réunion de règles qui diffèrent sur plusieurs critères à la fois, ou dont un
     critère est indéterminé, n'est pas recherché.
+fix: disable

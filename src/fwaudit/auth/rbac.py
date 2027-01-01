@@ -34,6 +34,7 @@ class Permission(StrEnum):
     CONFIG_VIEW = "config.view"
     CONFIG_IMPORT = "config.import"
     CONFIG_EXPORT = "config.export"
+    CONFIG_EDIT = "config.edit"
     CONFIG_DELETE = "config.delete"
     AUDIT_RUN = "audit.run"
     REPORT_EXPORT = "report.export"

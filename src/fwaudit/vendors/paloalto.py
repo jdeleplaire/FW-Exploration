@@ -51,10 +51,11 @@ TECHSUPPORT_PARSER_VERSION: Final = "1.0.0"
 
 # --- Panorama --------------------------------------------------------------------------
 PANORAMA_PARSER_NAME: Final = "paloalto.panorama"
-PANORAMA_PARSER_VERSION: Final = "2.0.0"
+PANORAMA_PARSER_VERSION: Final = "2.1.0"
 EXT_PANORAMA: Final = "paloalto.panorama"  # objet ou règle poussé par Panorama
 EXT_DEVICE_GROUP: Final = "paloalto.device_group"  # device group d'origine
 EXT_RULEBASE_STAGE: Final = "paloalto.rulebase_stage"  # "pre" ou "post"
+EXT_TARGETED: Final = "paloalto.targeted"  # règle limitée à certains pare-feu gérés
 EXT_ROLE: Final = "paloalto.role"  # "panorama" ou "managed-firewall"
 EXT_SERIAL: Final = "paloalto.serial"  # numéro de série d'un pare-feu géré
 EXT_TEMPLATE_STACK: Final = "paloalto.template_stack"  # pile (ou template) appliquée
@@ -69,6 +70,16 @@ SPACE_LOG: Final = "log"
 SPACE_PROFILE: Final = "profile"
 SPACE_URL: Final = "url"
 PROFILE_GROUP: Final = "group"
+#: Types de profils qu'une règle peut citer, hors groupe.
+PROFILE_TYPES: Final = (
+    "virus",
+    "spyware",
+    "vulnerability",
+    "url-filtering",
+    "file-blocking",
+    "data-filtering",
+    "wildfire-analysis",
+)
 #: Listes externes livrées avec PAN-OS (préfixe de leur nom).
 PREDEFINED_LIST_PREFIX: Final = "panw-"
 #: Profils de sécurité livrés avec PAN-OS, absents de la configuration.

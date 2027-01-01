@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ _("copy.title") }} — {{ row.project.name }}{% endblock %}
+{% block content %}
+<h1>{{ row.project.name }}</h1>
+<p>{{ _("explore.configuration") }} n° {{ row.id }} — {{ row.filename }}</p>
+{% include "explore/_tabs.html" %}
+<p>{{ _("copy.explain") }}</p>
+{% if copy %}<p><a href="/imports/{{ copy.id }}/changes">{{ _("copy.go") }}</a></p>
+{% else %}
+<p>{{ _("copy.none") }}</p>
+{% if can_edit %}
+<form method="post" action="/imports/{{ row.id }}/copy">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button type="submit">{{ _("copy.open") }}</button>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}
