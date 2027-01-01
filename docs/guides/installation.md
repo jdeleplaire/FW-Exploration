@@ -98,6 +98,8 @@ Limites d'import, poids du score et durée des sessions se règlent dans `fwaudi
 À faire avant toute utilisation réelle : voir [`sauvegarde.md`](sauvegarde.md).
 
 ## En mode rootless
+Avec Podman, suivez plutôt [`podman.md`](podman.md), dont les commandes sont essayées à chaque version.
+
 Avec Docker rootless, l'utilisateur 10001 du conteneur a un autre numéro sur l'hôte : le début de votre plage dans
 `/etc/subuid`, plus 10000. Par exemple, `alice:100000:65536` donne 110000. Utilisez ce numéro à la place de 10001
 dans les commandes `install` et `chown`.

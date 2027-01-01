@@ -18,8 +18,8 @@ l'intranet de la SSI. Gardez deux copies de la clé privée, en deux lieux.
 En cas de perte ou de vol : prévenir les destinataires, créer une nouvelle clé, signer de nouveau la dernière version.
 
 ## À chaque version
-1. Mettre la même version dans `pyproject.toml`, `src/fwaudit/__init__.py`, `deploy/docker/compose.yaml` et
-   `docs/guides/`, puis lancer `uv lock`. Un test vérifie qu'elles concordent. Dater la section de `CHANGELOG.md`.
+1. Mettre la même version dans `pyproject.toml`, `src/fwaudit/__init__.py`, `deploy/docker/compose.yaml`,
+   `deploy/podman/`, le workflow « Security » et `docs/guides/`, puis lancer `uv lock`. Un test vérifie qu'elles concordent. Dater la section de `CHANGELOG.md`.
 2. Fusionner, puis pousser l'étiquette `v1.0.0`. Le workflow « Security » construit l'image, la scanne, essaie
    l'installation, la sauvegarde, la mise à jour et la restauration sans internet.
 3. Il ne publie l'artefact `paquet` que si le scan ne trouve **aucune faille haute ou critique**. Sinon, il échoue.

@@ -1,0 +1,38 @@
+# Interface web, pour systemd et Podman 4.6 ou plus récent, sans privilège (guide : podman.md).
+[Unit]
+Description=fwaudit, interface web
+
+[Container]
+ContainerName=fwaudit-web
+Image=docker.io/library/fwaudit:1.0.0
+Pull=never
+User=10001
+Group=10001
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+Tmpfs=/tmp:rw,noexec,nosuid,nodev,size=256m
+EnvironmentFile=%h/fwaudit/fwaudit.env
+Volume=fwaudit-data.volume:/data
+Volume=%h/fwaudit/secrets/master.key:/run/secrets/fwaudit_master_key:ro,z
+Volume=%h/fwaudit/secrets/tls.crt:/run/secrets/fwaudit_tls_cert:ro,z
+Volume=%h/fwaudit/secrets/tls.key:/run/secrets/fwaudit_tls_key:ro,z
+Network=fwaudit.network
+# « PublishPort » n'accepte pas de variable dans Podman 4.
+PodmanArgs=--publish=${FWAUDIT_BIND}:${FWAUDIT_PORT}:8443
+PodmanArgs=--memory=1g --cpus=2 --pids-limit=256
+# Podman ne reprend pas la sonde inscrite dans l'image. « CMD » : sans shell, l'image n'en a pas.
+HealthCmd=CMD fwaudit healthcheck
+HealthInterval=60s
+HealthTimeout=5s
+HealthStartPeriod=20s
+
+[Service]
+# Accessible depuis l'hôte seulement par défaut ; valeurs à changer dans ~/fwaudit/reseau.env.
+Environment=FWAUDIT_BIND=127.0.0.1 FWAUDIT_PORT=8443
+EnvironmentFile=-%h/fwaudit/reseau.env
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

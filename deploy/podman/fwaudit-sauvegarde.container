@@ -1,0 +1,23 @@
+# Sauvegarde chiffrée, lancée par fwaudit-sauvegarde.timer ou à la main.
+[Unit]
+Description=fwaudit, sauvegarde chiffrée
+
+[Container]
+ContainerName=fwaudit-sauvegarde
+Image=docker.io/library/fwaudit:1.0.0
+Pull=never
+User=10001
+Group=10001
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+Tmpfs=/tmp:rw,noexec,nosuid,nodev,size=64m
+EnvironmentFile=%h/fwaudit/fwaudit.env
+Volume=fwaudit-data.volume:/data
+Volume=%h/fwaudit/secrets/master.key:/run/secrets/fwaudit_master_key:ro,z
+Volume=%h/fwaudit/sauvegardes:/sauvegardes:z
+Network=none
+Exec=backup /sauvegardes
+
+[Service]
+Type=oneshot

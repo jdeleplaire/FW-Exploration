@@ -32,6 +32,8 @@ def test_one_version_everywhere() -> None:
     assert fwaudit.__version__ == VERSION
     assert f"fwaudit:${{FWAUDIT_VERSION:-{VERSION}}}" in compose
     assert f'FWAUDIT_VERSION: "{VERSION}"' in workflow
+    for unit in (ROOT / "deploy" / "podman").glob("*.container"):
+        assert f"/fwaudit:{VERSION}\n" in unit.read_text(encoding="utf-8"), unit.name
     for guide in GUIDES:
         named = re.findall(r"(?:fwaudit[:-]|\bv)(\d+\.\d+\.\d+)", guide.read_text(encoding="utf-8"))
         assert set(named) <= {VERSION}, guide.name
@@ -50,6 +52,8 @@ def test_guides_never_swallow_pasted_commands() -> None:
         for line in guide.read_text(encoding="utf-8").splitlines():
             if "docker compose run" in line:
                 assert "--interactive=false" in line, f"{guide.name} : {line}"
+            if "podman healthcheck run" in line:
+                assert "< /dev/null" in line, f"{guide.name} : {line}"
 
 
 def test_guide_commands() -> None:
@@ -58,6 +62,10 @@ def test_guide_commands() -> None:
         "```bash\nd\n```\n<!-- essai: arrêt -->\n```bash\ne\n```\n"
     )
     assert function("guide_commands.py", "commands")(text) == "a\nd\n"
+    section = function("guide_commands.py", "section")
+    assert section("# t\n## 1. a\nx\n## 2. b\ny\n", "## 1.") == "## 1. a\nx\n"
+    with pytest.raises(ValueError, match="0 section"):
+        section("## 1. a\n", "## 3.")
 
 
 def _scan(*matches: dict[str, Any]) -> str:

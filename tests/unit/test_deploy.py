@@ -50,6 +50,39 @@ def test_package_is_published_only_after_a_clean_scan() -> None:
     assert all("continue-on-error" not in step for step in steps)
 
 
+def quadlet(name: str) -> dict[str, list[str]]:
+    """Clés du conteneur Quadlet ``name``, avec toutes leurs valeurs."""
+    keys: dict[str, list[str]] = {}
+    for line in (ROOT / "deploy" / "podman" / name).read_text(encoding="utf-8").splitlines():
+        key, separator, value = line.partition("=")
+        if separator and not line.startswith("#"):
+            keys.setdefault(key, []).append(value)
+    return keys
+
+
+@pytest.mark.parametrize("name", ["web", "worker", "sauvegarde"])
+def test_podman_services_are_hardened(name: str) -> None:
+    keys = quadlet(f"fwaudit-{name}.container")
+    assert (keys["User"], keys["Group"], keys["Pull"]) == (["10001"], ["10001"], ["never"])
+    assert keys["ReadOnly"] == keys["NoNewPrivileges"] == ["true"]
+    assert keys["DropCapability"] == ["all"] and "AddCapability" not in keys
+    assert all({"noexec", "nosuid", "nodev"} <= set(t.split(",")) for t in keys["Tmpfs"])
+    assert keys["Network"] == (["fwaudit.network"] if name == "web" else ["none"])
+    assert not any("privileged" in args or ".sock" in args for args in keys.get("PodmanArgs", []))
+
+
+def test_podman_matches_compose() -> None:
+    """Mêmes limites que sous Docker, et réseau sans sortie."""
+    assert quadlet("fwaudit.network")["Internal"] == ["true"]
+    for name in ("web", "worker"):
+        service = COMPOSE["services"][name]
+        limits = (
+            f"--memory={service['mem_limit']} --cpus={service['cpus']} "
+            f"--pids-limit={service['pids_limit']}"
+        )
+        assert limits in quadlet(f"fwaudit-{name}.container")["PodmanArgs"]
+
+
 def test_image_is_pinned_and_minimal() -> None:
     sources = [line.split()[1] for line in DOCKERFILE.splitlines() if line.startswith("FROM ")]
     assert "@sha256:" in sources[0]
