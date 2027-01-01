@@ -13,6 +13,7 @@ from typing import Any
 from fwaudit.audit.engine import evaluate
 from fwaudit.audit.loader import PackError, load_packs
 from fwaudit.audit.result import AuditResult
+from fwaudit.audit_runs.findings import store
 from fwaudit.audit_runs.service import AUDIT_JOB
 from fwaudit.core.errors import ValidationError
 from fwaudit.db import audit_log
@@ -55,8 +56,7 @@ def run_audit_job(context: JobContext) -> dict[str, Any]:
         details = {"error": error}
     else:
         row.status, row.error = "succeeded", None
-        row.result = result.model_dump(mode="json")
-        row.summary = result.summary()
+        store(context.session, row, result)
         details = {"findings": row.summary}
     row.updated_at = context.clock.now()
     audit_log.append_event(

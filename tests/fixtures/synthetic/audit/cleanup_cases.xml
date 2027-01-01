@@ -1,0 +1,161 @@
+<?xml version="1.0"?>
+<!--
+  Configuration PAN-OS SYNTHÉTIQUE : règles redondantes, plages horaires ponctuelles, objets en
+  double ou d'usage incertain, profil cryptographique faible. Adresses RFC 5737, noms fictifs.
+-->
+<config version="11.1.0">
+  <devices>
+    <entry name="localhost.localdomain">
+      <network>
+        <ike>
+          <crypto-profiles>
+            <ike-crypto-profiles>
+              <entry name="vpn-ancien">
+                <encryption><member>3des</member></encryption>
+                <hash><member>md5</member></hash>
+                <dh-group><member>group2</member></dh-group>
+              </entry>
+              <entry name="vpn-recent">
+                <encryption><member>aes-256-gcm</member></encryption>
+                <hash><member>sha384</member></hash>
+                <dh-group><member>group20</member></dh-group>
+              </entry>
+            </ike-crypto-profiles>
+          </crypto-profiles>
+        </ike>
+      </network>
+      <deviceconfig><system><hostname>fw-menage</hostname></system></deviceconfig>
+      <vsys>
+        <entry name="vsys1">
+          <zone>
+            <entry name="untrust"><network><layer3/></network></entry>
+            <entry name="trust"><network><layer3/></network></entry>
+          </zone>
+          <address>
+            <entry name="reseau"><ip-netmask>192.0.2.0/24</ip-netmask></entry>
+            <entry name="demi-bas"><ip-netmask>192.0.2.0/25</ip-netmask></entry>
+            <entry name="demi-haut"><ip-netmask>192.0.2.128/25</ip-netmask></entry>
+            <entry name="reseau-copie"><ip-netmask>192.0.2.0/24</ip-netmask></entry>
+            <entry name="site"><fqdn>www.example.com</fqdn></entry>
+            <entry name="etiquete">
+              <ip-netmask>198.51.100.7/32</ip-netmask>
+              <tag><member>serveurs</member></tag>
+            </entry>
+          </address>
+          <address-group>
+            <entry name="par-etiquette"><dynamic><filter>'serveurs'</filter></dynamic></entry>
+          </address-group>
+          <service>
+            <entry name="web"><protocol><tcp><port>443</port></tcp></protocol></entry>
+            <entry name="doublon-web"><protocol><tcp><port>443</port></tcp></protocol></entry>
+            <entry name="ancien"><protocol><tcp><port>8081</port></tcp></protocol></entry>
+          </service>
+          <schedule>
+            <entry name="campagne">
+              <schedule-type>
+                <non-recurring>
+                  <member>2025/01/10@08:00-2025/01/20@18:00</member>
+                  <member>2025/03/10@08:00-2025/03/20@18:00</member>
+                </non-recurring>
+              </schedule-type>
+            </entry>
+            <entry name="illisible">
+              <schedule-type>
+                <non-recurring>
+                  <member>2025/01/10@08:00-2025/01/20@18:00</member>
+                  <member>bientôt</member>
+                </non-recurring>
+              </schedule-type>
+            </entry>
+          </schedule>
+          <rulebase>
+            <security>
+              <rules>
+                <entry name="moitie-basse">
+                  <from><member>trust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>demi-bas</member></source>
+                  <destination><member>any</member></destination>
+                  <source-user><member>any</member></source-user>
+                  <application><member>any</member></application>
+                  <service><member>web</member></service>
+                  <category><member>any</member></category>
+                  <action>allow</action>
+                  <log-end>yes</log-end>
+                  <description>Cas de test.</description>
+                </entry>
+                <entry name="moitie-haute">
+                  <from><member>trust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>demi-haut</member></source>
+                  <destination><member>any</member></destination>
+                  <source-user><member>any</member></source-user>
+                  <application><member>any</member></application>
+                  <service><member>web</member></service>
+                  <category><member>any</member></category>
+                  <action>allow</action>
+                  <log-end>yes</log-end>
+                  <description>Cas de test.</description>
+                </entry>
+                <entry name="reunion-redondante">
+                  <from><member>trust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>reseau</member></source>
+                  <destination><member>any</member></destination>
+                  <source-user><member>any</member></source-user>
+                  <application><member>any</member></application>
+                  <service><member>web</member></service>
+                  <category><member>any</member></category>
+                  <action>allow</action>
+                  <log-end>yes</log-end>
+                  <description>Cas de test.</description>
+                </entry>
+                <entry name="campagne-terminee">
+                  <from><member>trust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>reseau</member></source>
+                  <destination><member>any</member></destination>
+                  <source-user><member>any</member></source-user>
+                  <application><member>any</member></application>
+                  <service><member>ancien</member></service>
+                  <category><member>any</member></category>
+                  <action>allow</action>
+                  <log-end>yes</log-end>
+                  <description>Cas de test.</description>
+                  <schedule>campagne</schedule>
+                </entry>
+                <entry name="campagne-illisible">
+                  <from><member>trust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>reseau</member></source>
+                  <destination><member>any</member></destination>
+                  <source-user><member>any</member></source-user>
+                  <application><member>any</member></application>
+                  <service><member>ancien</member></service>
+                  <category><member>any</member></category>
+                  <action>allow</action>
+                  <log-end>yes</log-end>
+                  <description>Cas de test.</description>
+                  <schedule>illisible</schedule>
+                </entry>
+                <entry name="vers-nom">
+                  <from><member>trust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>site</member></source>
+                  <destination><member>any</member></destination>
+                  <source-user><member>any</member></source-user>
+                  <application><member>any</member></application>
+                  <service><member>doublon-web</member></service>
+                  <category><member>any</member></category>
+                  <action>allow</action>
+                  <log-end>yes</log-end>
+                  <description>Cas de test.</description>
+                </entry>
+              </rules>
+            </security>
+          </rulebase>
+        </entry>
+      </vsys>
+    </entry>
+  </devices>
+</config>

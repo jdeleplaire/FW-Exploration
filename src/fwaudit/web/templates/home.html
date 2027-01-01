@@ -16,7 +16,7 @@
     <h2><a href="/projects/{{ c.project.id }}">{{ c.project.name }}</a></h2>
     <dl class="facts">
       <dt>{{ _("home.technology") }}</dt><dd>{{ c.technology }}</dd>
-      <dt>{{ _("home.score") }}</dt><dd>{{ _("home.score.none") }}</dd>
+      <dt>{{ _("home.score") }}</dt><dd>{% if c.score is not none %}<strong>{{ c.score }}</strong> / 100{% else %}{{ _("home.score.none") }}{% endif %}</dd>
       <dt>{{ _("home.imports") }}</dt><dd>{{ c.imports }}{% if c.last_import %} <small>({{ _("home.last") }} {{ c.last_import.strftime("%Y-%m-%d") }})</small>{% endif %}</dd>
     </dl>
   </li>

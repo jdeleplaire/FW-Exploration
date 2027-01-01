@@ -1,6 +1,7 @@
 """Protections web transverses : en-têtes de sécurité, contrôle d'origine, jetons CSRF, cookies.
 
-* En-têtes : CSP **sans** ``script-src`` (aucun script exécutable, même injecté), HSTS,
+* En-têtes : CSP limitée aux fichiers de l'application (HTMX local ; ni script ni style en ligne,
+  ni ``eval``), HSTS,
   interdiction d'encadrement, pas de détection de type MIME, référent limité au site lui-même,
   pas de cache.
 * Requêtes modifiantes (POST) : l'en-tête ``Origin`` (ou à défaut ``Referer``), s'il est présent,
@@ -19,7 +20,8 @@ from starlette.responses import PlainTextResponse, Response
 from starlette.types import ASGIApp
 
 CSP = (
-    "default-src 'none'; style-src 'self'; img-src 'self' data:; form-action 'self'; "
+    "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; "
+    "img-src 'self' data:; form-action 'self'; "
     "frame-ancestors 'none'; base-uri 'none'"
 )
 SECURITY_HEADERS = {

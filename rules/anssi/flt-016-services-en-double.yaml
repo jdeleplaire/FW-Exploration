@@ -1,0 +1,20 @@
+id: ANSSI-FLT-016
+title: Objet de service en double
+description: >-
+  Un autre objet a exactement le même contenu. Les doublons rendent la politique plus difficile à lire
+  et une modification peut n'être faite que sur l'un des deux.
+referential: anssi
+reference:
+  document: "Recommandations et méthodologie pour le nettoyage d'une politique de filtrage réseau d'un pare-feu"
+  version: "DAT-NT-32/ANSSI/SDE/NP, v1.0 (2016-08-04)"
+  url: "https://messervices.cyber.gouv.fr/guides/recommandations-et-methodologie-pour-le-nettoyage-dune-politique-de-filtrage-reseau"
+  section: "R2 (§ 3.1.1)"
+reference_a_verifier: false
+severity: low
+condition:
+  subject: service_object
+  when: {fact: origin, in: [user, shared]}
+  match: {fact: duplicated, is: true}
+message: "L'objet de service « {name} » est identique à « {duplicate_of} »."
+remediation:
+  generic: Ne garder qu'un objet, et le citer partout où l'autre est utilisé.

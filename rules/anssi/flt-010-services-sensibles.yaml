@@ -13,19 +13,40 @@ reference_a_verifier: true
 severity: high
 condition:
   subject: security_rule
-  match:
+  when:
     all:
       - {fact: enabled, is: true}
       - {fact: action, eq: allow}
+  match:
+    all:
       - {fact: source_is_any, is: true}
-      - fact: services
-        overlaps:
-          - {protocol: tcp, ports: "445"}
-          - {protocol: tcp, ports: "135"}
-          - {protocol: tcp, ports: "139"}
-          - {protocol: udp, ports: "137-138"}
-          - {protocol: tcp, ports: "3389"}
-          - {protocol: tcp, ports: "23"}
+      - any:
+          - fact: applications
+            contains_any:
+              - ms-ds-smb
+              - ms-ds-smb-base
+              - ms-ds-smbv1
+              - ms-ds-smbv2
+              - ms-ds-smbv3
+              - ms-rdp
+              - msrpc
+              - msrpc-base
+              - netbios-dg
+              - netbios-ns
+              - netbios-ss
+              - telnet
+          - all:
+              - {fact: application_is_any, is: true}
+              - any:
+                  - {fact: application_default, is: true}
+                  - fact: services
+                    overlaps:
+                      - {protocol: tcp, ports: "445"}
+                      - {protocol: tcp, ports: "135"}
+                      - {protocol: tcp, ports: "139"}
+                      - {protocol: udp, ports: "137-138"}
+                      - {protocol: tcp, ports: "3389"}
+                      - {protocol: tcp, ports: "23"}
 message: "La règle « {name} » expose des services sensibles à toute source."
 remediation:
   generic: >-
@@ -33,5 +54,4 @@ remediation:
     ou les interdire.
 false_positives:
   - >-
-    Règles dont les services ne sont qu'approchés (ex. « application-default ») : non évaluées,
-    donc jamais signalées ici.
+    Une règle limitée à des applications nommées est jugée sur ces applications, non sur ses ports.

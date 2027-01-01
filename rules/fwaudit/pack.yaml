@@ -1,0 +1,9 @@
+# Contrôles propres à l'outil, qu'aucun document du catalogue (docs/referentiels) ne couvre.
+# Tous portent reference_a_verifier: true.
+id: fwaudit
+title: Contrôles de l'outil sans référentiel
+version: 1.0.0
+referential: fwaudit
+nir: [1]
+description: >-
+  Contrôles usuels dont la source reste à trouver. Ils ne se réclament d'aucun référentiel.

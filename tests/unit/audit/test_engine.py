@@ -7,10 +7,17 @@ from typing import Any
 import pytest
 
 from fwaudit.audit import engine
-from fwaudit.audit.engine import ENGINE_VERSION, MAX_MESSAGE, applies_to, evaluate, render_message
+from fwaudit.audit.engine import (
+    ENGINE_VERSION,
+    MAX_MESSAGE,
+    applies_to,
+    evaluate,
+    render_message,
+    status_of,
+)
 from fwaudit.audit.facts import SubjectView
 from fwaudit.audit.loader import RulePack, load_pack
-from fwaudit.audit.result import AuditResult
+from fwaudit.audit.result import AuditResult, Status
 from fwaudit.audit.rules import AuditRule, Severity, Subject
 from fwaudit.model.document import NirDocument
 
@@ -55,8 +62,8 @@ def test_rules_for_other_vendors_are_not_applicable(
     rule = pack.rules[0].model_copy(update={"vendors": ("autre",)})
     result = evaluate(audit_cases, [dataclasses.replace(pack, rules=(rule,))], now=NOW)
     assert result.findings == ()
-    assert result.outcomes[0].applicable is False
-    assert result.outcomes[0].findings == 0
+    assert result.controls[0].status is Status.NOT_APPLICABLE
+    assert result.controls[0].examined == 0
 
 
 def test_evaluation_errors_are_captured(
@@ -68,7 +75,8 @@ def test_evaluation_errors_are_captured(
     pack = pack_of(tmp_path, rule_data())
     monkeypatch.setattr(engine, "matches", explode)
     result = evaluate(audit_cases, [pack], now=NOW)
-    assert result.outcomes[0].error == "ValueError : boum"
+    assert result.controls[0].error == "ValueError : boum"
+    assert result.controls[0].status is Status.UNDETERMINED
     assert result.findings == ()
 
 
@@ -98,7 +106,9 @@ def test_evaluate_builds_a_complete_result(tmp_path: Path, audit_cases: NirDocum
     ]
     finding = result.findings[0]
     assert finding.message == "tout-ouvert : tout est ouvert"
-    assert finding.remediation == "Corriger sur PAN-OS."
+    assert [(e.label, e.value) for e in finding.evidence] == [("Toute application", "oui")]
+    assert finding.source is not None and finding.source.file == "audit_cases.xml"
+    assert result.controls[0].remediation == "Corriger sur PAN-OS."
     assert finding.severity is Severity.CRITICAL
     assert result.summary() == {"critical": 1, "high": 0, "medium": 1, "low": 0, "info": 0}
     assert list(result.summary()) == ["critical", "high", "medium", "low", "info"]
@@ -110,3 +120,39 @@ def test_result_round_trips_through_json(packs: list[RulePack], audit_cases: Nir
     result = evaluate(audit_cases, packs, now=NOW)
     assert result.notes == ("paloalto.panos : faits non analysés (aaa_count, syslog_count)",)
     assert AuditResult.model_validate_json(result.model_dump_json()) == result
+
+
+@pytest.mark.parametrize(
+    ("facts", "expected"),
+    [
+        ({"enabled": False, "expired": True}, Status.NOT_APPLICABLE),
+        ({"enabled": False, "expired": None}, Status.NOT_APPLICABLE),
+        ({"enabled": True, "expired": True}, Status.NON_COMPLIANT),
+        ({"enabled": True, "expired": False}, Status.COMPLIANT),
+        ({"enabled": True, "expired": None}, Status.UNDETERMINED),
+        ({"enabled": None, "expired": True}, Status.UNDETERMINED),
+        ({"enabled": None, "expired": False}, Status.COMPLIANT),
+    ],
+)
+def test_four_statuses(facts: dict[str, Any], expected: Status) -> None:
+    condition = {
+        "subject": "security_rule",
+        "when": {"fact": "enabled", "is": True},
+        "match": {"fact": "expired", "is": True},
+    }
+    rule = AuditRule.model_validate(rule_data(condition=condition))
+    assert status_of(rule.condition, subject(**facts)) is expected
+
+
+def test_an_undetermined_finding_claims_nothing(tmp_path: Path, audit_cases: NirDocument) -> None:
+    rule = rule_data(
+        message="aucun serveur",
+        condition={"subject": "admin_access", "match": {"fact": "syslog_count", "eq": 0}},
+    )
+    result = evaluate(audit_cases, [pack_of(tmp_path, rule)], now=NOW)
+    (finding,) = result.findings
+    assert finding.status is Status.UNDETERMINED
+    assert finding.message == "À vérifier : Règle de test — « administration »"
+    assert finding.evidence[0].value == "indéterminé"
+    assert result.summary()["medium"] == 0  # la synthèse ne compte que les non-conformités
+    assert result.controls[0].status is Status.UNDETERMINED

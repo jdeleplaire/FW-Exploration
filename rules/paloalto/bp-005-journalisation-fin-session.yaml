@@ -14,11 +14,11 @@ severity: low
 vendors: [paloalto]
 condition:
   subject: security_rule
-  match:
+  when:
     all:
       - {fact: enabled, is: true}
       - {fact: action, eq: allow}
-      - {fact: log_at_end, is: false}
+  match: {fact: log_at_end, is: false}
 message: "La règle « {name} » ne journalise pas les sessions à leur fin."
 remediation:
   generic: Activer la journalisation en fin de session.

@@ -13,6 +13,7 @@ reference_a_verifier: false
 severity: low
 condition:
   subject: admin_access
+  when: {fact: global_settings, is: true}
   match: {fact: aaa_count, eq: 0}
 message: "Aucun serveur d'authentification centralisée n'est configuré ({context})."
 remediation:

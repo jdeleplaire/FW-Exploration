@@ -62,11 +62,21 @@ MATRIX: dict[tuple[str, str], tuple[int, int, int, int]] = {
     ("GET", "/projects/{project_id}"): VIEW,
     ("POST", "/imports"): WRITE,
     ("GET", "/imports/{import_id}"): VIEW,
+    # 400 : import refusé, sans modèle neutre ; les accès à un import analysé sont testés à part.
+    ("GET", "/imports/{import_id}/security"): (400, 400, 400, 404),
+    ("GET", "/imports/{import_id}/system"): (400, 400, 400, 404),
+    ("GET", "/imports/{import_id}/elements/{element_id}"): (400, 400, 400, 404),
+    ("POST", "/imports/{import_id}/filters"): (400, 400, 400, 404),
+    ("POST", "/imports/{import_id}/filters/{filter_id}/delete"): (400, 400, 400, 404),
     ("GET", "/imports/{import_id}/nir"): WRITE,
     ("GET", "/imports/{import_id}/export"): WRITE,
     ("POST", "/imports/{import_id}/delete"): DELETE,
+    ("GET", "/imports/{import_id}/analysis"): VIEW,
     ("POST", "/imports/{import_id}/audits"): WRITE,
     ("GET", "/audits/{audit_id}"): VIEW,
+    # Analyse en échec : le constat n'existe pas, mais le rôle est vérifié avant.
+    ("GET", "/audits/{audit_id}/findings/{finding_id}"): (404, 404, 404, 404),
+    ("POST", "/audits/{audit_id}/findings/{finding_id}"): (404, 404, 403, 404),
     ("GET", "/audits/{audit_id}/report"): (400, 400, 400, 404),
     ("POST", "/api/v1/imports"): WRITE,
     ("GET", "/api/v1/imports/{import_id}"): VIEW,
@@ -85,6 +95,8 @@ BODIES: dict[str, dict[str, str]] = {
     "/admin/users/{user_id}/reset-password": {"temporary_password": "court"},
     "/account/password": {"current": "x", "new": "y", "confirm": "y"},
     "/imports/{import_id}/audits": {"packs": "inconnu"},
+    "/audits/{audit_id}/findings/{finding_id}": {"status": "todo"},
+    "/imports/{import_id}/filters": {"view": "rules", "name": "x", "query": "q=x"},
 }
 
 
@@ -157,7 +169,9 @@ def _call(
     client: TestClient, route: tuple[str, str], ids: dict[str, int], csrf: str, *, send_csrf: bool
 ) -> int:
     method, template = route
-    path = template.format(**ids, action="inconnue")
+    path = template.format(
+        **ids, action="inconnue", element_id="rule-" + "0" * 24, filter_id=1, finding_id=1
+    )
     data = {k: v.format(**ids) for k, v in BODIES.get(template, {}).items()}
     headers: dict[str, str] = {}
     options: dict[str, object] = {}

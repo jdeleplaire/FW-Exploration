@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ _("app.name") }}{% endblock %} — {{ _("app.name") }}</title>
   <link rel="stylesheet" href="/static/app.css">
+  {% block head %}{% endblock %}
 </head>
 <body>
   <header class="topbar">
@@ -27,7 +28,7 @@
     </form>
     {% endif %}
   </header>
-  <main>
+  <main{% block main_attributes %}{% endblock %}>
     {% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}
     {% if notice %}<p class="alert notice" role="status">{{ notice }}</p>{% endif %}
     {% block content %}{% endblock %}

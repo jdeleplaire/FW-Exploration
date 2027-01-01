@@ -60,7 +60,8 @@ def test_security_headers_on_every_response(client: TestClient) -> None:
     for path in ("/login", "/api/v1/health", "/static/app.css", "/inexistant"):
         headers = client.get(path).headers
         assert headers["content-security-policy"] == CSP
-        assert "script-src" not in headers["content-security-policy"]
+        assert "script-src 'self';" in headers["content-security-policy"]
+        assert "unsafe" not in headers["content-security-policy"]
         assert headers["x-frame-options"] == "DENY"
         assert headers["x-content-type-options"] == "nosniff"
         assert headers["strict-transport-security"].startswith("max-age=")

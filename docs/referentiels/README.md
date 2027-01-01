@@ -51,6 +51,8 @@ aucune copie dans le dépôt.
 | ANSSI-FLT-004 (autorisation non journalisée) | R2 de PA-012 vise les équipements, pas chaque règle |
 | ANSSI-FLT-009 (règle masquée) | R4 et R15 de DAT-NT-32 visent les règles redondantes, pas les actions contraires |
 | ANSSI-FLT-010 (services sensibles) | R4 de DAT-NT-006 demande des sources précises, sans liste de services |
+| ANSSI-FLT-014 (jamais utilisée) | R8 de DAT-NT-32 s'appuie sur les journaux, pas sur les compteurs |
+| FWA-VPN-001 (chiffrement VPN faible) | aucun document du catalogue ne couvre IPsec |
 
 ## Règles de mise à jour
 

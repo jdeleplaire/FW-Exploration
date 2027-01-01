@@ -14,11 +14,11 @@ severity: medium
 vendors: [paloalto]
 condition:
   subject: security_rule
-  match:
+  when:
     all:
       - {fact: enabled, is: true}
       - {fact: action, eq: allow}
-      - {fact: application_is_any, is: true}
+  match: {fact: application_is_any, is: true}
 message: "La règle « {name} » autorise toute application."
 remediation:
   generic: Restreindre la règle aux applications nécessaires.

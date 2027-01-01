@@ -8,6 +8,8 @@ signalé « introuvable ». L'évaluation elle-même a lieu dans le worker (tâc
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -17,18 +19,26 @@ from sqlalchemy.orm import Session
 from fwaudit.audit.loader import PackError, load_packs
 from fwaudit.audit.result import AuditResult
 from fwaudit.audit.rules import PackManifest
+from fwaudit.audit_runs.findings import (
+    FindingStore,
+    TrackedFinding,
+    Tracking,
+    excepted,
+    load,
+)
 from fwaudit.auth.rbac import Permission
 from fwaudit.auth.service import AuthContext
 from fwaudit.core.clock import Clock
 from fwaudit.core.errors import NotFoundError, ValidationError
 from fwaudit.db import audit_log, jobs
-from fwaudit.db.models import AuditRunRow, ConfigImportRow
+from fwaudit.db.models import AuditRunRow, ConfigImportRow, FindingTrackingRow
 from fwaudit.reports.formats import ReportFile, ReportFormat, render_report
 from fwaudit.reports.view import ReportInfo
 
 AUDIT_JOB = "audit.run"
 REPORT_TITLE = "Rapport d'audit"
 MAX_RUNS_LISTED = 50
+OUTDATED = "Analyse faite par une version antérieure de l'application : relancer l'analyse."
 
 
 def available_packs(rules_dir: Path) -> list[PackManifest]:
@@ -38,6 +48,36 @@ def available_packs(rules_dir: Path) -> list[PackManifest]:
         PackError: répertoire absent ou pack invalide (erreur d'installation).
     """
     return [pack.manifest for pack in load_packs(rules_dir)]
+
+
+@dataclass(frozen=True, slots=True)
+class TrackingEntry:
+    """Suivi saisi pour un constat.
+
+    Attributes:
+        status: suivi.
+        comment: commentaire libre.
+        justification: raison d'une exception.
+        until: dernier jour de validité d'une exception.
+    """
+
+    status: Tracking
+    comment: str = ""
+    justification: str = ""
+    until: date | None = None
+
+    def check(self, today: date) -> None:
+        """Vérifie qu'une exception est justifiée et bornée dans le temps.
+
+        Raises:
+            ValidationError: justification absente, ou date absente ou passée.
+        """
+        if self.status is not Tracking.EXCEPTION:
+            return
+        if not self.justification.strip():
+            raise ValidationError("Une exception exige une justification.")
+        if self.until is None or self.until <= today:
+            raise ValidationError("Une exception exige une date de fin à venir.")
 
 
 class AuditRunService:
@@ -134,16 +174,94 @@ class AuditRunService:
         self._import(row.import_id, permission)
         return row
 
-    @staticmethod
-    def result(row: AuditRunRow) -> AuditResult:
-        """Résultat revalidé d'un audit terminé.
+    def result(self, row: AuditRunRow) -> AuditResult:
+        """Résultat revalidé d'un audit terminé, constats compris.
 
         Raises:
-            ValidationError: l'audit n'a pas (encore) produit de résultat.
+            ValidationError: pas (encore) de résultat, ou résultat d'une version antérieure.
         """
+        return AuditResult.model_validate(load(self._db, self._complete(row)))
+
+    def overview(self, row: AuditRunRow) -> AuditResult:
+        """Résultat sans ses constats, lus page par page avec :meth:`findings`.
+
+        Raises:
+            ValidationError: pas (encore) de résultat, ou résultat d'une version antérieure.
+        """
+        return AuditResult.model_validate({**(self._complete(row).result or {}), "findings": []})
+
+    @staticmethod
+    def outdated(row: AuditRunRow) -> bool:
+        """Vrai pour une analyse faite par une version antérieure du moteur, à relancer."""
+        return row.status == "succeeded" and row.controls is None
+
+    def _complete(self, row: AuditRunRow) -> AuditRunRow:
+        if self.outdated(row):
+            raise ValidationError(OUTDATED)
         if row.status != "succeeded" or row.result is None:
             raise ValidationError("Aucun résultat disponible pour cet audit.")
-        return AuditResult.model_validate(row.result)
+        return row
+
+    # --- Constats et suivi ------------------------------------------------------------------
+
+    def findings(self, row: AuditRunRow) -> FindingStore:
+        """Constats d'une analyse obtenue par :meth:`get`."""
+        return FindingStore(self._db, row, self._clock.now().date())
+
+    def exceptions(self, row: AuditRunRow) -> dict[str, int]:
+        """Constats couverts par une exception valide, par contrôle."""
+        found = excepted(self._db, [row.id], self._clock.now().date())
+        return {rule: count for (_run, rule), count in found.items()}
+
+    def finding(self, audit_id: int, finding_id: int) -> tuple[AuditRunRow, TrackedFinding]:
+        """Constat d'une analyse visible.
+
+        Raises:
+            NotFoundError: analyse ou constat invisible.
+        """
+        row = self.get(audit_id)
+        found = self.findings(row).get(finding_id)
+        if found is None:
+            raise NotFoundError(f"finding:{finding_id}")
+        return row, found
+
+    def track(self, audit_id: int, finding_id: int, entry: TrackingEntry) -> None:
+        """Enregistre le suivi d'un constat.
+
+        Raises:
+            NotFoundError: analyse ou constat invisible.
+            PermissionDeniedError: suivi non autorisé sur ce projet.
+            ValidationError: exception sans justification ou sans date de fin à venir.
+        """
+        run = self.get(audit_id, Permission.AUDIT_RUN)
+        _run, found = self.finding(audit_id, finding_id)
+        entry.check(self._clock.now().date())
+        target = found.entry
+        if target is None:
+            target = FindingTrackingRow(
+                project_id=run.config_import.project_id,
+                rule_id=found.row.rule_id,
+                element_id=found.row.element_id,
+            )
+            self._db.add(target)
+        target.status = entry.status.value
+        target.comment = entry.comment.strip()
+        target.justification = entry.justification.strip()
+        target.exception_until = entry.until if entry.status is Tracking.EXCEPTION else None
+        target.updated_by = self._ctx.user_id
+        target.updated_at = self._clock.now()
+        self._db.flush()
+        # Ni commentaire ni justification au journal : texte libre, consultable sur le constat.
+        self._audit(
+            "audit.finding.tracked",
+            run,
+            {
+                "rule": target.rule_id,
+                "element": target.element_id,
+                "status": target.status,
+                "until": target.exception_until.isoformat() if target.exception_until else None,
+            },
+        )
 
     def report(self, audit_id: int, report_format: ReportFormat) -> ReportFile:
         """Rapport d'un audit au format demandé (export journalisé).

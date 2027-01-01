@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% from "explore/_items.html" import show %}
+{% block title %}{{ _("view." ~ view.key) }} — {{ row.project.name }}{% endblock %}
+{% block head %}
+  <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"selfRequestsOnly":true,"historyCacheSize":0}'>
+  <script src="/static/htmx.min.js" defer></script>
+{% endblock %}
+{% block main_attributes %} class="wide"{% endblock %}
+{% block content %}
+<h1>{{ row.project.name }}</h1>
+<p>{{ _("explore.configuration") }} n° {{ row.id }} — {{ row.filename }} · <a href="/projects/{{ row.project_id }}">{{ _("explore.change") }}</a></p>
+{% include "explore/_tabs.html" %}
+{% if not indexed %}<p class="alert warning" role="status">{{ _("explore.not_indexed") }}</p>{% endif %}
+<nav id="vues" class="views" aria-label="{{ _("explore.views") }}">
+  {% for v in views %}
+  <a href="{{ url(v, {"q": criteria.search} if criteria.search else none) }}"{% if v.key == view.key %} aria-current="page"{% endif %}>{{ _("view." ~ v.key) }} <small>({{ counts.get(v.key, 0) }})</small></a>
+  {% endfor %}
+</nav>
+<form method="get" action="/imports/{{ row.id }}/{{ view.tab.value }}"
+      hx-get="/imports/{{ row.id }}/{{ view.tab.value }}" hx-trigger="input delay:400ms, submit"
+      hx-target="#lignes" hx-select="#lignes" hx-swap="outerHTML"
+      hx-select-oob="#vues,#sommaire,#pagination,#enregistrement" hx-push-url="true" hx-sync="this:replace">
+  <input type="hidden" name="view" value="{{ view.key }}">
+  <div class="row" role="search">
+    <label for="q">{{ _("explore.search") }}</label>
+    <input id="q" name="q" type="search" maxlength="200" value="{{ criteria.search }}" aria-describedby="aide-q">
+    <button type="submit">{{ _("explore.apply") }}</button>
+    <a href="{{ url(view) }}">{{ _("explore.reset") }}</a>
+  </div>
+  <p id="aide-q"><small>{{ _("explore.search.help") }}</small></p>
+  <p id="sommaire" role="status">{{ page.total }} {{ _("explore.results") }} · {{ _("explore.page") }} {{ page.page }} / {{ page.pages }}</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="{{ _("view." ~ view.key) }}">
+  <table class="dense">
+    <thead>
+      <tr>{% if view.ordered %}<th scope="col" class="rank">{{ _("explore.position") }}</th>{% endif %}{% for c in view.columns %}<th scope="col">{{ _("field." ~ c.key) }}</th>{% endfor %}</tr>
+      <tr class="filters">
+        {% if view.ordered %}<td class="rank"></td>{% endif %}
+        {% for c in view.columns %}
+        {% set value = criteria.filters.get(c.key, "") %}
+        {% set label = _("explore.filter") ~ " " ~ _("field." ~ c.key) %}
+        <td>
+          {% if c.kind.value in ("choice", "flag", "context") %}
+          <select name="f_{{ c.key }}" aria-label="{{ label }}">
+            <option value="">{{ _("explore.all") }}</option>
+            {% if c.kind.value == "flag" %}
+            <option value="yes"{% if value == "yes" %} selected{% endif %}>{{ present.word("enabled", "True") }}</option>
+            <option value="no"{% if value == "no" %} selected{% endif %}>{{ present.word("enabled", "False") }}</option>
+            {% else %}
+            {% for choice in (contexts if c.kind.value == "context" else c.choices) %}
+            <option value="{{ choice }}"{% if value == choice %} selected{% endif %}>{{ present.word(c.key, choice) }}</option>
+            {% endfor %}
+            {% endif %}
+          </select>
+          {% elif c.kind.value != "none" %}
+          <input name="f_{{ c.key }}" type="search" maxlength="200" value="{{ value }}" aria-label="{{ label }}">
+          {% endif %}
+        </td>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody id="lignes">
+      {% for line in rows %}
+      <tr{% if line.row.enabled is false %} class="disabled"{% endif %}>
+        {% if view.ordered %}<td class="rank">{{ line.position }}</td>{% endif %}
+        {% for cell in line.cells %}
+        {% if loop.first %}
+        <th scope="row"><a href="/imports/{{ row.id }}/elements/{{ line.row.element_id }}">{{ line.row.name }}</a>{% for remark in line.remarks %}<br><small class="remark">⚠ {{ remark }}</small>{% endfor %}</th>
+        {% else %}
+        <td>{{ show(cell, row.id, present.CELL_MAX) }}</td>
+        {% endif %}
+        {% endfor %}
+      </tr>
+      {% else %}
+      <tr><td colspan="{{ view.columns|length + 1 }}">{{ _("explore.empty") }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</form>
+<nav id="pagination" class="pager" aria-label="Pagination">
+  {% if page.page > 1 %}<a href="{{ url(view, criteria.params(page.page - 1)) }}">{{ _("pager.previous") }}</a>{% endif %}
+  {% if page.page < page.pages %}<a href="{{ url(view, criteria.params(page.page + 1)) }}">{{ _("pager.next") }}</a>{% endif %}
+</nav>
+<section class="card">
+  <h2>{{ _("explore.saved") }}</h2>
+  {% if saved %}
+  <ul class="saved">
+    {% for item in saved %}
+    <li>
+      <a href="{{ url(view, item.params) }}">{{ item.name }}</a>
+      <form method="post" action="/imports/{{ row.id }}/filters/{{ item.id }}/delete" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" aria-label="{{ _("explore.saved.delete") }} : {{ item.name }}">{{ _("explore.saved.delete") }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p>{{ _("explore.saved.none") }}</p>{% endif %}
+  <div id="enregistrement">
+    {% if query %}
+    <form method="post" action="/imports/{{ row.id }}/filters" class="row">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="view" value="{{ view.key }}">
+      <input type="hidden" name="query" value="{{ query }}">
+      <label for="nom-filtre">{{ _("explore.saved.name") }}</label>
+      <input id="nom-filtre" name="name" required maxlength="80">
+      <button type="submit">{{ _("explore.saved.save") }}</button>
+    </form>
+    {% endif %}
+  </div>
+  <p><small>{{ _("explore.saved.help") }}</small></p>
+</section>
+{% endblock %}

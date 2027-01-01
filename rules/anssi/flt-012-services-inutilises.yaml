@@ -12,10 +12,8 @@ reference_a_verifier: false
 severity: low
 condition:
   subject: service_object
-  match:
-    all:
-      - {fact: referenced, is: false}
-      - {fact: origin, in: [user, shared]}
+  when: {fact: origin, in: [user, shared]}
+  match: {fact: referenced, is: false}
 message: "L'objet de service « {name} » n'est pas utilisé."
 remediation:
   generic: Supprimer l'objet s'il n'a plus d'usage.

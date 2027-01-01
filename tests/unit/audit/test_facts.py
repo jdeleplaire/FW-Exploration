@@ -4,15 +4,11 @@ from datetime import timedelta
 
 import pytest
 
-from fwaudit.audit import facts as module
-from fwaudit.audit.facts import (
-    CATALOG,
-    MAX_SHADOW_RULES,
-    SubjectCollector,
-    SubjectView,
-    referenced_ids,
-)
+from fwaudit.audit import shadowing as module
+from fwaudit.audit.catalog import CATALOG
+from fwaudit.audit.facts import SubjectCollector, SubjectView
 from fwaudit.audit.rules import Subject
+from fwaudit.audit.usage import referenced_ids
 from fwaudit.model.document import NirDocument
 from fwaudit.model.policy import Action
 
@@ -34,7 +30,7 @@ def test_every_subject_exposes_its_catalog(multi: NirDocument) -> None:
     collector = SubjectCollector(multi)
     for kind, catalog in CATALOG.items():
         subjects = collector.subjects(kind)
-        assert subjects, kind
+        assert subjects or kind is Subject.CRYPTO_PROFILE, kind
         for subject in subjects:
             assert set(subject.facts) == set(catalog), (kind, subject.name)
     assert collector.subjects(Subject.RULEBASE) is collector.subjects(Subject.RULEBASE)
@@ -46,12 +42,13 @@ def test_rule_facts(audit_cases: NirDocument) -> None:
     assert everything["source_is_any"] and everything["destination_is_any"]
     assert everything["service_is_any"] and everything["application_is_any"]
     assert everything["logged"] is False and everything["has_comment"] is False
+    assert everything["applications"] == ("any",)
     assert everything["position"] == 5 and everything["rulebase"] == "security"
     smb = view(collector, Subject.SECURITY_RULE, "smb-entrant").facts
     assert smb["service_is_any"] is False and smb["has_profiles"] is True
-    approximated = view(collector, Subject.SECURITY_RULE, "regle-masquee").facts
-    assert approximated["service_approximated"] is True
-    assert approximated["services"] is None and approximated["service_is_any"] is None
+    by_default = view(collector, Subject.SECURITY_RULE, "regle-masquee").facts
+    assert by_default["application_default"] is True
+    assert by_default["services"] is None and by_default["service_is_any"] is False
 
 
 def test_shadowing(audit_cases: NirDocument) -> None:
@@ -66,10 +63,10 @@ def test_shadowing(audit_cases: NirDocument) -> None:
     assert disabled["shadowed"] is None
 
 
-def test_negated_and_scheduled_rules_are_never_claimed_as_shadowed(multi: NirDocument) -> None:
+def test_rules_of_the_fixture_are_not_shadowed(multi: NirDocument) -> None:
     collector = SubjectCollector(multi)
     for subject in collector.subjects(Subject.SECURITY_RULE):
-        if subject.name != "rejet-final" and subject.facts["enabled"]:
+        if subject.facts["enabled"]:
             assert subject.facts["shadowed"] is False, subject.name
     scheduled = view(collector, Subject.SECURITY_RULE, "admin-interne").facts
     assert scheduled["has_schedule"] is True and scheduled["expired"] is False
@@ -89,7 +86,7 @@ def test_redundant_rule(multi: NirDocument) -> None:
     facts = view(collector, Subject.SECURITY_RULE, "admin-copie").facts
     assert facts["shadowed"] is True and facts["redundant"] is True
     assert facts["shadowed_by"] == "admin-interne"
-    # Services approchés (application-default) : le masquage n'est jamais conclu.
+    # Ports par défaut des mêmes applications des deux côtés : la copie est bien masquée.
     web = rulebase.rules[0]
     copy = web.model_copy(update={"id": web.id + "-copie", "name": "web-copie"})
     rules = (web, copy, *rulebase.rules[1:])
@@ -97,19 +94,16 @@ def test_redundant_rule(multi: NirDocument) -> None:
         multi, "vsys1", rulebases=(rulebase.model_copy(update={"rules": rules}),)
     )
     facts = view(SubjectCollector(document), Subject.SECURITY_RULE, "web-copie").facts
-    assert facts["shadowed"] is False
+    assert facts["shadowed"] is True
 
 
 def test_shadow_analysis_is_skipped_on_huge_rulebases(
     audit_cases: NirDocument, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(module, "MAX_SHADOW_RULES", 2)
+    monkeypatch.setattr(module, "MAX_RULES", 2)
     collector = SubjectCollector(audit_cases)
     assert all(s.facts["shadowed"] is None for s in collector.subjects(Subject.SECURITY_RULE))
-    assert collector.notes == [
-        "vsys1/security : plus de 2 règles, analyse de masquage non effectuée"
-    ]
-    assert MAX_SHADOW_RULES == 3000
+    assert len(collector.notes) == 1 and "analyse de masquage non effectuée" in collector.notes[0]
 
 
 def test_expired_schedule(multi: NirDocument) -> None:
@@ -120,6 +114,13 @@ def test_expired_schedule(multi: NirDocument) -> None:
     document = replace_context(multi, "vsys1", schedules=schedules)
     facts = view(SubjectCollector(document), Subject.SECURITY_RULE, "admin-interne").facts
     assert facts["expired"] is True
+    # Le fuseau de l'équipement est inconnu : à quelques heures près, le doute demeure.
+    close = tuple(
+        s.model_copy(update={"end": IMPORTED_AT - timedelta(hours=2)}) for s in context.schedules
+    )
+    document = replace_context(multi, "vsys1", schedules=close)
+    facts = view(SubjectCollector(document), Subject.SECURITY_RULE, "admin-interne").facts
+    assert facts["expired"] is None
     future = tuple(
         s.model_copy(update={"end": IMPORTED_AT + timedelta(days=1)}) for s in context.schedules
     )
@@ -145,11 +146,13 @@ def test_rulebase_facts(multi: NirDocument, audit_cases: NirDocument) -> None:
 
 def test_object_usage(multi: NirDocument) -> None:
     collector = SubjectCollector(multi)
-    used = {s.name for s in collector.subjects(Subject.ADDRESS_OBJECT) if s.facts["referenced"]}
+    used = {
+        s.name for s in collector.subjects(Subject.ADDRESS_OBJECT) if s.facts["referenced"] is True
+    }
     # Directement, via un groupe imbriqué, via le NAT, ou objet partagé utilisé ailleurs.
     assert {"srv-web", "plage-clients", "grp-imbrique", "net-doc-3", "dns-public"} <= used
     unused = {
-        s.name for s in collector.subjects(Subject.ADDRESS_OBJECT) if not s.facts["referenced"]
+        s.name for s in collector.subjects(Subject.ADDRESS_OBJECT) if s.facts["referenced"] is False
     }
     assert {"lan-mal-ecrit", "impairs"} <= unused
     group = view(collector, Subject.ADDRESS_OBJECT, "grp-web").facts

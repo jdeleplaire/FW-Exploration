@@ -13,6 +13,7 @@ reference_a_verifier: false
 severity: medium
 condition:
   subject: admin_access
+  when: {fact: global_settings, is: true}
   match: {fact: ntp_count, eq: 0}
 message: "Aucun serveur NTP n'est configuré ({context})."
 remediation:

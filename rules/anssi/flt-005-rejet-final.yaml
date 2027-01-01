@@ -13,6 +13,7 @@ reference_a_verifier: false
 severity: medium
 condition:
   subject: rulebase
+  when: {fact: is_last, is: true}
   match: {fact: final_deny_logged, is: false}
 message: "La base de règles « {name} » ({context}) n'a pas de rejet final journalisé."
 remediation:

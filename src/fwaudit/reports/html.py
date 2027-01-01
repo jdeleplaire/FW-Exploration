@@ -15,6 +15,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoes
 from fwaudit.audit.result import AuditResult
 from fwaudit.reports.view import (
     SEVERITY_LABELS,
+    STATUS_LABELS,
     TO_VERIFY,
     ReportInfo,
     build_view,
@@ -36,6 +37,7 @@ def _environment() -> Environment:
     )
     env.globals.update(
         severity_label=SEVERITY_LABELS.__getitem__,
+        status_label=STATUS_LABELS.__getitem__,
         reference_text=reference_text,
         location=location,
         timestamp=timestamp,

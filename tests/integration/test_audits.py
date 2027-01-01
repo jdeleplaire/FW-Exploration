@@ -87,8 +87,9 @@ def test_audit_pipeline_end_to_end(world: World) -> None:
     assert row.status == "queued"
     assert row.packs == {
         "requested": {
-            "anssi": "1.1.0",
-            "paloalto": "1.1.0",
+            "anssi": "2.0.0",
+            "fwaudit": "1.0.0",
+            "paloalto": "2.0.0",
         }
     }
     job = db.get(JobRow, row.job_id)
@@ -131,7 +132,7 @@ def test_audit_requests_are_validated(world: World) -> None:
     with pytest.raises(ValidationError, match="Aucun pack"):
         svc.create(config_import.id, [])
     only = svc.create(config_import.id, ["paloalto", "paloalto"])
-    assert only.packs == {"requested": {"paloalto": "1.1.0"}}
+    assert only.packs == {"requested": {"paloalto": "2.0.0"}}
 
     imports = ImportService(world.db, world.clock, auditor)
     pending = imports.create(world.projects["a"].id, "x.xml", AUDIT_CASES, world.box)
@@ -218,11 +219,13 @@ def test_web_audit_flow(client: TestClient, world: World) -> None:
     files = {"file": ("audit_cases.xml", AUDIT_CASES, "application/xml")}
     form = {"project_id": str(world.projects["a"].id), "csrf_token": csrf}
     location = client.post("/imports", data=form, files=files).headers["location"]
-    assert "Lancer l&#39;audit" not in client.get(location).text  # pas encore analysé
+    tab = f"{location}/analysis"
+    assert "Lancer l&#39;analyse" not in client.get(tab).text  # fichier pas encore lu
     _work(world.settings)
-    page = client.get(location).text
-    assert "Lancer l&#39;audit" in page and 'value="anssi"' in page
-    assert "Aucun audit pour cet import." in page
+    assert f'href="{tab}"' in client.get(location).text
+    page = client.get(tab).text
+    assert "Lancer l&#39;analyse" in page and 'value="anssi"' in page
+    assert "n&#39;a pas encore été analysée" in page
 
     url = f"{location}/audits"
     assert client.post(url, data={"packs": ["anssi"], "csrf_token": "x"}).status_code == 403
@@ -231,15 +234,15 @@ def test_web_audit_flow(client: TestClient, world: World) -> None:
     launched = client.post(url, data={"packs": ["anssi", "paloalto"], "csrf_token": csrf})
     assert launched.status_code == 303
     audit_location = launched.headers["location"]
-    assert "Audit en attente" in client.get(audit_location).text
+    assert "Analyse en attente" in client.get(audit_location).text
 
     _work(world.settings)
     text = client.get(audit_location).text
-    assert "<script" not in text.lower()
-    assert "Constats (20)" in text and "ANSSI-FLT-001" in text
-    assert "Références à vérifier" in text and "faits non analysés" in text
+    assert text.lower().count("<script") == 1 and '<script src="/static/htmx.min.js"' in text
+    assert "Constats : 22 " in text and "ANSSI-FLT-001" in text
+    assert "référence à vérifier" in text and "faits non analysés" in text
     assert f'href="{audit_location}/report?format=pdf"' in text
-    assert "terminé" in client.get(location).text
+    assert "ANSSI-FLT-001" in client.get(tab).text
 
     report = f"{audit_location}/report"
     pdf = client.get(report, params={"format": "pdf"})
@@ -266,6 +269,7 @@ def test_api_audits(client: TestClient, world: World) -> None:
     packs = client.get("/api/v1/audit-packs").json()
     assert [p["id"] for p in packs] == [
         "anssi",
+        "fwaudit",
         "paloalto",
     ]
     url = f"/api/v1/imports/{import_id}/audits"
@@ -274,7 +278,7 @@ def test_api_audits(client: TestClient, world: World) -> None:
     launched = client.post(url, json={"packs": ["paloalto"]}, headers=headers)
     assert launched.status_code == 202
     body = launched.json()
-    assert body["status"] == "queued" and body["packs"] == {"paloalto": "1.1.0"}
+    assert body["status"] == "queued" and body["packs"] == {"paloalto": "2.0.0"}
     assert client.get(f"/api/v1/audits/{body['id']}").json()["result"] is None
 
     _work(world.settings)

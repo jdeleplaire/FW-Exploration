@@ -14,11 +14,11 @@ severity: medium
 vendors: [paloalto]
 condition:
   subject: security_rule
-  match:
+  when:
     all:
       - {fact: enabled, is: true}
       - {fact: action, eq: allow}
-      - {fact: has_profiles, is: false}
+  match: {fact: has_profiles, is: false}
 message: "La règle « {name} » autorise du trafic sans profil de sécurité."
 remediation:
   generic: Associer un groupe de profils de sécurité à la règle.

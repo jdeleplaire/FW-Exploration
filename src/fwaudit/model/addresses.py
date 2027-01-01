@@ -14,6 +14,7 @@ FQDN ou par « any » ; l'inclusion ne conclut jamais à tort qu'un ensemble en 
 from __future__ import annotations
 
 import ipaddress
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from fwaudit.model.intervals import EMPTY, IntervalSet
@@ -90,6 +91,17 @@ class AddressSet:
     def overlaps(self, other: AddressSet) -> bool:
         """Vrai si l'intersection n'est pas vide."""
         return bool(self.intersection(other))
+
+
+def union_all(sets: Iterable[AddressSet]) -> AddressSet:
+    """Réunion de nombreux ensembles, normalisée une seule fois."""
+    parts = list(sets)
+    return AddressSet(
+        IntervalSet.of(interval for part in parts for interval in part.v4),
+        IntervalSet.of(interval for part in parts for interval in part.v6),
+        frozenset().union(*(part.opaque for part in parts)),
+        any(part.is_any for part in parts),
+    )
 
 
 ANY = AddressSet(IPV4_UNIVERSE, IPV6_UNIVERSE, frozenset(), is_any=True)

@@ -1,0 +1,4 @@
+{% macro show(items, import_id, limit) %}
+{%- for item in items[:limit] %}{% if not loop.first %}<br>{% endif %}{% if item.ref %}<a href="/imports/{{ import_id }}/elements/{{ item.ref }}">{{ item.text }}</a>{% else %}{{ item.text }}{% endif %}{% endfor %}
+{%- if items|length > limit %}<br><small>+ {{ items|length - limit }} {{ _("explore.more") }}</small>{% endif %}
+{%- endmacro %}

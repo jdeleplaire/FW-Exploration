@@ -1,0 +1,27 @@
+id: ANSSI-FLT-014
+title: Règle active jamais utilisée
+description: >-
+  Le compteur de la règle, lu dans l'archive importée, est à zéro : aucun flux ne lui a correspondu
+  depuis sa dernière remise à zéro.
+referential: anssi
+reference:
+  document: "Recommandations et méthodologie pour le nettoyage d'une politique de filtrage réseau d'un pare-feu"
+  version: "DAT-NT-32/ANSSI/SDE/NP, v1.0 (2016-08-04)"
+  url: "https://messervices.cyber.gouv.fr/guides/recommandations-et-methodologie-pour-le-nettoyage-dune-politique-de-filtrage-reseau"
+  section: "R8 (§ 3.2.1), qui s'appuie sur les journaux et non sur les compteurs"
+reference_a_verifier: true
+severity: low
+condition:
+  subject: security_rule
+  when:
+    all:
+      - {fact: enabled, is: true}
+      - {fact: has_hits, is: true}
+  match: {fact: hit_count, eq: 0}
+message: "La règle « {name} » n'a jamais été utilisée selon le compteur de l'équipement."
+remediation:
+  generic: >-
+    Vérifier sur une période représentative que le flux n'existe plus, puis désactiver la règle avant
+    de la supprimer.
+false_positives:
+  - Compteur remis à zéro récemment (redémarrage, mise à jour, bascule de haute disponibilité).

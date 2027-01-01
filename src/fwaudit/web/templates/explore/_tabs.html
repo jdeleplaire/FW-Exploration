@@ -1,0 +1,5 @@
+<nav class="tabs" aria-label="{{ _("explore.tabs") }}">
+  {% for key, href in [("security", "/imports/" ~ row.id ~ "/security"), ("system", "/imports/" ~ row.id ~ "/system"), ("analysis", "/imports/" ~ row.id ~ "/analysis")] %}
+  <a href="{{ href }}"{% if key == active %} aria-current="page"{% endif %}>{{ _("explore.tab." ~ key) }}</a>
+  {% endfor %}
+</nav>

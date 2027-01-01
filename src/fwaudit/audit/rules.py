@@ -16,10 +16,8 @@ Exemple minimal::
     severity: critical
     condition:
       subject: security_rule
-      match:
-        all:
-          - {fact: action, eq: allow}
-          - {fact: service_is_any, is: true}
+      when: {fact: action, eq: allow}
+      match: {fact: service_is_any, is: true}
     remediation: {generic: "…"}
 """
 
@@ -58,6 +56,7 @@ class Referential(StrEnum):
 
     ANSSI = "anssi"
     PALOALTO = "paloalto"
+    FWAUDIT = "fwaudit"
 
 
 class Subject(StrEnum):
@@ -71,6 +70,7 @@ class Subject(StrEnum):
     LOCAL_ACCOUNT = "local_account"
     ADDRESS_OBJECT = "address_object"
     SERVICE_OBJECT = "service_object"
+    CRYPTO_PROFILE = "crypto_profile"
 
 
 class StrictModel(BaseModel):
@@ -187,16 +187,24 @@ class RuleCondition(StrictModel):
 
     Attributes:
         subject: nature des éléments examinés.
-        match: condition ; un constat est émis pour chaque élément qui la vérifie.
+        when: éléments concernés ; les autres sont « non applicables » (absent : tous).
+        match: condition de non-conformité ; un constat est émis pour chaque élément concerné qui
+            la vérifie. Un élément dont un fait inconnu empêche de conclure est « indéterminé ».
     """
 
     subject: Subject
+    when: Condition | None = None
     match: Condition
 
     @model_validator(mode="after")
     def _bounded(self) -> Self:
-        iter_comparisons(self.match)  # lève ValueError au-delà de MAX_DEPTH
+        self.comparisons()  # lève ValueError au-delà de MAX_DEPTH
         return self
+
+    def comparisons(self) -> list[Comparison]:
+        """Comparaisons des deux conditions."""
+        applicability = [] if self.when is None else iter_comparisons(self.when)
+        return [*applicability, *iter_comparisons(self.match)]
 
 
 class Reference(StrictModel):

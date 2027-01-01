@@ -1,12 +1,12 @@
-"""Tests de l'évaluation des conditions (opérateurs et sémantique prudente de ``None``)."""
+"""Tests de l'évaluation des conditions (opérateurs, logique à trois valeurs)."""
 
 from collections.abc import Mapping
 from typing import Any
 
 import pytest
 
+from fwaudit.audit.catalog import OPERATORS, FactValue
 from fwaudit.audit.conditions import SUPPORTED_OPERATORS, compare, matches, service_of
-from fwaudit.audit.facts import OPERATORS, FactValue
 from fwaudit.audit.rules import AuditRule, Comparison, ServiceSpec
 from fwaudit.model.services import ANY_SERVICE, NO_SERVICE, ports_service
 
@@ -81,8 +81,8 @@ def test_operators(data: dict[str, Any], expected: bool) -> None:
         {"fact": "absent", "eq": 1},
     ],
 )
-def test_unknown_facts_never_match(data: dict[str, Any]) -> None:
-    assert compare(comparison(data), FACTS) is False
+def test_unknown_facts_are_undetermined(data: dict[str, Any]) -> None:
+    assert compare(comparison(data), FACTS) is None
 
 
 def test_unknown_fact_is_empty() -> None:
@@ -91,6 +91,21 @@ def test_unknown_fact_is_empty() -> None:
 
 def test_every_operator_has_an_implementation() -> None:
     assert set().union(*OPERATORS.values()) == SUPPORTED_OPERATORS
+
+
+@pytest.mark.parametrize(
+    ("match", "expected"),
+    [
+        ({"not": {"fact": "none", "is": True}}, None),
+        ({"all": [{"fact": "none", "is": True}, {"fact": "off", "is": True}]}, False),
+        ({"all": [{"fact": "none", "is": True}, {"fact": "flag", "is": True}]}, None),
+        ({"any": [{"fact": "none", "is": True}, {"fact": "flag", "is": True}]}, True),
+        ({"any": [{"fact": "none", "is": True}, {"fact": "off", "is": True}]}, None),
+    ],
+)
+def test_doubt_spreads_only_when_it_matters(match: dict[str, Any], expected: bool | None) -> None:
+    rule = AuditRule.model_validate(rule_data(condition={"subject": "rulebase", "match": match}))
+    assert matches(rule.condition.match, FACTS) is expected
 
 
 def test_condition_trees() -> None:

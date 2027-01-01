@@ -100,7 +100,7 @@ def get_audit(web: Web, ctx: Ctx, audit_id: int) -> AuditDetail:
     """Détail d'un audit et, une fois terminé, son résultat."""
     svc = _service(web, ctx)
     row = svc.get(audit_id)
-    result = svc.result(row) if row.status == "succeeded" else None
+    result = svc.result(row) if row.status == "succeeded" and not svc.outdated(row) else None
     data: dict[str, Any] = AuditOut.of(row).model_dump()
     return AuditDetail(**data, result=result)
 

@@ -189,6 +189,18 @@ class ImportService:
             stmt = stmt.where(ConfigImportRow.project_id == project_id)
         return list(self._db.scalars(stmt))
 
+    def latest_ready(self, project_id: int) -> ConfigImportRow | None:
+        """Dernière configuration analysée d'un projet visible."""
+        if not self._ctx.can(Permission.CONFIG_VIEW, project_id):
+            return None
+        stmt = (
+            select(ConfigImportRow)
+            .where(ConfigImportRow.project_id == project_id, ConfigImportRow.status == "succeeded")
+            .order_by(ConfigImportRow.created_at.desc(), ConfigImportRow.id.desc())
+            .limit(1)
+        )
+        return self._db.scalar(stmt)
+
     def get(
         self, import_id: int, permission: Permission = Permission.CONFIG_VIEW
     ) -> ConfigImportRow:

@@ -1,8 +1,8 @@
 id: ANSSI-FLT-009
-title: Règle masquée par une règle précédente
+title: Règle masquée par des règles précédentes d'action différente
 description: >-
-  Tout le trafic de la règle est déjà traité par une règle placée avant elle : la règle n'est
-  jamais atteinte. Si les actions diffèrent, l'intention de l'administrateur n'est pas appliquée.
+  Tout le trafic de la règle est déjà traité par des règles placées avant elle, dont l'action est
+  différente : la règle n'est jamais atteinte et l'intention de l'administrateur n'est pas appliquée.
 referential: anssi
 reference:
   document: "Recommandations et méthodologie pour le nettoyage d'une politique de filtrage réseau d'un pare-feu"
@@ -13,13 +13,17 @@ reference_a_verifier: true
 severity: medium
 condition:
   subject: security_rule
-  match: {fact: shadowed, is: true}
-message: "La règle « {name} » est masquée par la règle « {shadowed_by} »."
+  when: {fact: enabled, is: true}
+  match:
+    all:
+      - {fact: shadowed, is: true}
+      - {fact: redundant, is: false}
+message: "La règle « {name} » n'est jamais atteinte : son trafic est traité avant elle par {shadowed_by}."
 remediation:
   generic: >-
-    Supprimer la règle si elle est redondante, ou la remonter au-dessus de la règle masquante si
-    son action doit s'appliquer.
+    Décider quelle action doit s'appliquer, puis remonter la règle au-dessus des règles masquantes,
+    restreindre celles-ci, ou supprimer la règle.
 false_positives:
   - >-
-    Critères non modélisés dans le NIR (catégories d'URL, profils HIP…) qui distinguent en
-    réalité les deux règles.
+    Un masquage par la réunion de règles qui diffèrent sur plusieurs critères à la fois, ou dont un
+    critère est indéterminé, n'est pas recherché.

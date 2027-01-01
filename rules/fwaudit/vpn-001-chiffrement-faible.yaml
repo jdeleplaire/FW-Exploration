@@ -1,0 +1,24 @@
+id: FWA-VPN-001
+title: Algorithme faible dans un profil cryptographique VPN
+description: >-
+  Le profil accepte un algorithme ancien (DES, 3DES, MD5, chiffrement nul) ou un groupe
+  Diffie-Hellman de 1536 bits au plus. Un pair peut négocier cette option plutôt qu'une plus sûre.
+referential: fwaudit
+reference:
+  document: "Aucune source au catalogue"
+reference_a_verifier: true
+severity: high
+condition:
+  subject: crypto_profile
+  match:
+    any:
+      - {fact: encryption, contains_any: [des, 3des, "null"]}
+      - {fact: authentication, contains_any: [md5]}
+      - {fact: dh_groups, contains_any: [group1, group2, group5]}
+message: "Le profil cryptographique « {name} » accepte un algorithme ou un groupe faible."
+remediation:
+  generic: >-
+    Retirer ces options du profil après avoir vérifié que les pairs acceptent des algorithmes plus
+    récents.
+false_positives:
+  - Profil livré avec l'équipement et absent de la configuration (contenu inconnu, indéterminé).

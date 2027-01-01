@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ finding.rule_id }} — {{ finding.element_name }}{% endblock %}
+{% block content %}
+<h1>{{ control.title }}</h1>
+<p>{{ _("audit_severity." ~ finding.severity) }} · {{ _("finding_status." ~ finding.status) }} · <code>{{ finding.rule_id }}</code> · <a href="/audits/{{ run.id }}">{{ _("finding.back") }}</a></p>
+{% include "explore/_tabs.html" %}
+<p><strong>{{ finding.message }}</strong></p>
+<dl class="facts">
+  <dt>{{ _("analysis.element") }}</dt><dd>{{ finding.element_name }}{% if item.linked %} — <a href="/imports/{{ row.id }}/elements/{{ item.linked }}">{{ _("finding.open") }}</a>{% endif %}</dd>
+  <dt>{{ _("finding.location") }}</dt><dd>{{ finding.device }} / {{ finding.context }}</dd>
+  {% with source = finding.detail.source %}{% if source %}<dt>{{ _("finding.source") }}</dt><dd>{{ source.file }}{% if source.line_start %}, {{ _("finding.line") }} {{ source.line_start }}{% endif %}{% if source.xpath %}<br><code class="wrap">{{ source.xpath }}</code>{% endif %}</dd>{% endif %}{% endwith %}
+  <dt>{{ _("finding.risk") }}</dt><dd>{{ control.description }}</dd>
+  <dt>{{ _("finding.remediation") }}</dt><dd>{{ control.remediation }}</dd>
+  <dt>{{ _("analysis.reference") }}</dt><dd>{{ control.reference.document }}{% if control.reference.version %}, {{ control.reference.version }}{% endif %}{% if control.reference.section %}, {{ control.reference.section }}{% endif %}{% if control.reference_a_verifier %} <span class="verify">({{ _("analysis.verify") }})</span>{% endif %}{% if control.reference.url %}<br><code class="wrap">{{ control.reference.url }}</code>{% endif %}</dd>
+  {% if control.false_positives %}<dt>{{ _("finding.limits") }}</dt><dd>{% for text in control.false_positives %}{{ text }}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
+</dl>
+{% if finding.detail.evidence %}
+<h2>{{ _("finding.evidence") }}</h2>
+<table>
+  <thead><tr><th scope="col">{{ _("finding.fact") }}</th><th scope="col">{{ _("finding.value") }}</th></tr></thead>
+  <tbody>{% for fact in finding.detail.evidence %}<tr><td>{{ fact.label }}</td><td>{{ fact.value }}</td></tr>{% endfor %}</tbody>
+</table>
+{% endif %}
+<section class="card" aria-labelledby="titre-suivi">
+  <h2 id="titre-suivi">{{ _("analysis.tracking") }}</h2>
+  {% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}
+  {% if item.expired %}<p class="alert warning" role="status">{{ _("finding.expired") }}</p>{% endif %}
+  {% if can_track %}
+  <form method="post" action="/audits/{{ run.id }}/findings/{{ finding.id }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="suivi">{{ _("analysis.tracking") }}</label>
+    <select id="suivi" name="status">{% for choice in ["todo", "in_progress", "fixed", "exception"] %}<option value="{{ choice }}"{% if choice == entry.status.value %} selected{% endif %}>{{ _("tracking." ~ choice) }}</option>{% endfor %}</select>
+    <label for="commentaire">{{ _("finding.comment") }}</label>
+    <textarea id="commentaire" name="comment" rows="3" maxlength="2000">{{ entry.comment }}</textarea>
+    <label for="justification">{{ _("finding.justification") }}</label>
+    <textarea id="justification" name="justification" rows="3" maxlength="2000" aria-describedby="aide-exception">{{ entry.justification }}</textarea>
+    <label for="fin">{{ _("finding.until") }}</label>
+    <input id="fin" name="until" type="date" value="{{ entry.until.isoformat() if entry.until else "" }}" aria-describedby="aide-exception">
+    <p id="aide-exception"><small>{{ _("finding.exception.help") }}</small></p>
+    <button type="submit">{{ _("finding.save") }}</button>
+  </form>
+  {% else %}
+  <dl class="facts">
+    <dt>{{ _("analysis.tracking") }}</dt><dd>{{ _("tracking." ~ item.tracking.value) }}</dd>
+    {% if entry.comment %}<dt>{{ _("finding.comment") }}</dt><dd class="pre">{{ entry.comment }}</dd>{% endif %}
+    {% if entry.justification %}<dt>{{ _("finding.justification") }}</dt><dd class="pre">{{ entry.justification }}</dd>{% endif %}
+    {% if entry.until %}<dt>{{ _("finding.until") }}</dt><dd>{{ entry.until.isoformat() }}</dd>{% endif %}
+  </dl>
+  {% endif %}
+  {% if item.entry %}<p><small>{{ _("finding.updated") }} : {{ item.entry.updated_at.strftime("%Y-%m-%d %H:%M") }} UTC{% if item.entry.author %} {{ _("finding.by") }} {{ item.entry.author.username }}{% endif %}</small></p>{% endif %}
+</section>
+{% endblock %}

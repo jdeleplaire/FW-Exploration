@@ -13,11 +13,11 @@ reference_a_verifier: true
 severity: medium
 condition:
   subject: security_rule
-  match:
+  when:
     all:
       - {fact: enabled, is: true}
       - {fact: action, eq: allow}
-      - {fact: logged, is: false}
+  match: {fact: logged, is: false}
 message: "La règle « {name} » autorise du trafic sans le journaliser."
 remediation:
   generic: Activer la journalisation de la règle (au minimum en fin de session).

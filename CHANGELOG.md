@@ -3,6 +3,27 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnement sémantique.
 
 ## [Non publié]
+### Refonte, phase 4 : moteur d'audit, score et suivi (2027-01-01)
+- Quatre résultats par contrôle : conforme, non conforme, non applicable, indéterminé ; preuve jointe à chaque constat.
+- Règles masquées et redondantes : zones, adresses, utilisateurs, applications, services, catégories d'URL, négations,
+  action, pré et post-règles, réunion de règles ; indéterminé en cas de doute.
+- Nouveaux contrôles : règle redondante, règle jamais utilisée (si l'archive a les compteurs), objets en double,
+  chiffrement VPN faible. Packs `anssi` et `paloalto` 2.0.0, nouveau pack `fwaudit` 1.0.0, moteur 2.0.0.
+- Onglet Analyse : score, constats filtrés et paginés, fiche avec preuve, recommandation, référence et lien.
+- Suivi des constats : statut, commentaire, exception justifiée avec date de fin ; conservé d'une analyse à l'autre.
+- Score sur les cartes de l'accueil, et tri par score ; poids configurables.
+- Plages horaires ponctuelles lues : une règle expirée est détectée.
+- Migration 0004, appliquée au démarrage ; analyses antérieures à relancer.
+
+### Refonte, phase 3 : onglets Sécurité et Système (2027-01-01)
+- Onglet Sécurité : règles, NAT, objets, groupes, services, applications, listes d'URL, profils ; onglet Système :
+  interfaces, zones, routage, administration, services, HA, VPN, autres réglages, éléments non reconnus.
+- Recherche globale (nom, adresse, objet utilisé, étiquette), filtres par colonne, pagination côté serveur.
+- Fiche de chaque élément : valeurs, origine, emplacement dans le fichier, « où est utilisé cet élément ? ».
+- Référence non résolue signalée partout où elle est citée ; secrets masqués.
+- Filtres enregistrés par utilisateur (migration 0003, appliquée au démarrage).
+- HTMX 2.0.11 embarqué et scanné en CI ; CSP ouverte aux seuls scripts locaux.
+
 ### Refonte, phase 2 : parseurs et modèle neutre (2027-01-01)
 - Import des archives tech-support (`.tgz`) : lecture en flux, bornée ; modèle, version et compteurs de règles.
 - Origine de chaque règle, objet et valeur ; objets surchargés ; politique poussée par Panorama lue dans une

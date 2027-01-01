@@ -2,7 +2,7 @@
 
 import re
 
-from fwaudit.audit.result import AuditResult, RuleOutcome
+from fwaudit.audit.result import AuditResult, Status
 from fwaudit.reports.html import html_report
 
 from .conftest import INFO, with_hostile_names
@@ -26,7 +26,8 @@ def test_html_report_content(result: AuditResult) -> None:
     assert "référence à vérifier" in text
     assert "Références à vérifier" in text
     assert "faits non analysés" in text
-    assert text.count('class="finding finding-') == len(result.findings)
+    assert text.count('class="finding finding-') == 20
+    assert "2 éléments indéterminés" in text and "Non conforme" in text
     assert "par auditeur" in text
 
 
@@ -37,16 +38,14 @@ def test_html_escapes_imported_values(result: AuditResult) -> None:
 
 
 def test_html_reports_rule_errors_and_empty_results(result: AuditResult) -> None:
-    failed = RuleOutcome(
-        rule_id="ANSSI-TST-001",
-        pack_id="anssi",
-        title="Règle en panne",
-        severity=result.outcomes[0].severity,
-        applicable=True,
-        findings=0,
-        error="ValueError : boum",
+    failed = result.controls[0].model_copy(
+        update={
+            "status": Status.UNDETERMINED,
+            "error": "ValueError : boum",
+            "reference_a_verifier": False,
+        }
     )
-    empty = result.model_copy(update={"findings": (), "notes": (), "outcomes": (failed,)})
+    empty = result.model_copy(update={"findings": (), "notes": (), "controls": (failed,)})
     text = html_report(empty, INFO).decode("utf-8")
     assert "Règles non évaluées" in text and "ValueError : boum" in text
     assert "1 en erreur" in text

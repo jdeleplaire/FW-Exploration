@@ -115,16 +115,17 @@ def test_report_escapes_hostile_values(result: AuditResult) -> None:
 
 
 def test_report_without_findings_or_warnings(result: AuditResult) -> None:
-    outcomes = tuple(o.model_copy(update={"reference_a_verifier": False}) for o in result.outcomes)
-    empty = result.model_copy(update={"findings": (), "notes": (), "outcomes": outcomes})
+    controls = tuple(o.model_copy(update={"reference_a_verifier": False}) for o in result.controls)
+    empty = result.model_copy(update={"findings": (), "notes": (), "controls": controls})
     text = b"".join(page_texts(pdf_report(empty, INFO)))
     assert b"(Aucun constat.)" in text
     assert b"Avertissements" not in text
 
 
 def test_report_lists_rule_errors(result: AuditResult) -> None:
-    broken = result.outcomes[0].model_copy(update={"error": "ValueError : boum"})
-    text = b"".join(page_texts(pdf_report(result.model_copy(update={"outcomes": (broken,)}), INFO)))
+    broken = result.controls[0].model_copy(update={"error": "ValueError : boum"})
+    only = result.model_copy(update={"controls": (broken,), "findings": ()})
+    text = b"".join(page_texts(pdf_report(only, INFO)))
     assert text.count(b"ValueError : boum") == 2  # avertissements et bilan
 
 

@@ -8,8 +8,8 @@ Règles permanentes : `CLAUDE.md`. Menaces : `docs/securite/modele-menaces.md`.
 | 0 | État du dépôt, architecture, menaces, dépendances | validée (2027-01-01) |
 | 1 | Socle : nettoyage, conteneur, authentification, rôles, projets, CI de sécurité | validée (2027-01-01) |
 | 2 | Parseurs et modèle neutre | validée (2027-01-01) |
-| 3 | Onglets Sécurité et Système, recherche, filtres | à faire |
-| 4 | Moteur d'audit, score, suivi des constats | à faire |
+| 3 | Onglets Sécurité et Système, recherche, filtres | validée (2027-01-01) |
+| 4 | Moteur d'audit, score, suivi des constats | validée (2027-01-01) |
 | 5 | Édition et commandes set | à faire |
 | 6 | Rapports et exports | à faire |
 | 7 | Paquet hors ligne et guides | à faire |
@@ -83,6 +83,8 @@ Import : fichier ► chiffrement et dépôt ► tâche ► parseur constructeur 
 | D13 | Un critère de règle non interprété est listé dans la règle (`unmodeled`) ; sa couverture devient indéterminée | pas de faux « masquée » |
 | D14 | L'index SQLite (migration 0002) dérive du document JSON, seule source de vérité | reconstructible ; filtres, recherche et pagination côté serveur |
 | D15 | Archive lue en flux par le worker ; l'interface n'en vérifie que la signature | aucune décompression côté web |
+| D16 | Logique à trois valeurs (vrai, faux, inconnu) du fait jusqu'au score ; un contrôle a deux conditions, « concerné » et « non conforme » | les quatre résultats demandés, sans cas particulier par contrôle |
+| D17 | Suivi rattaché au projet, au contrôle et à l'identifiant déterministe de l'élément (migration 0004) | il survit à une nouvelle analyse et à un nouvel import ; un élément renommé repart « à traiter » |
 
 ## 3. Dépendances proposées
 Versions résolues le 2027-01-01 avec empreintes, roues précompilées uniquement (Python 3.15, musl).
@@ -101,7 +103,7 @@ Versions résolues le 2027-01-01 avec empreintes, roues précompilées uniquemen
 | pyyaml | 6.0.5 | MIT | contrôles d'audit déclaratifs (`safe_load`) |
 | python-docx | 1.2.0 | MIT | phase 6, pas encore installé. Word ; dernière version de juin 2025, à surveiller |
 | xlsxwriter | 3.3.8 | BSD-2 | phase 6, pas encore installé. Excel, sans dépendance ; `openpyxl` écarté (dernière version de 2024) |
-| htmx (fichier local) | 2.0.11 | 0BSD | phase 3, aucun script servi avant. Imposé ; empreinte vérifiée, aucun avis npm |
+| htmx (fichier local) | 2.0.11 | 0BSD | embarqué en phase 3. Imposé ; empreinte vérifiée, aucun avis npm, scanné en CI par son propre SBOM |
 
 Indirectes : annotated-doc, annotated-types, anyio, cffi, click, h11, idna, mako, markupsafe,
 opentelemetry-api, pycparser, pydantic-core, starlette, typing-extensions, typing-inspection.
@@ -141,17 +143,48 @@ Choix faits en phase 1 :
 - Pas de log d'accès HTTP : une recherche figure dans l'URL. Le journal d'audit trace les actions.
 - Paquets Alpine non figés par version (un dépôt Alpine ne garde que la dernière) : signés, inventoriés dans le SBOM.
 - Lecteur : consultation et rapports ; l'export de la configuration est réservé à l'auditeur.
-- Score des cartes : « non calculé » jusqu'à la phase 4.
 
 Choix faits en phase 2 :
 - Ordre d'évaluation : pré-règles partagées puis device groups, règles locales, post-règles dans l'ordre inverse,
-  règles par défaut. Ces dernières sont affichées mais exclues des contrôles actuels (à revoir en phase 4).
+  règles par défaut. Ces dernières sont affichées mais exclues des contrôles.
 - Tech-support : configuration fusionnée (`.merged-running-config.xml`) si elle est présente, sinon
   `running-config.xml` ; compteurs lus dans `show rule-hit-count`, sinon « usage indéterminé ». Liens jamais suivis.
 - Limites d'archive configurables : `max_archive_mb`, `max_archive_files`, `max_archive_ratio`.
 - Configuration fusionnée ou archive : pas d'export natif, il mélangerait règles locales et poussées.
 - Les imports antérieurs à la phase 2 n'ont ni origines ni index : à réimporter.
 - Mesure : 10 000 règles et 20 000 objets analysés en 3,4 s, 360 Mo de mémoire, requêtes sous 5 ms.
+
+Choix faits en phase 3 :
+- Onglets par configuration (`/imports/{n}/security`, `/system`) ; la page du projet ouvre la dernière analysée.
+  Édition des règles : phase 5.
+- Vues et colonnes déclaratives (`explore/views.py`) ; un test vérifie que chaque élément figure dans une vue.
+- Pages complètes, utilisables sans JavaScript ; HTMX remplace seulement le tableau. CSP : `script-src 'self'`,
+  sans `eval` ni code en ligne ; aucune page gardée dans le stockage du navigateur.
+- Filtres et recherche en SQL, 100 lignes par page. Une adresse est cherchée à travers les groupes ; les règles
+  « any » ne sont pas listées, l'aide le dit. Le filtre « any » d'une colonne les donne.
+- Filtres enregistrés : par utilisateur et par vue, communs à ses projets, revalidés à chaque usage (migration 0003).
+- Mesure : 10 000 règles et 20 000 objets, toute recherche ou tout filtre sous 0,2 s. Chaque requête tenant le
+  verrou de la base, un test échoue si l'une dépasse 3 s.
+
+Choix faits en phase 4 :
+- Masquage dans l'ordre du contexte entier, sur toutes les dimensions demandées, par une règle ou par la réunion de
+  règles qui ne diffèrent que par les sources, les destinations ou les services. Une réunion sur plusieurs critères
+  à la fois n'est pas cherchée, et la limite est écrite dans le contrôle. Règles par défaut non jugées.
+- Indéterminé, par exemple : nom de domaine contre adresse, groupes d'utilisateurs ou catégories d'URL différents,
+  filtre d'applications, `application-default` contre ports explicites, critère non interprété.
+- Masquée (action contraire) et redondante (même action) sont deux contrôles. Bornes : 30 000 règles actives par
+  contexte, 500 comparaisons exactes par règle ; au-delà, indéterminé et signalé.
+- Objet inutilisé ou en double : jugé seulement s'il appartient à l'équipement ; un objet hérité de Panorama ne l'est pas.
+- Score par contrôle, non par constat, arrondi vers le bas. Un contrôle ne sort du score que si tous ses constats non
+  conformes sont en exception valide. « Corrigé » est déclaratif : seule une nouvelle analyse change le score.
+- Poids configurables : `weight_critical`, `weight_high`, `weight_medium`, `weight_low`.
+- Exception : justification et date de fin à venir obligatoires ; échue, le constat redevient « à traiter ».
+  Le journal d'audit trace chaque changement, sans le texte libre.
+- Aucun contrôle CIS : aucun document CIS n'a été déposé. Pack `fwaudit` pour ce qu'aucun document ne couvre
+  (chiffrement VPN faible), marqué « référence à vérifier ».
+- Les analyses antérieures à la phase 4 sont à relancer ; l'application l'indique.
+- Mesure : 10 000 règles analysées en 3 s, 40 000 constats enregistrés en 0,6 s, page affichée en 0,1 s.
+- Rapports HTML, PDF, CSV et JSON adaptés au strict nécessaire ; ils sont refaits en phase 6.
 
 ## 6. Points ouverts
 - À confirmer sur des fichiers réels, la documentation publique ne le précisant pas : emplacement des règles
@@ -167,8 +200,8 @@ Choix faits en phase 2 :
   les fichiers sources sont chiffrés. Recommandation : volume sur disque chiffré.
 - Sortie réseau : le worker n'a aucun réseau ; Docker ne sait pas publier un port et couper simplement la sortie
   du conteneur web. Règle de pare-feu de l'hôte à documenter ; test en réseau coupé en CI.
-- Référentiels ANSSI et Palo Alto : lus le 2027-01-01, catalogue et empreintes dans `docs/referentiels/`. 18 contrôles
-  sur 22 ont une référence vérifiée. Les six PDF de l'ANSSI (Licence Ouverte) sont dans le dépôt : exception
+- Référentiels ANSSI et Palo Alto : lus le 2027-01-01, catalogue et empreintes dans `docs/referentiels/`. 21 contrôles
+  sur 27 ont une référence vérifiée. Les six PDF de l'ANSSI (Licence Ouverte) sont dans le dépôt : exception
   accordée le 2027-01-01 à la limite de 500 Ko, pour ces seuls fichiers et plafonnée à 3 500 Ko.
   Le contrôle « données réelles » les exempte aussi, à empreinte SHA-256 identique seulement.
 - CVE-2026-120664 (OpenSSL 3.5.10, haute, publiée le 2026-12-22) : aucun correctif dans Alpine 3.25 ni edge au

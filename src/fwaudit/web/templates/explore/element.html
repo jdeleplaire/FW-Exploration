@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "explore/_items.html" import show %}
+{% block title %}{{ element.name }}{% endblock %}
+{% block content %}
+<h1>{{ element.name }}</h1>
+<p>{{ _("view." ~ view.key) }} · {{ element.device }} / {{ element.context }} · <a href="{{ back }}">{{ _("explore.element.back") }}</a></p>
+{% include "explore/_tabs.html" %}
+{% for remark in remarks %}<p class="alert warning">⚠ {{ remark }}</p>{% endfor %}
+<dl class="facts">
+  {% if origin %}<dt>{{ _("explore.element.origin") }}</dt><dd>{{ origin }}</dd>{% endif %}
+  {% for line in lines %}
+  <dt>{{ _("field." ~ line.field) }}</dt>
+  <dd>{{ show(line.items, row.id, 1000) }}{% if line.origin %} <small>({{ _("explore.element.origin") }} : {{ line.origin }})</small>{% endif %}</dd>
+  {% endfor %}
+  {% if source %}<dt>{{ _("explore.element.source") }}</dt><dd>{{ source.file }}{% if source.line_start %}, {{ _("explore.element.line") }} {{ source.line_start }}{% endif %}{% if source.xpath %}<br><code class="wrap">{{ source.xpath }}</code>{% endif %}</dd>{% endif %}
+</dl>
+<h2>{{ _("explore.element.usages") }} ({{ usages_total }})</h2>
+{% if usages %}
+{% if usages_total > usages|length %}<p><small>{{ _("explore.element.truncated") }} {{ usages_max }}.</small></p>{% endif %}
+<table>
+  <thead><tr><th scope="col">{{ _("field.name") }}</th><th scope="col">{{ _("explore.element.view") }}</th><th scope="col">{{ _("field.context") }}</th><th scope="col">{{ _("explore.element.usage") }}</th></tr></thead>
+  <tbody>
+    {% for usage, where in usages %}
+    <tr>
+      <td><a href="/imports/{{ row.id }}/elements/{{ usage.row.element_id }}">{{ usage.row.name }}</a></td>
+      <td>{{ _("view." ~ where.key) }}</td>
+      <td>{{ usage.row.device }} / {{ usage.row.context }}</td>
+      <td>{{ _("explore.element.direct") if usage.direct else _("explore.element.indirect") }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}<p>{{ _("explore.element.unused") }}</p>{% endif %}
+{% if settings %}
+<h2>{{ _("explore.element.settings") }} ({{ settings|length }})</h2>
+<table>
+  <thead><tr><th scope="col">{{ _("explore.element.path") }}</th><th scope="col">{{ _("explore.element.values") }}</th><th scope="col">{{ _("explore.element.origin") }}</th></tr></thead>
+  <tbody>
+    {% for line in settings %}
+    <tr><td><code class="wrap">{{ line.field }}</code></td><td>{{ show(line.items, row.id, 1000) }}</td><td>{{ line.origin }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

@@ -13,10 +13,12 @@ reference_a_verifier: false
 severity: critical
 condition:
   subject: security_rule
-  match:
+  when:
     all:
       - {fact: enabled, is: true}
       - {fact: action, eq: allow}
+  match:
+    all:
       - {fact: source_is_any, is: true}
       - {fact: destination_is_any, is: true}
       - {fact: service_is_any, is: true}
