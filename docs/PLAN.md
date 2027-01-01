@@ -12,7 +12,7 @@ Règles permanentes : `CLAUDE.md`. Menaces : `docs/securite/modele-menaces.md`.
 | 4 | Moteur d'audit, score, suivi des constats | validée (2027-01-01) |
 | 5 | Édition et commandes set | validée (2027-01-01) |
 | 6 | Rapports et exports | validée (2027-01-01) |
-| 7 | Paquet hors ligne et guides | **à valider** ; livraison bloquée par CVE-2026-120664 (§ 6) |
+| 7 | Paquet hors ligne et guides | validée (2027-01-01) ; livraison bloquée par CVE-2026-120664 (§ 6) |
 
 ## 1. État du dépôt avant la refonte
 37 500 lignes de code et 13 400 de tests. Base saine : typage strict, 99 % de couverture, parseurs PAN-OS et
