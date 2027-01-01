@@ -233,6 +233,9 @@ Choix faits en phase 7 :
   plus récente que l'application est refusée, avec un message clair.
 - Réglages dans `fwaudit.env`, conservé lors des mises à jour.
 - Le paquet est essayé même si le scan échoue, pour ne pas masquer un autre défaut, mais il n'est alors pas publié.
+- Essai du 2027-01-01 avec l'image Alpine réelle (48 Mo), sur une machine sans réseau : installation, sauvegarde,
+  restauration, mise à jour avec migration, retour arrière et désinstallation réussis. Étapes de CI pas encore exécutées
+  sur GitHub : elles le seront à l'ouverture de la PR.
 
 ## 6. Points ouverts
 - Commandes `set` : mots et chemins d'une règle vérifiés dans la hiérarchie officielle de PAN-OS 11.1. **À confirmer sur
