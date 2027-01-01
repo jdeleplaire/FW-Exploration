@@ -36,6 +36,7 @@ deploy --cle-publique "$work/editeur.pub" --verifier
 cp "$work/fwaudit-$version.tar.sig" "$work/bonne.sig"
 openssl dgst -sha256 -sign "$work/editeur.key" -out "$work/fwaudit-$version.tar.sig" "$work/editeur.pub"
 refuse deploy --cle-publique "$work/editeur.pub"
+refuse deploy --cle-publique "$work/editeur.pub" --verifier --nom "$(printf 'a%.0s' $(seq 65))"
 mv "$work/bonne.sig" "$work/fwaudit-$version.tar.sig"
 refuse id fwaudit
 echo "=== port déjà pris : échec signalé, puis la même commande relancée aboutit"
