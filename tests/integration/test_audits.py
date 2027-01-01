@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from fwaudit.audit.result import AuditResult
+from fwaudit.audit_runs.findings import weights
 from fwaudit.audit_runs.service import AUDIT_JOB, AuditRunService
 from fwaudit.auth.rbac import Role
 from fwaudit.auth.service import AuthContext
@@ -22,7 +23,7 @@ from fwaudit.core.crypto import SecretBox
 from fwaudit.core.errors import NotFoundError, PermissionDeniedError, ValidationError
 from fwaudit.db.models import AuditEventRow, AuditRunRow, ConfigImportRow, JobRow, Project
 from fwaudit.imports.service import ImportService
-from fwaudit.reports.formats import ReportFormat
+from fwaudit.reports.formats import ReportFormat, render_report
 
 from .helpers import make_user
 from .test_imports import _ctx, _web_login, _work
@@ -107,11 +108,9 @@ def test_audit_pipeline_end_to_end(world: World) -> None:
     assert [r.id for r in svc.list_for_import(config_import.id)] == [row.id]
 
     for report_format in ReportFormat:
-        report = svc.report(row.id, report_format)
-        assert report.filename == f"audit-{row.id}.{report_format.value}"
-        assert report.content
-    pdf = svc.report(row.id, ReportFormat.PDF)
-    assert pdf.content.startswith(b"%PDF-") and pdf.media_type == "application/pdf"
+        data = svc.report(row.id, report_format, weights(world.settings))
+        assert data.info.project == world.projects["a"].name and not data.info.working_copy
+        assert render_report(data, report_format).content
 
     actions = [e.action for e in db.scalars(select(AuditEventRow).order_by(AuditEventRow.seq))]
     for action in ("audit.run.requested", "audit.run.succeeded", "audit.report.exported"):
@@ -196,7 +195,7 @@ def test_audit_project_isolation_and_roles(world: World) -> None:
         lambda: other.get(row.id),
         lambda: other.create(config_import.id),
         lambda: other.list_for_import(config_import.id),
-        lambda: other.report(row.id, ReportFormat.HTML),
+        lambda: other.report(row.id, ReportFormat.HTML, {}),
     ):
         with pytest.raises(NotFoundError):
             call()
@@ -206,7 +205,7 @@ def test_audit_project_isolation_and_roles(world: World) -> None:
     assert not reader.can_run(config_import)
     with pytest.raises(PermissionDeniedError):
         reader.create(config_import.id)
-    assert reader.report(row.id, ReportFormat.CSV).content
+    assert reader.report(row.id, ReportFormat.CSV, {}).result.findings
 
     admin = world.service(world.user("admin", Role.ADMIN, None))
     assert admin.get(row.id).id == row.id
@@ -252,7 +251,7 @@ def test_web_audit_flow(client: TestClient, world: World) -> None:
     html = client.get(report, params={"format": "html"})
     assert html.headers["content-type"].startswith("text/html")
     assert "attachment" in html.headers["content-disposition"]
-    assert client.get(report, params={"format": "docx"}).status_code == 400
+    assert client.get(report, params={"format": "odt"}).status_code == 400
     assert client.get("/audits/999999").status_code == 404
 
 

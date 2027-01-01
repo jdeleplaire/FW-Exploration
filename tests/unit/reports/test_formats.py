@@ -1,38 +1,38 @@
-"""Tests du choix de format de rapport."""
+"""Choix du format, et propriétés communes à tous les formats."""
 
-from fwaudit.audit.result import AuditResult
+import tempfile
+
+import pytest
+
 from fwaudit.reports.formats import ReportFormat, render_report
-from fwaudit.reports.view import build_view, reference_text
+from fwaudit.reports.view import ReportData
 
-from .conftest import INFO
+from .conftest import hostile
+
+OFFICE = "application/vnd.openxmlformats-officedocument."
+EXPECTED = {
+    ReportFormat.PDF: (b"%PDF-", "application/pdf"),
+    ReportFormat.DOCX: (b"PK\x03\x04", OFFICE + "wordprocessingml.document"),
+    ReportFormat.XLSX: (b"PK\x03\x04", OFFICE + "spreadsheetml.sheet"),
+    ReportFormat.CSV: (b"\xef\xbb\xbf", "text/csv; charset=utf-8"),
+    ReportFormat.HTML: (b"<!DOCTYPE html>", "text/html; charset=utf-8"),
+    ReportFormat.JSON: (b"{", "application/json"),
+}
 
 
-def test_every_format_is_rendered(result: AuditResult) -> None:
-    expected = {
-        ReportFormat.HTML: (b"<!DOCTYPE html>", "text/html; charset=utf-8"),
-        ReportFormat.PDF: (b"%PDF-", "application/pdf"),
-        ReportFormat.CSV: (b"\xef\xbb\xbf", "text/csv; charset=utf-8"),
-        ReportFormat.JSON: (b"{", "application/json"),
-    }
-    for report_format, (start, media_type) in expected.items():
-        report = render_report(result, INFO, report_format)
+def _refuse(*_args: object, **_kwargs: object) -> None:
+    raise AssertionError("fichier temporaire interdit")
+
+
+@pytest.mark.parametrize("report_format", ReportFormat)
+def test_every_format_is_rendered_in_memory(
+    data: ReportData, report_format: ReportFormat, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("mkstemp", "mkdtemp", "TemporaryFile", "NamedTemporaryFile"):
+        monkeypatch.setattr(tempfile, name, _refuse)
+    start, media_type = EXPECTED[report_format]
+    for source in (data, hostile(data)):
+        report = render_report(source, report_format)
         assert report.content.startswith(start)
         assert report.media_type == media_type
         assert report.extension == report_format.value
-
-
-def test_view(result: AuditResult) -> None:
-    view = build_view(result, INFO)
-    assert [label for _s, label, _c in view.summary] == [
-        "Critique",
-        "Haute",
-        "Moyenne",
-        "Basse",
-        "Information",
-    ]
-    assert view.counts.total == 27 and view.counts.applicable == 24
-    assert view.counts.with_findings == 19 and view.counts.errors == 0
-    assert view.counts.undetermined == view.undetermined == 2
-    assert len(view.to_verify) == 4
-    reference = result.controls[0].reference.model_copy(update={"section": None, "version": None})
-    assert reference_text(reference) == reference.document

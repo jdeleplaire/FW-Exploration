@@ -18,6 +18,8 @@ dependencies = [
     "cryptography>=51.0.1",
     "lxml>=6.2.1",
     "pyyaml>=6.0.5",
+    "python-docx>=1.2.0",
+    "xlsxwriter>=3.3.8",
 ]
 
 [project.scripts]

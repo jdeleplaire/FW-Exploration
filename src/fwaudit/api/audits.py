@@ -21,7 +21,7 @@ from fwaudit.db.models import AuditRunRow
 from fwaudit.reports.formats import ReportFormat
 from fwaudit.web.deps import Ctx, Web
 from fwaudit.web.render import check_csrf
-from fwaudit.web.routes_imports import download
+from fwaudit.web.routes_audits import report_response
 
 router = APIRouter(prefix="/api/v1", tags=["audits"])
 CsrfHeader = Annotated[str, Header(alias="X-CSRF-Token", max_length=128)]
@@ -112,7 +112,5 @@ def get_report(
     audit_id: int,
     report_format: Annotated[ReportFormat, Query(alias="format")] = ReportFormat.JSON,
 ) -> Response:
-    """Rapport d'un audit (HTML, PDF, CSV ou JSON)."""
-    report = _service(web, ctx).report(audit_id, report_format)
-    web.db.commit()
-    return download(report.content, report.filename, report.media_type)
+    """Rapport d'un audit : PDF, Word, Excel, CSV, HTML ou JSON."""
+    return report_response(web, ctx, audit_id, report_format)

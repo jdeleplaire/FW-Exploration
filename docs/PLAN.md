@@ -11,7 +11,7 @@ Règles permanentes : `CLAUDE.md`. Menaces : `docs/securite/modele-menaces.md`.
 | 3 | Onglets Sécurité et Système, recherche, filtres | validée (2027-01-01) |
 | 4 | Moteur d'audit, score, suivi des constats | validée (2027-01-01) |
 | 5 | Édition et commandes set | validée (2027-01-01) |
-| 6 | Rapports et exports | à faire |
+| 6 | Rapports et exports | **à valider** |
 | 7 | Paquet hors ligne et guides | à faire |
 
 ## 1. État du dépôt avant la refonte
@@ -56,7 +56,7 @@ sont **pas** reprises : les configurations sont à réimporter.
 ```
 Navigateur ──TLS 8443──► [web]    FastAPI, Jinja2, HTMX local
                            │      volume /data : fwaudit.db (SQLite WAL), fichiers sources chiffrés
-                         [worker] même image, sans réseau : import, analyse, rapports
+                         [worker] même image, sans réseau : import, analyse
 ```
 Import : fichier ► chiffrement et dépôt ► tâche ► parseur constructeur ► modèle neutre ► tables SQLite.
 
@@ -88,6 +88,8 @@ Import : fichier ► chiffrement et dépôt ► tâche ► parseur constructeur 
 | D18 | Une copie de travail, commune à l'équipe, par configuration : ligne d'import rattachée à l'original, index recopié, journal des modifications (migration 0005) | onglets, recherche, analyse et droits servent sans code propre à la copie ; l'original n'est jamais écrit |
 | D19 | Une modification porte sur la règle décrite par des noms, pas par des identifiants | une règle Panorama se modifie dans tous les pare-feu qui la portent ; même forme pour l'écran, les différences et les commandes |
 | D20 | Les commandes naissent de la différence nette entre original et copie ; le retour arrière est la même fonction, états échangés | aucun état intermédiaire ; les deux sens sont prouvés par un équipement simulé en test |
+| D21 | Un seul contenu de rapport, en blocs, mis en forme pour PDF, Word et HTML ; un seul plan d'action pour Excel et CSV | mêmes chiffres et mêmes réserves partout |
+| D22 | Rapports produits à la demande par l'interface, un à la fois, après la fin de la transaction, et jamais enregistrés | quelques secondes au plus : une tâche du worker et un stockage n'apporteraient rien |
 
 ## 3. Dépendances proposées
 Versions résolues le 2027-01-01 avec empreintes, roues précompilées uniquement (Python 3.15, musl).
@@ -104,8 +106,8 @@ Versions résolues le 2027-01-01 avec empreintes, roues précompilées uniquemen
 | cryptography | 51.0.1 | Apache-2.0 ou BSD-3 | AES-GCM et Argon2id, sans `argon2-cffi` |
 | lxml | 6.2.1 | BSD-3 | XML durci ; exigé par python-docx |
 | pyyaml | 6.0.5 | MIT | contrôles d'audit déclaratifs (`safe_load`) |
-| python-docx | 1.2.0 | MIT | phase 6, pas encore installé. Word ; dernière version de juin 2025, à surveiller |
-| xlsxwriter | 3.3.8 | BSD-2 | phase 6, pas encore installé. Excel, sans dépendance ; `openpyxl` écarté (dernière version de 2024) |
+| python-docx | 1.2.0 | MIT | Word, installé en phase 6 ; dernière version de juin 2025, à surveiller |
+| xlsxwriter | 3.3.8 | BSD-2 | Excel, installé en phase 6, sans dépendance, employé en mémoire ; `openpyxl` écarté (dernière version de 2024) |
 | htmx (fichier local) | 2.0.11 | 0BSD | embarqué en phase 3. Imposé ; empreinte vérifiée, aucun avis npm, scanné en CI par son propre SBOM |
 
 Indirectes : annotated-doc, annotated-types, anyio, cffi, click, h11, idna, mako, markupsafe,
@@ -207,6 +209,19 @@ Choix faits en phase 5 :
 - Exports Panorama importés avant cette phase : à réimporter avant de les modifier (ciblage non retenu).
 - Mesure sur 10 000 règles : copie ouverte en 0,25 s, chaque modification sous 0,3 s, 1 000 règles corrigées en 3,6 s,
   commandes en 0,6 s.
+
+Choix faits en phase 6 :
+- PDF, Word et HTML : synthèse direction (score, gravités, cinq premiers risques, traitement), détail technique, méthode
+  et limites. 50 constats au plus par contrôle, le reste étant compté ; Excel et CSV sont complets.
+- Excel : synthèse, plan d'action filtrable avec colonnes « Responsable » et « Échéance » à remplir, contrôles. Toutes
+  les valeurs importées sont écrites en texte, sans formule ni lien.
+- CSV : les colonnes changent par rapport à la phase 4 (suivi, preuve, emplacement, responsable, échéance).
+- Suivi, exceptions et score sont ceux du jour du rapport. Le JSON reste le résultat brut, sans le suivi.
+- Un rapport de copie de travail le dit en tête, de même si la copie a changé depuis l'analyse.
+- PDF : police Helvetica du lecteur, non embarquée ; un caractère hors WinAnsi devient « ? », et le rapport le signale.
+- Commentaires et justifications, saisis librement, figurent dans les rapports : ne pas y écrire de secret.
+- Commandes `set` : livrées en phase 5, depuis l'onglet Modifications.
+- Mesure sur 40 000 constats : lecture en 1,1 s, PDF 0,2 s, Word 0,9 s, Excel 3 à 4 s, moins de 300 Mo de mémoire.
 
 ## 6. Points ouverts
 - Commandes `set` : mots et chemins d'une règle vérifiés dans la hiérarchie officielle de PAN-OS 11.1. **À confirmer sur

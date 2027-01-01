@@ -7,7 +7,7 @@ signalé « introuvable ». L'évaluation elle-même a lieu dans le worker (tâc
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from fwaudit.audit.loader import PackError, load_packs
 from fwaudit.audit.result import AuditResult
-from fwaudit.audit.rules import PackManifest
+from fwaudit.audit.rules import PackManifest, Severity
 from fwaudit.audit_runs.findings import (
     FindingStore,
     TrackedFinding,
@@ -32,11 +32,17 @@ from fwaudit.core.clock import Clock
 from fwaudit.core.errors import NotFoundError, ValidationError
 from fwaudit.db import audit_log, jobs
 from fwaudit.db.models import AuditRunRow, ConfigImportRow, FindingTrackingRow
-from fwaudit.reports.formats import ReportFile, ReportFormat, render_report
-from fwaudit.reports.view import ReportInfo
+from fwaudit.reports.formats import ReportFormat
+from fwaudit.reports.view import FollowUp, ReportData, ReportInfo
 
 AUDIT_JOB = "audit.run"
 REPORT_TITLE = "Rapport d'audit"
+TRACKING_LABELS = {
+    Tracking.TODO: "À traiter",
+    Tracking.IN_PROGRESS: "En cours",
+    Tracking.FIXED: "Corrigé",
+    Tracking.EXCEPTION: "Exception",
+}
 MAX_RUNS_LISTED = 50
 OUTDATED = "Analyse faite par une version antérieure de l'application : relancer l'analyse."
 
@@ -263,8 +269,13 @@ class AuditRunService:
             },
         )
 
-    def report(self, audit_id: int, report_format: ReportFormat) -> ReportFile:
-        """Rapport d'un audit au format demandé (export journalisé).
+    def report(
+        self, audit_id: int, report_format: ReportFormat, weighting: Mapping[Severity, int]
+    ) -> ReportData:
+        """Données du rapport d'un audit, suivi du jour compris (export journalisé).
+
+        La mise en forme, plus longue, se fait après la transaction : voir
+        :func:`~fwaudit.reports.formats.render_report`.
 
         Raises:
             NotFoundError: audit invisible.
@@ -272,15 +283,46 @@ class AuditRunService:
             ValidationError: audit sans résultat.
         """
         row = self.get(audit_id, Permission.REPORT_EXPORT)
+        config_import = row.config_import
+        copy = config_import.base_id is not None
+        number = config_import.base_id or config_import.id
         info = ReportInfo(
             title=REPORT_TITLE,
-            source_name=row.config_import.filename,
+            project=config_import.project.name,
+            source_name=config_import.filename,
             generated_at=self._clock.now(),
             generated_by=self._ctx.username,
+            reference=f"(configuration n° {number}, analyse n° {row.id})",
+            working_copy=copy,
+            stale=config_import.revision != row.revision,
         )
-        report = render_report(self.result(row), info, report_format)
+        data = ReportData(info, self.result(row), weighting, self._follow_ups(row))
         self._audit("audit.report.exported", row, {"format": report_format.value})
-        return ReportFile(report.content, f"audit-{row.id}.{report.extension}", report.media_type)
+        return data
+
+    def _follow_ups(self, row: AuditRunRow) -> dict[tuple[str, str], FollowUp]:
+        """Suivi du projet, par contrôle et élément."""
+        today = self._clock.now().date()
+        entries = self._db.scalars(
+            select(FindingTrackingRow).where(
+                FindingTrackingRow.project_id == row.config_import.project_id
+            )
+        )
+        found: dict[tuple[str, str], FollowUp] = {}
+        for entry in entries:
+            status, until = Tracking(entry.status), entry.exception_until
+            exception = status is Tracking.EXCEPTION
+            excepted = exception and until is not None and until >= today
+            expired = exception and not excepted
+            found[entry.rule_id, entry.element_id] = FollowUp(
+                TRACKING_LABELS[Tracking.TODO if expired else status],
+                entry.comment,
+                entry.justification if exception else "",
+                until,
+                excepted,
+                expired,
+            )
+        return found
 
     def _audit(self, action: str, row: AuditRunRow, details: dict[str, Any]) -> None:
         audit_log.append_event(
