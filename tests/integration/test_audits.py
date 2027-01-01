@@ -87,8 +87,8 @@ def test_audit_pipeline_end_to_end(world: World) -> None:
     assert row.status == "queued"
     assert row.packs == {
         "requested": {
-            "anssi": "1.0.1",
-            "paloalto": "1.0.1",
+            "anssi": "1.1.0",
+            "paloalto": "1.1.0",
         }
     }
     job = db.get(JobRow, row.job_id)
@@ -131,7 +131,7 @@ def test_audit_requests_are_validated(world: World) -> None:
     with pytest.raises(ValidationError, match="Aucun pack"):
         svc.create(config_import.id, [])
     only = svc.create(config_import.id, ["paloalto", "paloalto"])
-    assert only.packs == {"requested": {"paloalto": "1.0.1"}}
+    assert only.packs == {"requested": {"paloalto": "1.1.0"}}
 
     imports = ImportService(world.db, world.clock, auditor)
     pending = imports.create(world.projects["a"].id, "x.xml", AUDIT_CASES, world.box)
@@ -274,7 +274,7 @@ def test_api_audits(client: TestClient, world: World) -> None:
     launched = client.post(url, json={"packs": ["paloalto"]}, headers=headers)
     assert launched.status_code == 202
     body = launched.json()
-    assert body["status"] == "queued" and body["packs"] == {"paloalto": "1.0.1"}
+    assert body["status"] == "queued" and body["packs"] == {"paloalto": "1.1.0"}
     assert client.get(f"/api/v1/audits/{body['id']}").json()["result"] is None
 
     _work(world.settings)

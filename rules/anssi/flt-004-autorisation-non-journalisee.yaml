@@ -7,8 +7,8 @@ referential: anssi
 reference:
   document: "Recommandations de sécurité pour l'architecture d'un système de journalisation"
   version: "ANSSI-PA-012, v2.0 (2022-01-28)"
-  url: "https://cyber.gouv.fr/sites/default/files/2022/01/anssi-guide-recommandations_securite_architecture_systeme_journalisation.pdf"
-  section: "Journalisation des équipements de filtrage"
+  url: "https://messervices.cyber.gouv.fr/guides/recommandations-de-securite-pour-larchitecture-dun-systeme-de-journalisation"
+  section: "R2 (§ 2.1), par équipement et non par règle"
 reference_a_verifier: true
 severity: medium
 condition:

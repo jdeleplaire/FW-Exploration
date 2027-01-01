@@ -7,9 +7,9 @@ referential: anssi
 reference:
   document: "Recommandations de sécurité pour l'architecture d'un système de journalisation"
   version: "ANSSI-PA-012, v2.0 (2022-01-28)"
-  url: "https://cyber.gouv.fr/sites/default/files/2022/01/anssi-guide-recommandations_securite_architecture_systeme_journalisation.pdf"
-  section: "Centralisation des journaux"
-reference_a_verifier: true
+  url: "https://messervices.cyber.gouv.fr/guides/recommandations-de-securite-pour-larchitecture-dun-systeme-de-journalisation"
+  section: "R9 (§ 3.1)"
+reference_a_verifier: false
 severity: medium
 condition:
   subject: admin_access

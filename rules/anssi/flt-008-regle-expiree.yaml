@@ -6,10 +6,10 @@ description: >-
 referential: anssi
 reference:
   document: "Recommandations pour la définition d'une politique de filtrage réseau d'un pare-feu"
-  version: "ANSSI, note technique, 2013"
-  url: "https://cyber.gouv.fr/sites/default/files/IMG/pdf/NP_Politique_pare_feu_NoteTech.pdf"
-  section: "Maintien en condition de sécurité de la politique (revue des règles)"
-reference_a_verifier: true
+  version: "DAT-NT-006/ANSSI/SDE/NP, v1.0 (2013-03-30)"
+  url: "https://messervices.cyber.gouv.fr/guides/definition-dune-politique-de-pare-feu"
+  section: "R15 (§ 6.3)"
+reference_a_verifier: false
 severity: medium
 condition:
   subject: security_rule

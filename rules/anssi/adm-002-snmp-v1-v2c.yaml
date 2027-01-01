@@ -7,7 +7,8 @@ referential: anssi
 reference:
   document: "Recommandations relatives à l'administration sécurisée des systèmes d'information"
   version: "ANSSI-PA-022, v3.0 (2021-05-11)"
-  section: "Protocoles d'administration sécurisés"
+  url: "https://messervices.cyber.gouv.fr/guides/recommandations-relatives-ladministration-securisee-des-si"
+  section: "R24 (§ 6.2), qui ne cite pas SNMP"
 reference_a_verifier: true
 severity: medium
 condition:

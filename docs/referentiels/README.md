@@ -1,38 +1,57 @@
 # Référentiels utilisés par les contrôles
 
-Catalogue des sources citées dans `rules/`. Il contient des métadonnées et des liens, pas le texte des documents.
-
-État de vérification au 2027-01-01 : les sites de l'ANSSI et de Palo Alto Networks n'étaient pas joignables
-depuis l'environnement de développement. Les informations ci-dessous viennent de résultats de recherche web ;
-**aucun document n'a encore été lu**. Les sections et numéros de recommandation restent donc à relever, et
-chaque contrôle garde `reference_a_verifier: true`.
+Catalogue des sources citées dans `rules/` : métadonnées, liens et empreintes, sans le texte des documents.
+Tous ont été consultés le 2027-01-01. Aucun lien n'est suivi par l'application à l'exécution.
 
 ## ANSSI
 
+Licence lue dans chaque document : **Licence Ouverte** (Etalab), qui autorise la rediffusion avec mention de la
+source et de la date. Fichiers publiés sur MesServicesCyber, la plateforme de l'ANSSI.
+
 | Document | Référence, version | Date | Licence | Lien |
 |---|---|---|---|---|
-| Recommandations pour la définition d'une politique de filtrage réseau d'un pare-feu | à relever | à relever | à relever | [PDF](https://cyber.gouv.fr/sites/default/files/IMG/pdf/NP_Politique_pare_feu_NoteTech.pdf) |
-| Note sur le nettoyage d'une politique de pare-feu (titre exact à relever) | DAT-NT-32/ANSSI/SDE/NP | 2016-08-04 | à relever | [PDF](https://cyber.gouv.fr/sites/default/files/2016/08/np_nettoyage-politique-pare-feu.pdf) |
-| Préconisations pour les pare-feux d'une zone exposée à Internet (titre exact à relever) | ANSSI-PA-044, v1 | à relever | à relever | [PDF](https://cyber.gouv.fr/sites/default/files/2018/01/guide_preconisations-pare-feux-zone-exposee-internet_anssi_pa_044_v1.pdf) |
-| Guide sur la passerelle Internet sécurisée (titre exact à relever) | v3.0 | 2020-06-19 | à relever | [PDF](https://cyber.gouv.fr/sites/default/files/2020/06/anssi-guide-passerelle_internet_securisee-v3.pdf) |
-| Recommandations relatives à l'administration sécurisée des systèmes d'information | ANSSI-PA-022, v3.0 | 2021-05-11 | à relever (v2.0 anglaise : Licence Ouverte 2.0) | à relever |
-| Recommandations de sécurité pour l'architecture d'un système de journalisation | ANSSI-PA-012, v2.0 | 2022-01-28 | Licence Ouverte 2.0 (Etalab) | [PDF](https://cyber.gouv.fr/sites/default/files/2022/01/anssi-guide-recommandations_securite_architecture_systeme_journalisation.pdf) |
+| Recommandations pour la définition d'une politique de filtrage réseau d'un pare-feu | DAT-NT-006/ANSSI/SDE/NP, v1.0 | 2013-03-30 | Licence Ouverte | [page](https://messervices.cyber.gouv.fr/guides/definition-dune-politique-de-pare-feu) |
+| Recommandations et méthodologie pour le nettoyage d'une politique de filtrage réseau d'un pare-feu | DAT-NT-32/ANSSI/SDE/NP, v1.0 | 2016-08-04 | Licence Ouverte | [page](https://messervices.cyber.gouv.fr/guides/recommandations-et-methodologie-pour-le-nettoyage-dune-politique-de-filtrage-reseau) |
+| Recommandations pour choisir des pare-feux maîtrisés dans les zones exposées à Internet | ANSSI-PA-044, v1.0 | 2018-01-22 | Licence Ouverte v1 | [page](https://messervices.cyber.gouv.fr/guides/recommandations-pour-choisir-des-pare-feux-maitrises-dans-les-zones-exposees-internet) |
+| Recommandations relatives à l'interconnexion d'un système d'information à Internet | ANSSI-PA-066, v3.0 | 2020-06-19 | Licence Ouverte v2.0 | [page](https://messervices.cyber.gouv.fr/guides/recommandations-relatives-linterconnexion-dun-si-internet) |
+| Recommandations relatives à l'administration sécurisée des systèmes d'information | ANSSI-PA-022, v3.0 | 2021-05-11 | Licence Ouverte v2.0 | [page](https://messervices.cyber.gouv.fr/guides/recommandations-relatives-ladministration-securisee-des-si) |
+| Recommandations de sécurité pour l'architecture d'un système de journalisation | ANSSI-PA-012, v2.0 | 2022-01-28 | Licence Ouverte v2.0 | [page](https://messervices.cyber.gouv.fr/guides/recommandations-de-securite-pour-larchitecture-dun-systeme-de-journalisation) |
 
-La recherche n'a fait apparaître aucun guide de l'ANSSI propre à PAN-OS.
+Aucun guide de l'ANSSI propre à PAN-OS n'a été trouvé. PA-044 et PA-066 ne sont cités par aucun contrôle.
+
+Empreintes SHA-256 des PDF lus :
+
+| Référence | SHA-256 |
+|---|---|
+| DAT-NT-006 | `cae63c9ee41431afd3e904d58b3072593d721abca39c8f75b74f130143ce9964` |
+| DAT-NT-32 | `dae533f93592f05123b1942bc7937716e7e961a00feb69b7181c8371d42435dc` |
+| PA-044 | `bbbcd63e2189cf0d205c9c87ebfa2ad508eda7dbc79546e420067a5c7b8e40cf` |
+| PA-066 | `44021a8e36e5c15e7121a858bb0c0e7543bdfaa6cb49d410c30325e3ca99781f` |
+| PA-022 | `f7c943ec8788c797d4db829ddfca0919c543d3b046cec120e7433de2a3a25510` |
+| PA-012 | `0678e0622c43dad22202d69b11bb3a50e746473ca061c4048a5243d2f6527dd4` |
 
 ## Palo Alto Networks
 
-Documentation de l'éditeur : liens et titres seulement, conditions de réutilisation non lues.
+Documentation de l'éditeur : liens et titres de sections seulement. Conditions de réutilisation non lues, donc
+aucune copie dans le dépôt.
 
-| Page | Sujet | Lien |
-|---|---|---|
-| Security Policy Rule Best Practices | règles, applications, profils, journalisation | [page](https://docs.paloaltonetworks.com/best-practices/security-policy-best-practices/security-policy-best-practices/deploy-security-policy-best-practices/security-policy-rule-best-practices) |
-| Security Policy Rulebase Best Practices | ordre des règles, règles masquées, revue | [page](https://docs.paloaltonetworks.com/best-practices/security-policy-best-practices/security-policy-best-practices/deploy-security-policy-best-practices/security-policy-rulebase-best-practices) |
-| Policy Optimizer Best Practices | règles inutilisées | [page](https://docs.paloaltonetworks.com/best-practices/security-policy-best-practices/security-policy-best-practices/deploy-security-policy-best-practices/policy-optimizer-best-practices) |
-| Deploy Administrative Access Best Practices (10.1) | accès d'administration | [page](https://docs.paloaltonetworks.com/best-practices/10-1/administrative-access-best-practices/administrative-access-best-practices/deploy-administrative-access-best-practices) |
+| Page | Sections utiles | Mise à jour | Lien |
+|---|---|---|---|
+| Security Policy Rule Best Practices | Applications and Services ; Logging and Log Forwarding ; Security Profiles | 2026-01-16 | [page](https://docs.paloaltonetworks.com/best-practices/security-policy-best-practices/security-policy-best-practices/deploy-security-policy-best-practices/security-policy-rule-best-practices) |
+| Security Policy Rulebase Best Practices | ordre des règles, règles masquées (« shadowing ») | 2026-01-16 | [page](https://docs.paloaltonetworks.com/best-practices/security-policy-best-practices/security-policy-best-practices/deploy-security-policy-best-practices/security-policy-rulebase-best-practices) |
+| Policy Optimizer Best Practices | règles et applications inutilisées | 2026-01-16 | [page](https://docs.paloaltonetworks.com/best-practices/security-policy-best-practices/security-policy-best-practices/deploy-security-policy-best-practices/policy-optimizer-best-practices) |
+| Deploy Administrative Access Best Practices (10.1) | Manage Administrator Access ; Restrict Access to the Management Interface | 2023-08-28 | [page](https://docs.paloaltonetworks.com/best-practices/10-1/administrative-access-best-practices/administrative-access-best-practices/deploy-administrative-access-best-practices) |
+
+## Références encore à vérifier
+
+| Contrôle | Ce que le document ne couvre pas |
+|---|---|
+| ANSSI-ADM-002 (SNMP v1/v2c) | R24 de PA-022 demande des protocoles sécurisés mais ne cite pas SNMP |
+| ANSSI-FLT-004 (autorisation non journalisée) | R2 de PA-012 vise les équipements, pas chaque règle |
+| ANSSI-FLT-009 (règle masquée) | R4 et R15 de DAT-NT-32 visent les règles redondantes, pas les actions contraires |
+| ANSSI-FLT-010 (services sensibles) | R4 de DAT-NT-006 demande des sources précises, sans liste de services |
 
 ## Règles de mise à jour
 
 - Ne passer `reference_a_verifier` à `false` qu'après lecture du document, avec section ou numéro relevé.
 - Un PDF n'est ajouté au dépôt que si sa licence, lue dans le document, autorise la rediffusion ; la source est citée.
-- Aucun de ces liens n'est suivi par l'application à l'exécution.

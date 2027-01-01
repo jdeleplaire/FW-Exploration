@@ -5,11 +5,11 @@ description: >-
   inutiles doivent être retirées lors des revues périodiques.
 referential: anssi
 reference:
-  document: "Recommandations pour la définition d'une politique de filtrage réseau d'un pare-feu"
-  version: "ANSSI, note technique, 2013"
-  url: "https://cyber.gouv.fr/sites/default/files/IMG/pdf/NP_Politique_pare_feu_NoteTech.pdf"
-  section: "Maintien en condition de sécurité de la politique (revue des règles)"
-reference_a_verifier: true
+  document: "Recommandations et méthodologie pour le nettoyage d'une politique de filtrage réseau d'un pare-feu"
+  version: "DAT-NT-32/ANSSI/SDE/NP, v1.0 (2016-08-04)"
+  url: "https://messervices.cyber.gouv.fr/guides/recommandations-et-methodologie-pour-le-nettoyage-dune-politique-de-filtrage-reseau"
+  section: "R5 (§ 3.1.2)"
+reference_a_verifier: false
 severity: low
 condition:
   subject: security_rule

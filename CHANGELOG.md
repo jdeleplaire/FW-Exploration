@@ -12,7 +12,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 - Worker sans réseau ni sous-processus ; analyse bornée en taille, éléments et durée ; aucun nouvel essai.
 - Connexion limitée aussi par adresse ; corps de requête bornés avant lecture ; recherches absentes des logs.
 - CI : scan bloquant dès la gravité haute sans exception, SBOM, licences, rapport daté, test sans réseau.
-- Catalogue des référentiels ANSSI et Palo Alto (`docs/referentiels/`).
+- Référentiels ANSSI et Palo Alto lus et catalogués (`docs/referentiels/`) ; packs de règles 1.1.0 : recommandation
+  ou section citée pour chaque contrôle, 18 références vérifiées sur 22.
 
 ### Ajouté
 - Initialisation du dépôt : structure, garde-fous de confidentialité, CI qualité et sécurité, prompt maître, ADR-0001.

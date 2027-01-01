@@ -5,10 +5,10 @@ description: >-
   jamais atteinte. Si les actions diffèrent, l'intention de l'administrateur n'est pas appliquée.
 referential: anssi
 reference:
-  document: "Recommandations pour la définition d'une politique de filtrage réseau d'un pare-feu"
-  version: "ANSSI, note technique, 2013"
-  url: "https://cyber.gouv.fr/sites/default/files/IMG/pdf/NP_Politique_pare_feu_NoteTech.pdf"
-  section: "Ordonnancement des règles"
+  document: "Recommandations et méthodologie pour le nettoyage d'une politique de filtrage réseau d'un pare-feu"
+  version: "DAT-NT-32/ANSSI/SDE/NP, v1.0 (2016-08-04)"
+  url: "https://messervices.cyber.gouv.fr/guides/recommandations-et-methodologie-pour-le-nettoyage-dune-politique-de-filtrage-reseau"
+  section: "R4 et R15 (§ 3.1.2 et 4.4), règles redondantes seulement"
 reference_a_verifier: true
 severity: medium
 condition:

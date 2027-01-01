@@ -143,6 +143,12 @@ Choix faits en phase 1 :
   les fichiers sources sont chiffrés. Recommandation : volume sur disque chiffré.
 - Sortie réseau : le worker n'a aucun réseau ; Docker ne sait pas publier un port et couper simplement la sortie
   du conteneur web. Règle de pare-feu de l'hôte à documenter ; test en réseau coupé en CI.
-- Référentiels ANSSI et Palo Alto : catalogue dans `docs/referentiels/` (demande du 2027-01-01). Documents pas
-  encore lus, sites bloqués par le réseau de développement : références « à vérifier » jusqu'à leur lecture.
+- Référentiels ANSSI et Palo Alto : lus le 2027-01-01, catalogue et empreintes dans `docs/referentiels/`. 18 contrôles
+  sur 22 ont une référence vérifiée. Les six PDF de l'ANSSI sont rediffusables, mais dépassent la limite de
+  500 Ko du hook `check-added-large-files` : ajout en attente d'un accord sur une exception limitée à ce dossier.
+- CVE-2026-120664 (OpenSSL 3.5.10, haute, publiée le 2026-12-22) : aucun correctif dans Alpine 3.25 ni edge au
+  2027-01-01. Le scan d'image échoue, comme prévu par D8 ; aucune exception n'est posée. Le défaut demande un
+  rappel de vérification qui accepte toutes les erreurs de certificat, ce que l'application n'utilise pas.
+  La roue `cryptography` 51.0.1 embarque aussi OpenSSL (4.1.1, 1er décembre 2026), invisible pour Grype :
+  à suivre à la main à chaque avis OpenSSL.
 - Échantillon synthétique de tech-support : structure à confirmer par l'utilisateur, sans fichier réel.

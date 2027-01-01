@@ -6,10 +6,10 @@ description: >-
 referential: paloalto
 reference:
   document: "Deploy Administrative Access Best Practices"
-  version: "10.1"
+  version: "10.1, page mise à jour le 2023-08-28"
   url: "https://docs.paloaltonetworks.com/best-practices/10-1/administrative-access-best-practices/administrative-access-best-practices/deploy-administrative-access-best-practices"
-  section: "Administrative accounts"
-reference_a_verifier: true
+  section: "Manage Administrator Access"
+reference_a_verifier: false
 severity: high
 vendors: [paloalto]
 condition:

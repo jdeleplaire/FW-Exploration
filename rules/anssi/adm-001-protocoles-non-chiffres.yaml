@@ -7,8 +7,9 @@ referential: anssi
 reference:
   document: "Recommandations relatives à l'administration sécurisée des systèmes d'information"
   version: "ANSSI-PA-022, v3.0 (2021-05-11)"
-  section: "Protocoles d'administration sécurisés"
-reference_a_verifier: true
+  url: "https://messervices.cyber.gouv.fr/guides/recommandations-relatives-ladministration-securisee-des-si"
+  section: "R24 (§ 6.2)"
+reference_a_verifier: false
 severity: high
 condition:
   subject: admin_service

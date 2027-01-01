@@ -6,9 +6,10 @@ description: >-
 referential: paloalto
 reference:
   document: "Security Policy Rule Best Practices"
+  version: "page mise à jour le 2026-01-16"
   url: "https://docs.paloaltonetworks.com/best-practices/security-policy-best-practices/security-policy-best-practices/deploy-security-policy-best-practices/security-policy-rule-best-practices"
-  section: "Log at session end"
-reference_a_verifier: true
+  section: "Logging and Log Forwarding"
+reference_a_verifier: false
 severity: low
 vendors: [paloalto]
 condition:

@@ -160,6 +160,7 @@ def test_healthcheck(monkeypatch: pytest.MonkeyPatch, settings: Settings, tmp_pa
     cert = self_signed(tmp_path)
     tls = settings.model_copy(update={"tls_enabled": True, "tls_cert_file": cert})
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(cert, tmp_path / "tls.key")
     with http_server(context) as port:
         monkeypatch.setattr(cli, "load_settings", lambda: tls)
