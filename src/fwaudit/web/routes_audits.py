@@ -8,18 +8,20 @@ HTMX ne fait que remplacer la liste des constats.
 from __future__ import annotations
 
 from datetime import date
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, Query
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BeforeValidator, ConfigDict, Field, StringConstraints
 
+from fwaudit.audit.result import Status
 from fwaudit.audit_runs.findings import (
     FindingCriteria,
     TrackedFinding,
     Tracking,
     control_exceptions,
+    fixable,
     score,
     weights,
 )
@@ -28,6 +30,7 @@ from fwaudit.auth.rbac import Permission
 from fwaudit.auth.service import AuthContext
 from fwaudit.core.errors import ValidationError
 from fwaudit.db.models import AuditRunRow, ConfigImportRow, JobRow
+from fwaudit.editing.service import WorkingCopyService
 from fwaudit.imports.service import ImportService
 from fwaudit.reports.formats import ReportFormat
 from fwaudit.web.deps import Ctx, Web
@@ -187,6 +190,9 @@ def _finding_page(
         control=controls[item.row.rule_id],
         entry=entry or _entry(item),
         can_track=svc.can_run(run.config_import),
+        can_fix=controls[item.row.rule_id].fix is not None
+        and item.row.status == Status.NON_COMPLIANT.value
+        and ctx.can(Permission.CONFIG_EDIT, run.config_import.project_id),
         error=error,
         status_code=400 if error else 200,
     )
@@ -217,6 +223,40 @@ def track_finding(
         return _finding_page(web, ctx, svc.finding(audit_id, finding_id), entry, str(exc))
     web.db.commit()
     return redirect(audit_url(audit_id) + "/findings/" + str(int(finding_id)))
+
+
+class FixForm(CsrfForm):
+    """Application d'un correctif : au constat, ou à tous ceux du contrôle."""
+
+    scope: Literal["one", "all"] = "one"
+
+
+@router.post("/audits/{audit_id}/findings/{finding_id}/fix")
+def fix_finding(
+    web: Web, ctx: Ctx, audit_id: int, finding_id: int, form: Annotated[FixForm, Form()]
+) -> Response:
+    """Applique le correctif du contrôle sur la copie de travail, créée au besoin."""
+    check_csrf(web.token, form.csrf_token)
+    svc = _service(web, ctx)
+    svc.get(audit_id, Permission.CONFIG_EDIT)
+    run, item = svc.finding(audit_id, finding_id)
+    copies = WorkingCopyService(web.db, web.state.clock, ctx)
+    fix = {c.rule_id: c.fix for c in svc.overview(run).controls}[item.row.rule_id]
+    try:
+        if fix is None or item.row.status != Status.NON_COMPLIANT.value:
+            raise ValidationError("Aucun correctif automatique pour ce constat.")
+        copy = copies.open(run.import_id)
+        targets = (
+            [item.row.element_id]
+            if form.scope == "one"
+            else fixable(web.db, run, item.row.rule_id, web.state.clock.now().date())
+        )
+        copies.fix(copy.id, targets, fix, item.row.rule_id)
+    except ValidationError as exc:
+        web.db.rollback()
+        return _finding_page(web, ctx, svc.finding(audit_id, finding_id), error=str(exc))
+    web.db.commit()
+    return redirect("/imports/" + str(int(copy.id)) + "/changes")
 
 
 @router.get("/audits/{audit_id}/report")

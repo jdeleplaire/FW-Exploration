@@ -17,6 +17,7 @@ EXPECTED = {
         Permission.CONFIG_VIEW,
         Permission.CONFIG_IMPORT,
         Permission.CONFIG_EXPORT,
+        Permission.CONFIG_EDIT,
         Permission.CONFIG_DELETE,
         Permission.AUDIT_RUN,
         Permission.REPORT_EXPORT,

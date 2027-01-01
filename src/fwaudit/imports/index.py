@@ -67,12 +67,27 @@ def _element_rows(import_id: int, document: NirDocument) -> Iterator[dict[str, A
                 if isinstance(element, _CONTAINERS):
                     continue
                 seq += 1
-                yield _row(import_id, seq, device.name, context.name, element)
+                place = Place(device.name, context.name, context.id)
+                yield element_row(import_id, seq, place, element)
 
 
-def _row(
-    import_id: int, seq: int, device: str, context: str, element: NirElement
-) -> dict[str, Any]:
+@dataclass(frozen=True, slots=True)
+class Place:
+    """Contexte d'un élément.
+
+    Attributes:
+        device: nom de l'équipement.
+        context: nom du contexte.
+        context_id: identifiant du contexte ; deux équipements peuvent porter le même nom.
+    """
+
+    device: str
+    context: str
+    context_id: str
+
+
+def element_row(import_id: int, seq: int, place: Place, element: NirElement) -> dict[str, Any]:
+    """Ligne d'index d'un élément."""
     data = element.model_dump(mode="json")
     origin = element.origin
     return {
@@ -80,8 +95,9 @@ def _row(
         "seq": seq,
         "element_id": element.id,
         "kind": kind_of(element.id),
-        "device": device,
-        "context": context,
+        "device": place.device,
+        "context": place.context,
+        "context_id": place.context_id,
         "name": element.name,
         "name_key": element.name.casefold(),
         "stage": data.get("stage"),
@@ -108,10 +124,10 @@ def _reference_rows(import_id: int, document: NirDocument) -> Iterator[dict[str,
 def _range_rows(import_id: int, document: NirDocument) -> Iterator[dict[str, Any]]:
     for context in document.contexts():
         for address in context.addresses:
-            yield from _ranges(import_id, address)
+            yield from address_ranges(import_id, address)
 
 
-def _ranges(import_id: int, address: AddressObject) -> Iterator[dict[str, Any]]:
+def address_ranges(import_id: int, address: AddressObject) -> Iterator[dict[str, Any]]:
     """Plages exactes ; FQDN et masques non contigus n'en ont pas."""
     covered = address.to_set()
     for family, intervals in ((4, covered.v4.intervals), (6, covered.v6.intervals)):

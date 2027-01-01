@@ -72,6 +72,18 @@ MATRIX: dict[tuple[str, str], tuple[int, int, int, int]] = {
     ("GET", "/imports/{import_id}/export"): WRITE,
     ("POST", "/imports/{import_id}/delete"): DELETE,
     ("GET", "/imports/{import_id}/analysis"): VIEW,
+    # Copie de travail : 400 ou 404 après contrôle du rôle, l'import étant refusé et sans copie.
+    ("GET", "/imports/{import_id}/changes"): (400, 400, 400, 404),
+    ("POST", "/imports/{import_id}/copy"): WRITE,
+    ("POST", "/imports/{import_id}/undo"): (404, 404, 403, 404),
+    ("GET", "/imports/{import_id}/elements/{element_id}/edit"): (404, 404, 403, 404),
+    ("POST", "/imports/{import_id}/elements/{element_id}/edit"): (404, 404, 403, 404),
+    ("GET", "/imports/{import_id}/elements/{element_id}/new"): (404, 404, 403, 404),
+    ("POST", "/imports/{import_id}/elements/{element_id}/new"): (404, 404, 403, 404),
+    ("POST", "/imports/{import_id}/elements/{element_id}/action"): (404, 404, 403, 404),
+    ("GET", "/imports/{import_id}/commands"): (404, 404, 403, 404),
+    ("GET", "/imports/{import_id}/commands/file"): (404, 404, 403, 404),
+    ("POST", "/audits/{audit_id}/findings/{finding_id}/fix"): (404, 404, 403, 404),
     ("POST", "/imports/{import_id}/audits"): WRITE,
     ("GET", "/audits/{audit_id}"): VIEW,
     # Analyse en échec : le constat n'existe pas, mais le rôle est vérifié avant.
@@ -96,6 +108,10 @@ BODIES: dict[str, dict[str, str]] = {
     "/account/password": {"current": "x", "new": "y", "confirm": "y"},
     "/imports/{import_id}/audits": {"packs": "inconnu"},
     "/audits/{audit_id}/findings/{finding_id}": {"status": "todo"},
+    "/imports/{import_id}/undo": {"revision": "0"},
+    "/imports/{import_id}/elements/{element_id}/edit": {"revision": "0"},
+    "/imports/{import_id}/elements/{element_id}/new": {"revision": "0"},
+    "/imports/{import_id}/elements/{element_id}/action": {"revision": "0", "action": "disable"},
     "/imports/{import_id}/filters": {"view": "rules", "name": "x", "query": "q=x"},
 }
 
@@ -177,6 +193,8 @@ def _call(
     options: dict[str, object] = {}
     if template.endswith("/report"):
         options["params"] = {"format": "pdf"}
+    if template.endswith("/commands/file"):
+        options["params"] = {"side": "apply"}
     if method != "GET":
         token = csrf if send_csrf else "0" * 64
         headers["X-CSRF-Token"] = token

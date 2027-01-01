@@ -107,7 +107,7 @@ class ContextIndex:
         for rulebase in ctx.rulebases:
             yield from _optional(rulebase.id, "interface", rulebase.interface_id)
             for rule in rulebase.rules:
-                yield from _rule_references(rule)
+                yield from rule_references(rule)
         for nat_rulebase in ctx.nat_rulebases:
             for nat_rule in nat_rulebase.rules:
                 yield from _nat_references(nat_rule)
@@ -245,7 +245,8 @@ def _many(owner: str, kind: str, targets: RefList) -> Iterator[tuple[str, str, s
             yield owner, kind, target
 
 
-def _rule_references(rule: SecurityRule) -> Iterator[tuple[str, str, str]]:
+def rule_references(rule: SecurityRule) -> Iterator[tuple[str, str, str]]:
+    """Références d'une règle de sécurité : (règle, catégorie attendue, cible)."""
     yield from _many(rule.id, "zone", rule.source_zones)
     yield from _many(rule.id, "zone", rule.destination_zones)
     yield from _many(rule.id, "address", rule.sources)

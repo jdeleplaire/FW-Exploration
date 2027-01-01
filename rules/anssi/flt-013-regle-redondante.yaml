@@ -26,3 +26,4 @@ false_positives:
   - >-
     Les règles comparées peuvent différer par la journalisation ou les profils de sécurité, qui ne
     s'appliquent alors jamais pour celle-ci.
+fix: disable

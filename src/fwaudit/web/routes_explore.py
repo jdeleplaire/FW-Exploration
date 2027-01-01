@@ -19,6 +19,8 @@ from pydantic import Field
 from fwaudit.auth.service import AuthContext
 from fwaudit.core.errors import NotFoundError, ValidationError
 from fwaudit.db.models import ConfigImportRow, ElementRow
+from fwaudit.editing.layers import RULE
+from fwaudit.editing.service import WorkingCopyService
 from fwaudit.explore import present
 from fwaudit.explore.query import USAGE_MAX, Criteria, Explorer, Page
 from fwaudit.explore.saved import SavedFilters
@@ -54,7 +56,7 @@ def view_url(import_id: int, view: View, params: dict[str, str] | None = None) -
     return "/imports/" + str(int(import_id)) + "/" + view.tab.value + "?" + query
 
 
-def _ready(web: Web, ctx: AuthContext, import_id: int) -> ConfigImportRow:
+def ready(web: Web, ctx: AuthContext, import_id: int) -> ConfigImportRow:
     """Import visible et analysé.
 
     Raises:
@@ -125,7 +127,7 @@ def _table(web: Web, ctx: AuthContext, target: Target, *, error: str | None = No
 
 def _tab(web: Web, ctx: AuthContext, import_id: int, tab: Tab) -> Response:
     """Vue demandée d'un onglet, la première par défaut."""
-    row = _ready(web, ctx, import_id)
+    row = ready(web, ctx, import_id)
     key = web.request.query_params.get("view")
     view = tab_views(tab)[0] if key is None else find_view(tab, key)
     if view is None:
@@ -146,10 +148,35 @@ def system(web: Web, ctx: Ctx, import_id: int) -> Response:
     return _tab(web, ctx, import_id, Tab.SYSTEM)
 
 
+@dataclass(frozen=True, slots=True)
+class RuleEditor:
+    """Ce que la fiche d'une règle propose.
+
+    Attributes:
+        refusal: raison pour laquelle la règle n'est pas modifiable.
+        exemplars: nombre de contextes qui partagent la règle, dans une copie de travail.
+    """
+
+    refusal: str | None
+    exemplars: int
+
+
+def rule_editor(
+    web: Web, ctx: AuthContext, config: ConfigImportRow, element: ElementRow
+) -> RuleEditor | None:
+    """Actions offertes sur une règle ; ``None`` pour un autre élément ou sans le droit."""
+    service = WorkingCopyService(web.db, web.state.clock, ctx)
+    if element.kind != RULE or not service.can_edit(config):
+        return None
+    refusal = service.refusal(config, element)
+    shared = refusal is None and config.base_id is not None
+    return RuleEditor(refusal, service.exemplars(config, element) if shared else 1)
+
+
 @router.get("/elements/{element_id}", response_class=HTMLResponse)
 def element(web: Web, ctx: Ctx, import_id: int, element_id: ElementIdPath) -> Response:
     """Fiche d'un élément : valeurs, origine, emplacement et usages."""
-    config = _ready(web, ctx, import_id)
+    config = ready(web, ctx, import_id)
     explorer = Explorer(web.db, config.id)
     found = explorer.element(element_id)
     if found is None:
@@ -170,6 +197,7 @@ def element(web: Web, ctx: Ctx, import_id: int, element_id: ElementIdPath) -> Re
         remarks=present.remarks(data),
         origin=present.origin_text(data["origin"]),
         source=data["source_ref"],
+        editor=rule_editor(web, ctx, config, found),
         usages=[(u, view_of(u.row.kind, u.row.name)) for u in usages],
         usages_total=total,
         usages_max=USAGE_MAX,
@@ -190,7 +218,7 @@ def save_filter(
 ) -> Response:
     """Enregistre le filtre affiché pour l'utilisateur."""
     check_csrf(web.token, form.csrf_token)
-    row = _ready(web, ctx, import_id)
+    row = ready(web, ctx, import_id)
     view = _view(form.view)
     criteria = Criteria.parse(view, dict(parse_qsl(form.query, max_num_fields=100)))
     try:
@@ -208,7 +236,7 @@ def delete_filter(
 ) -> Response:
     """Supprime un filtre de l'utilisateur."""
     check_csrf(web.token, form.csrf_token)
-    row = _ready(web, ctx, import_id)
+    row = ready(web, ctx, import_id)
     view = _view(SavedFilters(web.db, web.state.clock, ctx.user_id).delete(filter_id))
     web.db.commit()
     return redirect(view_url(row.id, view))

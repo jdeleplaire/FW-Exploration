@@ -25,7 +25,12 @@ def test_migrations_match_models(engine: Engine) -> None:
         diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
         # Index d'expression : Alembic ne sait pas le comparer sous SQLite.
         names = set(conn.scalars(text("SELECT name FROM sqlite_master")))
-    assert diff == []
+        keys = conn.execute(text("PRAGMA foreign_key_list(config_imports)")).mappings().all()
+    # SQLAlchemy ne relit pas ON DELETE d'une clé déclarée avec sa colonne : vérifiée dans SQLite.
+    copies = [d for d in diff if d[0] in {"add_fk", "remove_fk"} and "base_id" in d[1].column_keys]
+    assert [d for d in diff if d not in copies] == []
+    (base,) = [k for k in keys if k["from"] == "base_id"]
+    assert (base["table"], base["to"], base["on_delete"]) == ("config_imports", "id", "CASCADE")
     assert "uq_users_username_lower" in names
 
 

@@ -22,3 +22,4 @@ message: "La règle « {name} » autorise du trafic sans le journaliser."
 remediation:
   generic: Activer la journalisation de la règle (au minimum en fin de session).
   paloalto: Activer « Log at Session End » et associer un profil de transfert des journaux.
+fix: log_end

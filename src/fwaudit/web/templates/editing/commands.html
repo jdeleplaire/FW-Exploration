@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ _("copy.commands") }} — {{ row.project.name }}{% endblock %}
+{% block main_attributes %} class="wide"{% endblock %}
+{% block content %}
+<h1>{{ _("copy.commands") }}</h1>
+{% include "explore/_tabs.html" %}
+<p class="alert warning">⚠ {{ _("copy.commands.review") }}</p>
+{% for side, lines in sides %}
+<h2>{{ _("copy.commands." ~ side) }}</h2>
+{% if lines %}
+<p><a href="/imports/{{ row.id }}/commands/file?side={{ side }}">{{ _("copy.commands.download") }}</a></p>
+<pre class="commands" tabindex="0">{% for line in lines %}{{ line }}
+{% endfor %}</pre>
+{% else %}<p>{{ _("copy.commands.none") }}</p>{% endif %}
+{% endfor %}
+{% endblock %}

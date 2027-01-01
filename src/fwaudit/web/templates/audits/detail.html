@@ -15,6 +15,7 @@
 <p>{{ _("analysis.run.number") }} {{ run.id }} · {{ run.created_at.strftime("%Y-%m-%d %H:%M") }} UTC · {% for id, version in run.packs.get("requested", {}).items() %}{{ id }} {{ version }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
 {% if run.status == "queued" %}<p class="alert notice" role="status">{{ _("analysis.pending") }}{% if job_state %} ({{ _("imports.job." ~ job_state) }}){% endif %} <a href="/audits/{{ run.id }}">{{ _("imports.refresh") }}</a></p>
 {% elif run.status == "failed" %}<p class="alert error" role="alert">{{ _("analysis.failed") }} {{ run.error }}</p>
+{% elif row.revision != run.revision %}<p class="alert warning" role="status">{{ _("analysis.stale") }}</p>
 {% elif outdated %}<p class="alert warning" role="status">{{ _("analysis.outdated") }}</p>{% endif %}
 {% endif %}
 {% if overview %}

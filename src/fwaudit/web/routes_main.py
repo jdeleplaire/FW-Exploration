@@ -63,9 +63,11 @@ class Card:
 def _cards(web: Web, ctx: AuthContext, query: str, sort: Sort) -> list[Card]:
     """Cartes des projets visibles dont le nom contient ``query``."""
     db = web.db
-    stmt = select(
-        ConfigImportRow.project_id, func.count(), func.max(ConfigImportRow.created_at)
-    ).group_by(ConfigImportRow.project_id)
+    stmt = (
+        select(ConfigImportRow.project_id, func.count(), func.max(ConfigImportRow.created_at))
+        .where(ConfigImportRow.base_id.is_(None))
+        .group_by(ConfigImportRow.project_id)
+    )
     stats = {project_id: (count, last) for project_id, count, last in db.execute(stmt)}
     wanted = query.strip().casefold()
     projects = [p for p in visible(db, ctx, Permission.CONFIG_VIEW) if wanted in p.name_key]

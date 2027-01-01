@@ -30,7 +30,7 @@ F5 hôte → conteneurs.
 | M9 | Fuite de secret dans l'interface, les logs, un export ou une preuve | remplacement dès la lecture, modèle sans secret, test de fuite sur toutes les sorties avec secrets témoins | 2, 6 |
 | M10 | Vol du volume ou d'une sauvegarde | fichiers sources chiffrés en AES-256-GCM, clé hors volume, disque chiffré recommandé | 1, 7 |
 | M11 | Injection de formule dans CSV ou Excel | préfixe neutralisant, cellules Excel écrites en texte | 6 |
-| M12 | Injection dans une commande set par un nom piégé | échappement strict, caractères de contrôle refusés, commande par ligne, « à relire avant application » | 5 |
+| M12 | Injection dans une commande set par un nom piégé | valeur toujours entre guillemets sauf mot simple ; contrôle, caractère invisible, guillemet, « ? » et secret jamais écrits : note à la place ; « à relire avant application » | 5 |
 | M13 | Correctif erroné qui ouvre du trafic | diff, réanalyse, retour arrière, aucune écriture vers un équipement | 5 |
 | M14 | Résultat d'audit trompeur : élément ignoré, règle masquée à tort | élément inconnu signalé, état « indéterminé », couverture affichée, références « à vérifier » | 2, 4 |
 | M15 | Audit détourné par une exception abusive | motif et date de fin obligatoires, auteur journalisé, exceptions comptées à part | 4 |

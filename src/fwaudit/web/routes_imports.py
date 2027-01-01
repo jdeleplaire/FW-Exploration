@@ -164,7 +164,13 @@ def delete(web: Web, ctx: Ctx, import_id: int, form: Annotated[CsrfForm, Form()]
     """Supprime un import."""
     check_csrf(web.token, form.csrf_token)
     svc = _service(web, ctx)
-    project_id = svc.get(import_id).project_id
+    row = svc.get(import_id)
+    # Une copie abandonnée ramène à sa configuration.
+    back = (
+        "/projects/" + str(int(row.project_id))
+        if row.base_id is None
+        else import_url(row.base_id) + "/changes"
+    )
     svc.delete(import_id)
     web.db.commit()
-    return redirect("/projects/" + str(int(project_id)))
+    return redirect(back)

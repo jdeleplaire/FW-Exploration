@@ -1,7 +1,7 @@
 # Pack de règles Palo Alto Networks. Références relevées sur les pages citées le 2027-01-01.
 id: paloalto
 title: Bonnes pratiques Palo Alto Networks — politique de sécurité et administration
-version: 2.0.0
+version: 2.1.0
 referential: paloalto
 nir: [1]
 description: >-
