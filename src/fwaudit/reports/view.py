@@ -10,17 +10,23 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from fwaudit.audit.result import AuditResult, Finding, RuleOutcome
+from fwaudit.audit.result import AuditResult, Control, Finding, Status
 from fwaudit.audit.rules import Reference, Severity
 
 SEVERITY_LABELS: dict[Severity, str] = {
     Severity.CRITICAL: "Critique",
-    Severity.HIGH: "Élevée",
+    Severity.HIGH: "Haute",
     Severity.MEDIUM: "Moyenne",
-    Severity.LOW: "Faible",
+    Severity.LOW: "Basse",
     Severity.INFO: "Information",
 }
 TO_VERIFY = "référence à vérifier"
+STATUS_LABELS: dict[Status, str] = {
+    Status.COMPLIANT: "Conforme",
+    Status.NON_COMPLIANT: "Non conforme",
+    Status.NOT_APPLICABLE: "Non applicable",
+    Status.UNDETERMINED: "Indéterminé",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,11 +48,12 @@ class ReportInfo:
 
 @dataclass(frozen=True, slots=True)
 class OutcomeCounts:
-    """Bilan chiffré des règles."""
+    """Bilan chiffré des contrôles."""
 
     total: int
     applicable: int
     with_findings: int
+    undetermined: int
     errors: int
 
 
@@ -57,38 +64,48 @@ class ReportView:
     Attributes:
         info: en-tête.
         result: résultat d'audit d'origine.
+        findings: constats non conformes, avec leur contrôle.
+        undetermined: nombre d'éléments pour lesquels un contrôle ne conclut pas.
         summary: constats par sévérité, avec leur libellé, de la plus grave à la plus faible.
-        counts: bilan des règles.
+        counts: bilan des contrôles.
         to_verify: règles appliquées dont la référence doit être vérifiée (identifiant, titre).
         errors: règles en erreur.
     """
 
     info: ReportInfo
     result: AuditResult
+    findings: tuple[tuple[Finding, Control], ...]
+    undetermined: int
     summary: tuple[tuple[Severity, str, int], ...]
     counts: OutcomeCounts
     to_verify: tuple[tuple[str, str], ...]
-    errors: tuple[RuleOutcome, ...]
+    errors: tuple[Control, ...]
 
 
 def build_view(result: AuditResult, info: ReportInfo) -> ReportView:
     """Construit la vue d'un résultat."""
     counts = result.summary()
-    outcomes = result.outcomes
+    controls = result.controls
+    by_id = {c.rule_id: c for c in controls}
     return ReportView(
         info=info,
         result=result,
+        findings=tuple((f, by_id[f.rule_id]) for f in result.of_status(Status.NON_COMPLIANT)),
+        undetermined=len(result.of_status(Status.UNDETERMINED)),
         summary=tuple((s, SEVERITY_LABELS[s], counts[s.value]) for s in reversed(Severity)),
         counts=OutcomeCounts(
-            total=len(outcomes),
-            applicable=sum(o.applicable for o in outcomes),
-            with_findings=sum(o.findings > 0 for o in outcomes),
-            errors=sum(o.error is not None for o in outcomes),
+            total=len(controls),
+            applicable=sum(c.status is not Status.NOT_APPLICABLE for c in controls),
+            with_findings=sum(c.findings > 0 for c in controls),
+            undetermined=sum(c.status is Status.UNDETERMINED for c in controls),
+            errors=sum(c.error is not None for c in controls),
         ),
         to_verify=tuple(
-            (o.rule_id, o.title) for o in outcomes if o.applicable and o.reference_a_verifier
+            (c.rule_id, c.title)
+            for c in controls
+            if c.status is not Status.NOT_APPLICABLE and c.reference_a_verifier
         ),
-        errors=tuple(o for o in outcomes if o.error is not None),
+        errors=tuple(c for c in controls if c.error is not None),
     )
 
 

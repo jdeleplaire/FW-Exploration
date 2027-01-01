@@ -11,8 +11,8 @@ from fastapi import APIRouter, Form, Query
 from fastapi.responses import HTMLResponse, Response
 from pydantic import Field
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
 
+from fwaudit.audit_runs.findings import latest_scores, weights
 from fwaudit.auth.admin import AdminService
 from fwaudit.auth.rbac import Permission
 from fwaudit.auth.service import AuthContext
@@ -32,6 +32,7 @@ class Sort(StrEnum):
 
     NAME = "nom"
     RECENT = "recent"
+    SCORE = "score"
 
 
 class ProjectForm(CsrfForm):
@@ -49,28 +50,42 @@ class Card:
         technology: Nom affiché de la technologie.
         imports: Nombre de configurations importées.
         last_import: Date du dernier import, ``None`` s'il n'y en a pas.
+        score: Score de la dernière configuration, ``None`` si elle n'a pas été analysée.
     """
 
     project: Project
     technology: str
     imports: int
     last_import: datetime | None
+    score: int | None
 
 
-def _cards(db: Session, ctx: AuthContext, query: str, sort: Sort) -> list[Card]:
+def _cards(web: Web, ctx: AuthContext, query: str, sort: Sort) -> list[Card]:
     """Cartes des projets visibles dont le nom contient ``query``."""
+    db = web.db
     stmt = select(
         ConfigImportRow.project_id, func.count(), func.max(ConfigImportRow.created_at)
     ).group_by(ConfigImportRow.project_id)
     stats = {project_id: (count, last) for project_id, count, last in db.execute(stmt)}
     wanted = query.strip().casefold()
+    projects = [p for p in visible(db, ctx, Permission.CONFIG_VIEW) if wanted in p.name_key]
+    scores = latest_scores(
+        db, [p.id for p in projects], web.state.clock.now().date(), weights(web.state.settings)
+    )
     cards = [
-        Card(p, TECHNOLOGIES.get(p.technology, p.technology), *stats.get(p.id, (0, None)))
-        for p in visible(db, ctx, Permission.CONFIG_VIEW)
-        if wanted in p.name_key
+        Card(
+            p,
+            TECHNOLOGIES.get(p.technology, p.technology),
+            imports=stats.get(p.id, (0, None))[0],
+            last_import=stats.get(p.id, (0, None))[1],
+            score=scores.get(p.id),
+        )
+        for p in projects
     ]
     if sort is Sort.RECENT:
         cards.sort(key=lambda c: c.last_import or c.project.created_at, reverse=True)
+    if sort is Sort.SCORE:  # le plus faible d'abord, les projets sans score à la fin
+        cards.sort(key=lambda c: (c.score is None, c.score or 0))
     return cards
 
 
@@ -85,7 +100,7 @@ def _home(
     return web.render(
         "home.html",
         ctx=ctx,
-        cards=_cards(web.db, ctx, query, sort),
+        cards=_cards(web, ctx, query, sort),
         query=query,
         sort=sort.value,
         sorts=[s.value for s in Sort],

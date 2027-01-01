@@ -10,7 +10,7 @@ Conventions :
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any, override
 
 from sqlalchemy import (
@@ -18,6 +18,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -220,8 +221,9 @@ class ConfigImportRow(Base):
     parser: Mapped[str] = mapped_column(String(64))
     parser_version: Mapped[str | None] = mapped_column(String(32))
     vendor: Mapped[str | None] = mapped_column(String(32))
-    document: Mapped[dict[str, Any] | None]
-    report: Mapped[dict[str, Any] | None]
+    # Volumineux eux aussi : lus à la demande, jamais avec les listes.
+    document: Mapped[dict[str, Any] | None] = mapped_column(deferred=True)
+    report: Mapped[dict[str, Any] | None] = mapped_column(deferred=True)
     stats: Mapped[dict[str, Any] | None]
     error: Mapped[str | None] = mapped_column(Text)
     job_id: Mapped[int | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
@@ -320,11 +322,12 @@ class SavedFilterRow(Base):
 
 
 class AuditRunRow(Base):
-    """Audit d'un import par des packs de règles : résultat complet en JSON (phase 4).
+    """Analyse d'un import par des packs de règles.
 
-    Le résultat (:class:`fwaudit.audit.result.AuditResult`) est revalidé à chaque lecture ; la
-    synthèse par sévérité est dupliquée dans ``summary`` pour les listes. Un audit disparaît avec
-    son import.
+    ``result`` porte le résultat (:class:`fwaudit.audit.result.AuditResult`) sans ses constats, qui
+    sont en lignes dans ``audit_findings`` ; il est revalidé à chaque lecture. ``summary`` (constats
+    par sévérité) et ``controls`` (statut de chaque contrôle, pour le score) en sont extraits pour
+    les listes. Une analyse disparaît avec son import.
     """
 
     __tablename__ = "audit_runs"
@@ -339,11 +342,74 @@ class AuditRunRow(Base):
     requested_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     status: Mapped[str] = mapped_column(String(16), default="queued")
     packs: Mapped[dict[str, Any]]
-    result: Mapped[dict[str, Any] | None]
+    result: Mapped[dict[str, Any] | None] = mapped_column(deferred=True)
     summary: Mapped[dict[str, Any] | None]
+    controls: Mapped[dict[str, Any] | None]
     error: Mapped[str | None] = mapped_column(Text)
     job_id: Mapped[int | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
     created_at: Mapped[datetime]
     updated_at: Mapped[datetime]
 
     config_import: Mapped[ConfigImportRow] = relationship(lazy="joined")
+
+
+class FindingRow(Base):
+    """Constat d'une analyse : élément non conforme, ou pour lequel un contrôle ne conclut pas."""
+
+    __tablename__ = "audit_findings"
+    __table_args__ = (
+        Index("ix_audit_findings_run", "run_id", "seq"),
+        Index("ix_audit_findings_element", "run_id", "rule_id", "element_id"),
+        NO_REUSE,
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("audit_runs.id", ondelete="CASCADE"))
+    seq: Mapped[int]
+    rule_id: Mapped[str] = mapped_column(String(64))
+    severity: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16))
+    element_id: Mapped[str] = mapped_column(Text)
+    element_name: Mapped[str] = mapped_column(Text)
+    device: Mapped[str] = mapped_column(Text)
+    context: Mapped[str] = mapped_column(Text)
+    message: Mapped[str] = mapped_column(Text)
+    # Nom et message en minuscules (``lower()`` de SQLite ignore les lettres accentuées).
+    search: Mapped[str] = mapped_column(Text)
+    # Preuve et emplacement dans le fichier importé.
+    detail: Mapped[dict[str, Any]]
+
+
+class FindingTrackingRow(Base):
+    """Suivi d'un constat dans un projet.
+
+    Rattaché au contrôle et à l'élément, dont l'identifiant est déterministe : le suivi survit à une
+    nouvelle analyse et à un nouvel import de la même configuration.
+    """
+
+    __tablename__ = "finding_tracking"
+    __table_args__ = (
+        UniqueConstraint("project_id", "rule_id", "element_id", name="uq_finding_tracking_target"),
+        CheckConstraint(
+            "status IN ('todo', 'in_progress', 'fixed', 'exception')",
+            name="ck_finding_tracking_status",
+        ),
+        CheckConstraint(
+            "status != 'exception' OR (justification != '' AND exception_until IS NOT NULL)",
+            name="ck_finding_tracking_exception",
+        ),
+        NO_REUSE,
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    rule_id: Mapped[str] = mapped_column(String(64))
+    element_id: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16))
+    comment: Mapped[str] = mapped_column(Text, default="")
+    justification: Mapped[str] = mapped_column(Text, default="")
+    exception_until: Mapped[date | None] = mapped_column(Date)
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime]
+
+    author: Mapped[User | None] = relationship(lazy="joined")

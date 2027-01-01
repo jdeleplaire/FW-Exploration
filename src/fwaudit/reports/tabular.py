@@ -12,10 +12,11 @@ import csv
 import io
 
 from fwaudit.audit.result import AuditResult
-from fwaudit.reports.view import SEVERITY_LABELS, reference_text
+from fwaudit.reports.view import SEVERITY_LABELS, STATUS_LABELS, reference_text
 
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 CSV_COLUMNS = (
+    "statut",
     "severite",
     "regle",
     "titre",
@@ -41,20 +42,23 @@ def csv_report(result: AuditResult) -> bytes:
     buffer = io.StringIO()
     writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n", quoting=csv.QUOTE_MINIMAL)
     writer.writerow(CSV_COLUMNS)
+    controls = {c.rule_id: c for c in result.controls}
     for finding in result.findings:
+        control = controls[finding.rule_id]
         row = (
+            STATUS_LABELS[finding.status],
             SEVERITY_LABELS[finding.severity],
             finding.rule_id,
-            finding.title,
-            finding.referential.value,
-            reference_text(finding.reference),
-            "oui" if finding.reference_a_verifier else "non",
+            control.title,
+            control.referential.value,
+            reference_text(control.reference),
+            "oui" if control.reference_a_verifier else "non",
             finding.device,
             finding.context,
-            finding.subject.value,
+            control.subject.value,
             finding.element_name,
             finding.message,
-            finding.remediation,
+            control.remediation,
         )
         writer.writerow([neutralize(cell) for cell in row])
     return buffer.getvalue().encode("utf-8-sig")

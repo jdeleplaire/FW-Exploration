@@ -24,8 +24,12 @@ _ORIGIN_FLAGS: tuple[tuple[str, str], ...] = (
     (paloalto.EXT_PANORAMA, "inherited"),
 )
 _SHARED: tuple[tuple[str, object], ...] = ((paloalto.EXT_SCOPE, paloalto.SHARED),)
-# Extensions signalant que les services du NIR ne sont qu'une approximation.
-_APPROXIMATE_SERVICES: frozenset[str] = frozenset({paloalto.EXT_SERVICE})
+#: Origines dont l'objet appartient à l'équipement audité : son usage et ses doublons se jugent.
+OWNED: frozenset[str] = frozenset({"user", "shared"})
+# Extensions de provenance ou d'écriture, sans effet sur le contenu d'un objet.
+_NEUTRAL_EXTENSIONS: frozenset[str] = frozenset(
+    {paloalto.EXT_SCOPE, paloalto.EXT_ATTRIBUTES, paloalto.EXT_VALUE}
+)
 # Faits d'administration que le parseur ne renseigne pas encore : une liste vide dans le NIR n'y
 # signifie pas « absent de la configuration », le fait vaut donc « inconnu ».
 # Accès d'administration ne portant que les services d'interface (contextes secondaires) : les
@@ -62,9 +66,22 @@ def origin(extensions: Mapping[str, object]) -> str:
     return "user"
 
 
-def service_approximated(extensions: Mapping[str, object]) -> bool:
-    """Vrai si les services de la règle ne sont qu'une approximation (``application-default``)."""
-    return any(key in extensions for key in _APPROXIMATE_SERVICES)
+def distinguishing(extensions: Mapping[str, object]) -> dict[str, object]:
+    """Attributs propres au constructeur qui peuvent distinguer deux objets de même contenu."""
+    return {k: v for k, v in extensions.items() if k not in _NEUTRAL_EXTENSIONS}
+
+
+def centrally_described(extensions: Mapping[str, object]) -> bool:
+    """Vrai si l'équipement n'est connu que par l'export d'une console centrale.
+
+    Ses réglages locaux n'y figurent pas : un paramètre absent y est inconnu.
+    """
+    return extensions.get(paloalto.EXT_ROLE) == paloalto.ROLE_MANAGED
+
+
+def never_ends(recurrence: str | None) -> bool:
+    """Vrai si la plage horaire se répète sans date de fin."""
+    return recurrence is not None and "<recurring" in recurrence
 
 
 def unmodeled_admin_facts(parser: str) -> frozenset[str]:

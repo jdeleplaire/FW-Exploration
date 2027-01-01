@@ -1,65 +1,135 @@
 {% extends "base.html" %}
-{% block title %}{{ _("audits.detail") }} {{ row.id }}{% endblock %}
+{% block title %}{{ _("analysis.title") }} — {{ row.project.name }}{% endblock %}
+{% block head %}
+  <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"selfRequestsOnly":true,"historyCacheSize":0}'>
+  <script src="/static/htmx.min.js" defer></script>
+{% endblock %}
+{% block main_attributes %} class="wide"{% endblock %}
 {% block content %}
-<h1>{{ _("audits.detail") }} n° {{ row.id }}</h1>
-<dl class="facts">
-  <dt>{{ _("audits.import") }}</dt><dd><a href="/imports/{{ row.import_id }}">n° {{ row.import_id }} — {{ row.config_import.filename }}</a></dd>
-  <dt>{{ _("imports.project") }}</dt><dd>{{ row.config_import.project.name }}</dd>
-  <dt>{{ _("audits.requested") }}</dt><dd>{{ row.created_at.strftime("%Y-%m-%d %H:%M:%S") }}</dd>
-  <dt>{{ _("audits.packs") }}</dt><dd>{% for id, version in row.packs.get("requested", {}).items() %}{{ id }} {{ version }}{% if not loop.last %}, {% endif %}{% endfor %}</dd>
-  <dt>{{ _("imports.status") }}</dt><dd class="status-{{ row.status }}">{{ _("audits.status." ~ row.status) }}{% if row.status == "queued" and job_state %} ({{ _("imports.job." ~ job_state) }}){% endif %}</dd>
-  {% if row.error %}<dt>{{ _("imports.error") }}</dt><dd>{{ row.error }}</dd>{% endif %}
-</dl>
-{% if row.status == "queued" %}<p class="alert notice" role="status">{{ _("audits.pending") }} <a href="/audits/{{ row.id }}">{{ _("imports.refresh") }}</a></p>{% endif %}
-{% if view %}
-{% set r = view.result %}
-{% if can_export %}
-<p>{{ _("audits.downloads") }} :
-{% for f in formats %}<a href="/audits/{{ row.id }}/report?format={{ f.value }}">{{ f.value | upper }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
-</p>
-{% endif %}
-<h2>{{ _("audits.summary") }}</h2>
-<table>
-  <thead><tr>{% for sev, label, count in view.summary %}<th>{{ label }}</th>{% endfor %}</tr></thead>
-  <tbody><tr>{% for sev, label, count in view.summary %}<td class="audit-{{ sev.value }}">{{ count }}</td>{% endfor %}</tr></tbody>
-</table>
-<p>{{ view.counts.applicable }} {{ _("audits.rules") }}, {{ view.counts.with_findings }} {{ _("audits.with_findings") }}{% if view.counts.errors %}, <strong>{{ view.counts.errors }} {{ _("audits.errors") }}</strong>{% endif %}.</p>
-{% if view.errors or r.notes or view.to_verify %}
-<h2>{{ _("audits.warnings") }}</h2>
-{% if view.errors %}
-<div class="alert error"><p>{{ _("audits.rule_errors") }}</p>
-<ul>{% for o in view.errors %}<li><code>{{ o.rule_id }}</code> : {{ o.error }}</li>{% endfor %}</ul></div>
-{% endif %}
-{% if r.notes %}
-<div class="alert warning"><p>{{ _("audits.coverage") }}</p>
-<ul>{% for note in r.notes %}<li>{{ note }}</li>{% endfor %}</ul></div>
-{% endif %}
-{% if view.to_verify %}
-<div class="alert warning"><p>{{ _("audits.to_verify") }}</p>
-<ul>{% for rule_id, title in view.to_verify %}<li><code>{{ rule_id }}</code> — {{ title }}</li>{% endfor %}</ul></div>
-{% endif %}
-{% endif %}
-<h2>{{ _("audits.findings") }} ({{ r.findings | length }})</h2>
-{% if r.findings | length > max_findings %}<p><small>{{ _("audits.truncated") }} {{ max_findings }}.</small></p>{% endif %}
-{% if r.findings %}
-<table>
-  <thead><tr><th>{{ _("imports.severity") }}</th><th>{{ _("audits.rule") }}</th><th>{{ _("audits.element") }}</th><th>{{ _("audits.message") }}</th><th>{{ _("audits.reference") }}</th><th>{{ _("audits.remediation") }}</th></tr></thead>
-  <tbody>
-  {% for f in r.findings[:max_findings] %}
-    <tr>
-      <td class="audit-{{ f.severity.value }}">{{ _("audit_severity." ~ f.severity.value) }}</td>
-      <td><code>{{ f.rule_id }}</code><br>{{ f.title }}</td>
-      <td>{{ f.device }} / {{ f.context }} / {{ f.element_name }}</td>
-      <td>{{ f.message }}</td>
-      <td>{{ f.reference.document }}{% if f.reference.section %}, {{ f.reference.section }}{% endif %}{% if f.reference_a_verifier %} <span class="verify">({{ _("audits.verify") }})</span>{% endif %}</td>
-      <td>{{ f.remediation }}</td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table>
+<h1>{{ row.project.name }}</h1>
+<p>{{ _("explore.configuration") }} n° {{ row.id }} — {{ row.filename }} · <a href="/projects/{{ row.project_id }}">{{ _("explore.change") }}</a></p>
+{% include "explore/_tabs.html" %}
+{% if not run %}
+<p>{{ _("analysis.none") }}</p>
 {% else %}
-<p>{{ _("audits.no_findings") }}</p>
+<p>{{ _("analysis.run.number") }} {{ run.id }} · {{ run.created_at.strftime("%Y-%m-%d %H:%M") }} UTC · {% for id, version in run.packs.get("requested", {}).items() %}{{ id }} {{ version }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+{% if run.status == "queued" %}<p class="alert notice" role="status">{{ _("analysis.pending") }}{% if job_state %} ({{ _("imports.job." ~ job_state) }}){% endif %} <a href="/audits/{{ run.id }}">{{ _("imports.refresh") }}</a></p>
+{% elif run.status == "failed" %}<p class="alert error" role="alert">{{ _("analysis.failed") }} {{ run.error }}</p>
+{% elif outdated %}<p class="alert warning" role="status">{{ _("analysis.outdated") }}</p>{% endif %}
 {% endif %}
+{% if overview %}
+<section class="card" aria-labelledby="titre-score">
+  <h2 id="titre-score">{{ _("analysis.score") }}</h2>
+  <p class="score">{% if score.value is not none %}{{ score.value }} / 100{% else %}{{ _("analysis.score.none") }}{% endif %}</p>
+  <p>{% for status in ["compliant", "non_compliant", "not_applicable"] %}{{ _("finding_status." ~ status) }} : {{ score.counts[status] }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+  <p>{{ _("analysis.score.apart") }} <a href="/audits/{{ run.id }}?status=undetermined#constats">{{ _("analysis.score.undetermined") }} : {{ score.counts["undetermined"] }}</a> · <a href="/audits/{{ run.id }}?tracking=exception#constats">{{ _("analysis.score.exceptions") }} : {{ score.exceptions }}</a></p>
+  <p><small>{{ _("analysis.score.help") }} {% for sev, weight in weights.items() if weight %}{{ _("audit_severity." ~ sev.value) | lower }} {{ weight }}{% if not loop.last %}, {% endif %}{% endfor %}.</small></p>
+</section>
+{% if can_export %}
+<p>{{ _("analysis.downloads") }} : {% for f in formats %}<a href="/audits/{{ run.id }}/report?format={{ f.value }}">{{ f.value | upper }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
 {% endif %}
-<p><a href="/imports/{{ row.import_id }}#audits">{{ _("audits.back") }}</a></p>
+{% set errors = overview.controls | selectattr("error") | list %}
+{% if errors %}
+<div class="alert error"><p>{{ _("analysis.errors") }}</p><ul>{% for c in errors %}<li><code>{{ c.rule_id }}</code> : {{ c.error }}</li>{% endfor %}</ul></div>
+{% endif %}
+{% if overview.notes %}
+<details><summary>{{ _("analysis.notes") }} ({{ overview.notes | length }})</summary><ul>{% for note in overview.notes %}<li>{{ note }}</li>{% endfor %}</ul></details>
+{% endif %}
+<h2 id="constats">{{ _("analysis.findings") }}</h2>
+<form method="get" action="/audits/{{ run.id }}" class="row" role="search"
+      hx-get="/audits/{{ run.id }}" hx-trigger="input delay:400ms, submit"
+      hx-target="#resultats" hx-select="#resultats" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
+  {% for name, prefix, value, choices in [
+    ("severity", "audit_severity.", criteria.severity, ["critical", "high", "medium", "low", "info"]),
+    ("status", "finding_status.", criteria.status, ["non_compliant", "undetermined"]),
+    ("tracking", "tracking.", criteria.tracking, ["todo", "in_progress", "fixed", "exception"])] %}
+  <label for="f-{{ name }}">{{ _({"severity": "analysis.severity", "status": "analysis.result", "tracking": "analysis.tracking"}[name]) }}</label>
+  <select id="f-{{ name }}" name="{{ name }}"><option value="">{{ _("analysis.all") }}</option>{% for choice in choices %}<option value="{{ choice }}"{% if choice == value %} selected{% endif %}>{{ _(prefix ~ choice) }}</option>{% endfor %}</select>
+  {% endfor %}
+  <label for="f-rule">{{ _("analysis.control") }}</label>
+  <select id="f-rule" name="rule"><option value="">{{ _("analysis.all") }}</option>{% for c in overview.controls if c.findings or c.undetermined %}<option value="{{ c.rule_id }}"{% if c.rule_id == criteria.rule %} selected{% endif %}>{{ c.rule_id }}</option>{% endfor %}</select>
+  <label for="f-q">{{ _("analysis.search") }}</label>
+  <input id="f-q" name="q" type="search" maxlength="200" value="{{ criteria.search }}">
+  <button type="submit">{{ _("analysis.apply") }}</button>
+  <a href="/audits/{{ run.id }}#constats">{{ _("analysis.reset") }}</a>
+</form>
+<div id="resultats">
+  <p role="status">{{ _("analysis.findings") }} : {{ page.total }} · {{ _("analysis.page") }} {{ page.page }} / {{ page.pages }}</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="{{ _("analysis.findings") }}">
+  <table class="dense">
+    <thead><tr>{% for key in ["severity", "result", "control", "message", "element", "tracking"] %}<th scope="col">{{ _("analysis." ~ key) }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for item in page.items %}
+      <tr>
+        <td class="audit-{{ item.row.severity }}">{{ _("audit_severity." ~ item.row.severity) }}</td>
+        <td>{{ _("finding_status." ~ item.row.status) }}</td>
+        <td><code>{{ item.row.rule_id }}</code></td>
+        <th scope="row"><a href="/audits/{{ run.id }}/findings/{{ item.row.id }}">{{ item.row.message }}</a></th>
+        <td>{% if item.linked %}<a href="/imports/{{ row.id }}/elements/{{ item.linked }}">{{ item.row.element_name }}</a>{% else %}{{ item.row.element_name }}{% endif %}<br><small>{{ item.row.device }} / {{ item.row.context }}</small></td>
+        <td>{{ _("tracking." ~ item.tracking.value) }}{% if item.tracking.value == "exception" %} {{ _("analysis.until") }} {{ item.entry.exception_until.isoformat() }}{% elif item.expired %} ({{ _("analysis.expired") }}){% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6">{{ _("analysis.empty") }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <nav class="pager" aria-label="Pagination">
+    {% if page.page > 1 %}<a href="{{ url(criteria.params(page.page - 1)) }}">{{ _("pager.previous") }}</a>{% endif %}
+    {% if page.page < page.pages %}<a href="{{ url(criteria.params(page.page + 1)) }}">{{ _("pager.next") }}</a>{% endif %}
+  </nav>
+</div>
+<details>
+  <summary>{{ _("analysis.controls") }} ({{ overview.controls | length }})</summary>
+  <table class="dense">
+    <thead><tr><th scope="col">{{ _("analysis.control") }}</th><th scope="col">{{ _("analysis.severity") }}</th><th scope="col">{{ _("analysis.result") }}</th><th scope="col">{{ _("analysis.examined") }}</th><th scope="col">{{ _("analysis.findings") }}</th><th scope="col">{{ _("analysis.reference") }}</th></tr></thead>
+    <tbody>
+    {% for c in overview.controls %}
+      <tr>
+        <th scope="row"><code>{{ c.rule_id }}</code><br>{{ c.title }}</th>
+        <td class="audit-{{ c.severity.value }}">{{ _("audit_severity." ~ c.severity.value) }}</td>
+        <td>{{ _("finding_status." ~ c.status.value) }}{% if c.rule_id in covered %} ({{ _("analysis.covered") }}){% endif %}</td>
+        <td>{{ c.examined }}</td>
+        <td>{% if c.findings or c.undetermined %}<a href="{{ url({"rule": c.rule_id}) }}#constats">{{ c.findings + c.undetermined }}</a>{% else %}0{% endif %}</td>
+        <td>{{ c.reference.document }}{% if c.reference.section %}, {{ c.reference.section }}{% endif %}{% if c.reference_a_verifier %} <span class="verify">({{ _("analysis.verify") }})</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</details>
+{% endif %}
+{% if can_run %}
+<details{% if not overview %} open{% endif %}>
+  <summary>{{ _("analysis.launch") }}</summary>
+  {% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/imports/{{ row.id }}/audits">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <fieldset>
+      <legend>{{ _("analysis.packs") }}</legend>
+      {% for pack in packs %}
+      <label><input type="checkbox" name="packs" value="{{ pack.id }}" checked> {{ pack.title }} <small>({{ pack.id }} {{ pack.version }})</small></label>
+      {% endfor %}
+    </fieldset>
+    <button type="submit">{{ _("analysis.run") }}</button>
+  </form>
+</details>
+{% endif %}
+{% if runs %}
+<details>
+  <summary>{{ _("analysis.history") }} ({{ runs | length }})</summary>
+  <table>
+    <thead><tr><th scope="col">n°</th><th scope="col">{{ _("analysis.when") }}</th><th scope="col">{{ _("analysis.state") }}</th>{% for sev in ["critical", "high", "medium", "low", "info"] %}<th scope="col">{{ _("audit_severity." ~ sev) }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for item in runs %}
+      <tr>
+        <td><a href="/audits/{{ item.id }}">{{ item.id }}</a></td>
+        <td>{{ item.created_at.strftime("%Y-%m-%d %H:%M:%S") }}</td>
+        <td class="status-{{ item.status }}">{{ _("analysis.status." ~ item.status) }}</td>
+        {% for sev in ["critical", "high", "medium", "low", "info"] %}<td>{{ item.summary[sev] if item.summary else "" }}</td>{% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</details>
+{% endif %}
 {% endblock %}

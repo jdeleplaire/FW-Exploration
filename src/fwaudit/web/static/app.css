@@ -84,3 +84,11 @@ tr.disabled { background: #eceef1; color: var(--muted); font-style: italic; }
 a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible,
 .scroll:focus-visible { outline: 3px solid #e08a00; outline-offset: 1px; }
 table.dense .rank { min-width: 3rem; }
+/* Onglet Analyse */
+.score { font-size: 2rem; font-weight: 700; margin: 0; }
+textarea { font: inherit; width: 100%; padding: .4rem .5rem; border: 1px solid var(--border);
+           border-radius: 4px; }
+summary { cursor: pointer; font-weight: 600; }
+details { margin: 1rem 0; }
+.pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+textarea:focus-visible, summary:focus-visible { outline: 3px solid #e08a00; outline-offset: 1px; }

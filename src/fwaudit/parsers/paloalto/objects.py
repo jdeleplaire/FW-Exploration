@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any
+from datetime import datetime
+from typing import Any, Final
 
 from pydantic import JsonValue
 
@@ -31,6 +32,8 @@ from fwaudit.vendors.paloalto import (
 )
 
 ADDRESS_TAGS = ("ip-netmask", "ip-range", "fqdn", "ip-wildcard")
+#: Format des bornes d'une plage horaire ponctuelle.
+_SCHEDULE_TIME: Final = "%Y/%m/%d@%H:%M"
 
 
 def common_fields(
@@ -132,20 +135,43 @@ def parse_service(
         return None
 
 
+def _schedule_bounds(node: Element) -> tuple[datetime | None, datetime | None]:
+    """Début et fin d'une plage ponctuelle, à l'heure de l'équipement (fuseau non précisé).
+
+    Absents pour une plage récurrente, ou si une seule des périodes est illisible.
+    """
+    starts: list[datetime] = []
+    ends: list[datetime] = []
+    for member in node.iterfind("non-recurring/member"):
+        start, _, end = (member.text or "").strip().partition("-")
+        try:
+            starts.append(datetime.strptime(start, _SCHEDULE_TIME))
+            ends.append(datetime.strptime(end, _SCHEDULE_TIME))
+        except ValueError:
+            return None, None
+    return min(starts, default=None), max(ends, default=None)
+
+
 def parse_schedule(
     state: ParseState, ctx: ContextBuilder, entry: Element, shared: bool
 ) -> Schedule:
-    """Plage horaire : la définition PAN-OS est conservée telle quelle (non interprétée)."""
+    """Plage horaire : définition PAN-OS conservée telle quelle, bornes lues si ponctuelle."""
     node = entry.find("schedule-type")
     extensions = ctx.scope_extensions(shared)
     recurrence = None
+    start = end = None
     if node is not None:
+        start, end = _schedule_bounds(node)
         state.walker.consume(node)
         recurrence = fragment(node)
         extensions[EXT_RECURRENCE_XML] = True
     fields = common_fields(state, entry, extensions)
     return Schedule(
-        id=make_id("schedule", ctx.scope(shared), fields["name"]), recurrence=recurrence, **fields
+        id=make_id("schedule", ctx.scope(shared), fields["name"]),
+        start=start,
+        end=end,
+        recurrence=recurrence,
+        **fields,
     )
 
 

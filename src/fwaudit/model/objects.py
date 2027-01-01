@@ -270,8 +270,8 @@ class Schedule(NirElement):
     """Plage horaire, conservée telle que définie.
 
     Attributes:
-        start: début (horodatage avec fuseau) pour une plage ponctuelle.
-        end: fin pour une plage ponctuelle.
+        start: début pour une plage ponctuelle ; sans fuseau si l'équipement ne le précise pas.
+        end: fin pour une plage ponctuelle, de même.
         recurrence: définition récurrente d'origine (jours, heures).
     """
 

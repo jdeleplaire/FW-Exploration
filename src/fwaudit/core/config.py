@@ -53,6 +53,10 @@ class Settings(BaseModel):
         max_archive_ratio: Taux de compression maximal d'une archive importée.
         parse_timeout_seconds: Durée maximale de l'analyse d'un fichier.
         rules_dir: Répertoire des packs de règles d'audit (un sous-répertoire par pack).
+        weight_critical: Poids, dans le score, d'un contrôle de sévérité critique.
+        weight_high: Poids d'un contrôle de sévérité haute.
+        weight_medium: Poids d'un contrôle de sévérité moyenne.
+        weight_low: Poids d'un contrôle de sévérité basse.
         log_level: Niveau de journalisation technique.
     """
 
@@ -74,6 +78,10 @@ class Settings(BaseModel):
     max_archive_ratio: int = Field(default=200, ge=1, le=1000)
     parse_timeout_seconds: int = Field(default=300, ge=5, le=3600)
     rules_dir: Path = Path("/opt/fwaudit/rules")
+    weight_critical: int = Field(default=10, ge=0, le=1000)
+    weight_high: int = Field(default=5, ge=0, le=1000)
+    weight_medium: int = Field(default=2, ge=0, le=1000)
+    weight_low: int = Field(default=1, ge=0, le=1000)
     log_level: str = "INFO"
 
     @property

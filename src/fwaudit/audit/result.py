@@ -1,12 +1,14 @@
-"""Résultat d'un audit : constats, couverture et synthèse (sérialisable en JSON, revalidé)."""
+"""Résultat d'un audit : bilan par contrôle et constats (sérialisable en JSON, revalidé)."""
 
 from __future__ import annotations
 
 from collections import Counter
+from enum import StrEnum
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from fwaudit.audit.rules import Reference, Referential, Severity, Subject
+from fwaudit.model.base import SourceRef
 
 
 class ResultModel(BaseModel):
@@ -15,63 +17,92 @@ class ResultModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
-class Finding(ResultModel):
-    """Constat : une règle vérifiée par un élément du NIR.
+class Status(StrEnum):
+    """Résultat d'un contrôle, ou d'un constat pour les deux premiers."""
+
+    NON_COMPLIANT = "non_compliant"
+    UNDETERMINED = "undetermined"
+    COMPLIANT = "compliant"
+    NOT_APPLICABLE = "not_applicable"
+
+
+class Evidence(ResultModel):
+    """Fait constaté.
 
     Attributes:
-        rule_id: identifiant de la règle.
-        pack_id: pack de la règle.
-        title: titre de la règle.
-        severity: sévérité.
-        referential: référentiel.
-        reference: source de la règle.
-        reference_a_verifier: référence à vérifier (signalée dans les rapports).
-        subject: nature de l'élément.
+        label: libellé du fait.
+        value: valeur lisible.
+    """
+
+    label: str
+    value: str
+
+
+class Finding(ResultModel):
+    """Élément non conforme, ou pour lequel le contrôle ne peut pas conclure.
+
+    Attributes:
+        rule_id: identifiant du contrôle.
+        severity: sévérité du contrôle.
+        status: non conforme ou indéterminé.
         element_id: identifiant NIR de l'élément.
         element_name: nom de l'élément.
         device: équipement.
         context: contexte.
         message: texte du constat.
-        remediation: remédiation pour le constructeur de l'équipement.
+        evidence: faits sur lesquels le constat repose.
+        source: emplacement dans le fichier importé.
     """
 
     rule_id: str
-    pack_id: str
-    title: str
     severity: Severity
-    referential: Referential
-    reference: Reference
-    reference_a_verifier: bool
-    subject: Subject
+    status: Status
     element_id: str
     element_name: str
     device: str
     context: str
     message: str
-    remediation: str
+    evidence: tuple[Evidence, ...] = ()
+    source: SourceRef | None = None
 
 
-class RuleOutcome(ResultModel):
-    """Bilan d'une règle : appliquée ou non, nombre de constats, erreur éventuelle.
+class Control(ResultModel):
+    """Bilan d'un contrôle.
 
     Attributes:
         rule_id: identifiant.
         pack_id: pack.
         title: titre.
+        description: risque.
         severity: sévérité.
-        applicable: la règle concerne au moins un équipement du document.
-        reference_a_verifier: la référence de la règle doit être vérifiée.
-        findings: nombre de constats.
-        error: erreur d'évaluation (la règle est alors ignorée, jamais l'audit entier).
+        referential: référentiel.
+        reference: source du contrôle.
+        reference_a_verifier: la source exacte doit être vérifiée.
+        subject: nature des éléments examinés.
+        remediation: recommandation pour le constructeur de l'équipement.
+        false_positives: limites connues.
+        status: résultat ; non conforme dès un constat, sinon indéterminé dès un doute.
+        examined: éléments concernés.
+        findings: éléments non conformes.
+        undetermined: éléments indéterminés.
+        error: erreur d'évaluation ; le contrôle est alors indéterminé, jamais l'audit entier.
     """
 
     rule_id: str
     pack_id: str
     title: str
+    description: str
     severity: Severity
-    applicable: bool
+    referential: Referential
+    reference: Reference
     reference_a_verifier: bool = False
-    findings: int
+    subject: Subject
+    remediation: str
+    false_positives: tuple[str, ...] = ()
+    status: Status
+    examined: int = 0
+    findings: int = 0
+    undetermined: int = 0
     error: str | None = None
 
 
@@ -103,8 +134,8 @@ class AuditResult(ResultModel):
         evaluated_at: date de l'évaluation.
         document: document audité.
         packs: packs utilisés.
-        outcomes: bilan par règle.
-        findings: constats, du plus grave au moins grave.
+        controls: bilan par contrôle.
+        findings: constats non conformes puis indéterminés, du plus grave au moins grave.
         notes: remarques de couverture (analyses non effectuées).
     """
 
@@ -112,11 +143,15 @@ class AuditResult(ResultModel):
     evaluated_at: AwareDatetime
     document: AuditedDocument
     packs: tuple[PackInfo, ...]
-    outcomes: tuple[RuleOutcome, ...]
+    controls: tuple[Control, ...]
     findings: tuple[Finding, ...]
     notes: tuple[str, ...] = ()
 
+    def of_status(self, status: Status) -> tuple[Finding, ...]:
+        """Constats d'un statut."""
+        return tuple(f for f in self.findings if f.status is status)
+
     def summary(self) -> dict[str, int]:
-        """Nombre de constats par sévérité (toutes les sévérités, même à zéro)."""
-        counts = Counter(f.severity.value for f in self.findings)
+        """Nombre de constats non conformes par sévérité (toutes, même à zéro)."""
+        counts = Counter(f.severity.value for f in self.of_status(Status.NON_COMPLIANT))
         return {s.value: counts.get(s.value, 0) for s in reversed(Severity)}

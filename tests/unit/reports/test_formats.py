@@ -25,13 +25,14 @@ def test_view(result: AuditResult) -> None:
     view = build_view(result, INFO)
     assert [label for _s, label, _c in view.summary] == [
         "Critique",
-        "Élevée",
+        "Haute",
         "Moyenne",
-        "Faible",
+        "Basse",
         "Information",
     ]
-    assert view.counts.total == 22 and view.counts.applicable == 22
+    assert view.counts.total == 27 and view.counts.applicable == 24
     assert view.counts.with_findings == 19 and view.counts.errors == 0
+    assert view.counts.undetermined == view.undetermined == 2
     assert len(view.to_verify) == 4
-    reference = result.findings[0].reference.model_copy(update={"section": None, "version": None})
+    reference = result.controls[0].reference.model_copy(update={"section": None, "version": None})
     assert reference_text(reference) == reference.document

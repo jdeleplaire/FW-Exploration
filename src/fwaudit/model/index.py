@@ -45,6 +45,8 @@ class ContextIndex:
 
     context: Context
     _kinds: dict[str, dict[str, NirElement]] = field(init=False)
+    _address_sets: dict[str, addresses.AddressSet] = field(default_factory=dict)
+    _service_sets: dict[str, services.ServiceSet] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         """Construit les tables d'éléments par catégorie de référence."""
@@ -160,12 +162,15 @@ class ContextIndex:
         """
         if refs == "any":
             return addresses.ANY
-        result = addresses.NONE
-        for ref in refs:
-            result = result.union(self._address(ref, ()))
-        return result
+        return addresses.union_all(self._address(ref, ()) for ref in refs)
 
     def _address(self, ref: str, path: tuple[str, ...]) -> addresses.AddressSet:
+        """Ensemble d'un objet ou groupe, calculé une seule fois."""
+        if ref not in self._address_sets:
+            self._address_sets[ref] = self._address_set(ref, path)
+        return self._address_sets[ref]
+
+    def _address_set(self, ref: str, path: tuple[str, ...]) -> addresses.AddressSet:
         element = self._lookup("address", ref, path)
         if isinstance(element, AddressObject):
             return element.to_set()
@@ -173,10 +178,7 @@ class ContextIndex:
             raise NirReferenceError(f"{ref} n'est pas un objet ou groupe d'adresses")
         if element.dynamic_filter is not None:
             return addresses.AddressSet(opaque=frozenset({f"dynamic:{element.id}"}))
-        result = addresses.NONE
-        for member in element.member_ids:
-            result = result.union(self._address(member, (*path, ref)))
-        return result
+        return addresses.union_all(self._address(m, (*path, ref)) for m in element.member_ids)
 
     def resolve_services(self, refs: RefList) -> services.ServiceSet:
         """Ensemble de services désigné par une liste de références.
@@ -191,7 +193,28 @@ class ContextIndex:
             result = result.union(self._service(ref, ()))
         return result
 
+    def empty_services(self, refs: RefList) -> frozenset[str]:
+        """Groupes de services sans contenu (introuvables ou vides) cités, même indirectement."""
+        if refs == "any":
+            return frozenset()
+        found: set[str] = set()
+        pending, seen = list(refs), set(refs)
+        while pending:
+            element = self._kinds["service"].get(pending.pop())
+            if isinstance(element, ServiceGroup):
+                if not element.member_ids:
+                    found.add(element.id)
+                pending.extend(m for m in element.member_ids if m not in seen)
+                seen.update(element.member_ids)
+        return frozenset(found)
+
     def _service(self, ref: str, path: tuple[str, ...]) -> services.ServiceSet:
+        """Ensemble d'un objet ou groupe, calculé une seule fois."""
+        if ref not in self._service_sets:
+            self._service_sets[ref] = self._service_set(ref, path)
+        return self._service_sets[ref]
+
+    def _service_set(self, ref: str, path: tuple[str, ...]) -> services.ServiceSet:
         element = self._lookup("service", ref, path)
         if isinstance(element, ServiceObject):
             return element.to_set()

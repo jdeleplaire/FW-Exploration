@@ -17,9 +17,9 @@ from typing import Any
 import yaml
 from pydantic import ValidationError as PydanticValidationError
 
+from fwaudit.audit.catalog import CATALOG, OPERATORS, FactType
 from fwaudit.audit.conditions import SUPPORTED_OPERATORS, service_of
-from fwaudit.audit.facts import CATALOG, OPERATORS, FactType
-from fwaudit.audit.rules import AuditRule, Comparison, PackManifest, iter_comparisons
+from fwaudit.audit.rules import AuditRule, Comparison, PackManifest
 from fwaudit.core.errors import ValidationError
 from fwaudit.model.base import Vendor
 from fwaudit.model.document import NIR_VERSION
@@ -93,9 +93,7 @@ def comparison_problems(rule: AuditRule, comparison: Comparison) -> list[str]:
 
 def rule_problems(rule: AuditRule, manifest: PackManifest) -> list[str]:
     """Problèmes de cohérence d'une règle validée par le schéma."""
-    problems = [
-        p for c in iter_comparisons(rule.condition.match) for p in comparison_problems(rule, c)
-    ]
+    problems = [p for c in rule.condition.comparisons() for p in comparison_problems(rule, c)]
     if rule.referential is not manifest.referential:
         problems.append(f"référentiel {rule.referential.value} ≠ pack {manifest.referential.value}")
     unknown = set(rule.vendors) - VENDORS

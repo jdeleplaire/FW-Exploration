@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from datetime import UTC
 
-from fwaudit.audit.result import AuditResult, Finding
+from fwaudit.audit.result import AuditResult, Control, Finding
 from fwaudit.audit.rules import Severity
 from fwaudit.reports.pdf import Color, PdfBuilder, Style
 from fwaudit.reports.view import (
     SEVERITY_LABELS,
+    STATUS_LABELS,
     TO_VERIFY,
     ReportInfo,
     ReportView,
@@ -54,13 +55,17 @@ def _summary(pdf: PdfBuilder, view: ReportView) -> None:
     pdf.heading("Synthèse")
     for severity, label, count in view.summary:
         pdf.text(f"{label:<12} {count:>6}", Style(bold=count > 0, color=COLORS[severity]))
-    pdf.text(f"{'Total':<12} {len(view.result.findings):>6}", BOLD)
+    pdf.text(f"{'Total':<12} {len(view.findings):>6}", BOLD)
     counts = view.counts
     pdf.space(4)
     errors = f", {counts.errors} en erreur" if counts.errors else ""
     pdf.text(
-        f"{counts.total} règles, dont {counts.applicable} applicables à ce document ; "
-        f"{counts.with_findings} ont produit au moins un constat{errors}."
+        f"{counts.total} contrôles, dont {counts.applicable} applicables à ce document ; "
+        f"{counts.with_findings} non conformes, {counts.undetermined} indéterminés{errors}."
+    )
+    pdf.text(
+        f"{view.undetermined} éléments indéterminés, non détaillés ici : voir l'application ou les "
+        "rapports CSV et JSON."
     )
 
 
@@ -86,31 +91,31 @@ def _warnings(pdf: PdfBuilder, view: ReportView) -> None:
             pdf.text(f"- {rule_id} : {title}", indent=INDENT)
 
 
-def _finding(pdf: PdfBuilder, finding: Finding) -> None:
+def _finding(pdf: PdfBuilder, finding: Finding, control: Control) -> None:
     pdf.space(6)
     pdf.ensure(9 * 1.3 * 4)
     label = SEVERITY_LABELS[finding.severity].upper()
     pdf.text(
-        f"[{label}] {finding.rule_id} - {finding.title}",
+        f"[{label}] {finding.rule_id} - {control.title}",
         Style(10, bold=True, color=COLORS[finding.severity]),
     )
     pdf.text(finding.message, indent=INDENT)
     pdf.text(
-        f"Élément     : {location(finding)} ({finding.subject.value})", indent=INDENT, hanging=LABEL
+        f"Élément     : {location(finding)} ({control.subject.value})", indent=INDENT, hanging=LABEL
     )
-    reference = reference_text(finding.reference)
-    if finding.reference_a_verifier:
+    reference = reference_text(control.reference)
+    if control.reference_a_verifier:
         reference += f" [{TO_VERIFY}]"
     pdf.text(f"Référence   : {reference}", indent=INDENT, hanging=LABEL)
-    pdf.text(f"Remédiation : {finding.remediation}", indent=INDENT, hanging=LABEL)
+    pdf.text(f"Remédiation : {control.remediation}", indent=INDENT, hanging=LABEL)
 
 
 def _findings(pdf: PdfBuilder, view: ReportView) -> None:
-    findings = view.result.findings
+    findings = view.findings
     pdf.heading(f"Constats ({len(findings)})")
     if not findings:
         pdf.text("Aucun constat.")
-    for done, finding in enumerate(findings):
+    for done, (finding, control) in enumerate(findings):
         if pdf.full:
             pdf.text(
                 f"Rapport PDF tronqué : {len(findings) - done} constats non affichés. "
@@ -118,16 +123,16 @@ def _findings(pdf: PdfBuilder, view: ReportView) -> None:
                 Style(bold=True, color=COLORS[Severity.HIGH]),
             )
             return
-        _finding(pdf, finding)
+        _finding(pdf, finding, control)
 
 
 def _outcomes(pdf: PdfBuilder, view: ReportView) -> None:
     pdf.new_page()
-    pdf.heading("Bilan par règle")
-    pdf.text(f"{'Règle':<16} {'Sévérité':<11} {'Appl.':<5} {'Const.':>6}  Titre", BOLD)
-    for o in view.result.outcomes:
-        applicable = "oui" if o.applicable else "non"
-        line = f"{o.rule_id:<16} {SEVERITY_LABELS[o.severity]:<11} {applicable:<5} {o.findings:>6}"
+    pdf.heading("Bilan par contrôle")
+    pdf.text(f"{'Contrôle':<16} {'Sévérité':<11} {'Résultat':<14} {'Const.':>6}  Titre", BOLD)
+    for o in view.result.controls:
+        status = STATUS_LABELS[o.status]
+        line = f"{o.rule_id:<16} {SEVERITY_LABELS[o.severity]:<11} {status:<14} {o.findings:>6}"
         pdf.text(f"{line}  {o.title}")
         if o.error:
             pdf.text(f"erreur : {o.error}", Style(color=COLORS[Severity.HIGH]), indent=INDENT)

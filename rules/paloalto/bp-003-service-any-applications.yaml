@@ -14,12 +14,12 @@ severity: low
 vendors: [paloalto]
 condition:
   subject: security_rule
-  match:
+  when:
     all:
       - {fact: enabled, is: true}
       - {fact: action, eq: allow}
       - {fact: application_is_any, is: false}
-      - {fact: service_is_any, is: true}
+  match: {fact: service_is_any, is: true}
 message: "La règle « {name} » accepte ses applications sur tous les ports."
 remediation:
   generic: Limiter les services aux ports standard des applications autorisées.

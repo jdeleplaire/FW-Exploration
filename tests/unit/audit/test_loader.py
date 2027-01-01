@@ -20,6 +20,7 @@ def test_shipped_packs_are_valid() -> None:
     packs = load_packs(RULES)
     assert [p.manifest.id for p in packs] == [
         "anssi",
+        "fwaudit",
         "paloalto",
     ]
     for pack in packs:
@@ -36,8 +37,13 @@ def test_shipped_rules_still_needing_a_reference_check() -> None:
         "ANSSI-FLT-004",
         "ANSSI-FLT-009",
         "ANSSI-FLT-010",
+        "ANSSI-FLT-014",
+        "FWA-VPN-001",
     }
-    assert all(r.reference.section and r.reference.version and r.reference.url for r in rules)
+    for rule in rules:
+        # Hors du pack « fwaudit », chaque contrôle cite un document du catalogue.
+        cited = rule.reference.section and rule.reference.version and rule.reference.url
+        assert cited or (rule.referential is Referential.FWAUDIT and rule.reference_a_verifier)
 
 
 def test_load_pack_returns_sorted_rules(tmp_path: Path) -> None:

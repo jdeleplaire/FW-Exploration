@@ -1,8 +1,8 @@
 """Évaluation des conditions d'une règle sur les faits d'un sujet (fonctions pures).
 
-Sémantique prudente : une comparaison sur un fait absent (``None``) est fausse, sauf ``empty``
-qui le retient. Une négation (``not``) d'une comparaison sur un fait inconnu reste donc vraie :
-les auteurs de règles comparent plutôt à la valeur attendue (``is: false``) qu'ils ne nient.
+Logique à trois valeurs : une comparaison sur un fait inconnu (``None``) est indéterminée, sauf
+``empty`` qui le retient. L'indétermination ne se propage que si elle pourrait changer la conclusion
+(:mod:`fwaudit.audit.truth`).
 """
 
 from __future__ import annotations
@@ -11,8 +11,9 @@ from collections.abc import Callable, Mapping
 from functools import lru_cache
 from typing import Any
 
-from fwaudit.audit.facts import FactValue
+from fwaudit.audit.catalog import FactValue
 from fwaudit.audit.rules import AllOf, AnyOf, Comparison, Condition, NotOf, ServiceSpec
+from fwaudit.audit.truth import Truth, every, negate, some
 from fwaudit.model.services import (
     ICMP_PROTOCOLS,
     PORT_PROTOCOLS,
@@ -71,10 +72,10 @@ def _ordered(test: Callable[[int, int], bool]) -> Callable[[FactValue, Any], boo
 
 _OPERATIONS: Mapping[str, Callable[[FactValue, Any], bool]] = {
     "is": lambda v, a: isinstance(v, bool) and v is a,
-    "eq": lambda v, a: v is not None and v == a,
-    "ne": lambda v, a: v is not None and v != a,
-    "in": lambda v, a: v is not None and v in a,
-    "not_in": lambda v, a: v is not None and v not in a,
+    "eq": lambda v, a: v == a,
+    "ne": lambda v, a: v != a,
+    "in": lambda v, a: v in a,
+    "not_in": lambda v, a: v not in a,
     "lt": _ordered(lambda v, a: v < a),
     "le": _ordered(lambda v, a: v <= a),
     "gt": _ordered(lambda v, a: v > a),
@@ -88,22 +89,25 @@ _OPERATIONS: Mapping[str, Callable[[FactValue, Any], bool]] = {
 }
 
 
-def compare(comparison: Comparison, facts: Mapping[str, FactValue]) -> bool:
-    """Évalue une comparaison."""
+def compare(comparison: Comparison, facts: Mapping[str, FactValue]) -> Truth:
+    """Évalue une comparaison ; indéterminée si le fait est inconnu."""
     operator, argument = comparison.operator
-    return _OPERATIONS[operator](facts.get(comparison.fact), argument)
+    value = facts.get(comparison.fact)
+    if value is None and operator != "empty":
+        return None
+    return _OPERATIONS[operator](value, argument)
 
 
-def matches(condition: Condition, facts: Mapping[str, FactValue]) -> bool:
+def matches(condition: Condition, facts: Mapping[str, FactValue]) -> Truth:
     """Évalue un arbre de conditions."""
     if isinstance(condition, Comparison):
         return compare(condition, facts)
     if isinstance(condition, NotOf):
-        return not matches(condition.not_, facts)
+        return negate(matches(condition.not_, facts))
     if isinstance(condition, AllOf):
-        return all(matches(child, facts) for child in condition.all)
+        return every(matches(child, facts) for child in condition.all)
     if isinstance(condition, AnyOf):
-        return any(matches(child, facts) for child in condition.any)
+        return some(matches(child, facts) for child in condition.any)
     raise TypeError(type(condition).__name__)  # pragma: no cover - union fermée
 
 

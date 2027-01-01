@@ -13,9 +13,15 @@ reference_a_verifier: false
 severity: medium
 condition:
   subject: security_rule
+  when:
+    all:
+      - {fact: enabled, is: true}
+      - {fact: has_schedule, is: true}
   match: {fact: expired, is: true}
 message: "La plage horaire de la règle « {name} » est expirée."
 remediation:
   generic: Supprimer la règle et la plage horaire si elles ne sont plus nécessaires.
 false_positives:
-  - Plages horaires que le parseur ne sait pas interpréter (non signalées, voir la couverture).
+  - >-
+    La date de fin est comparée à la date d'import. À moins de 14 heures près, le fuseau de
+    l'équipement étant inconnu, le contrôle est indéterminé.
