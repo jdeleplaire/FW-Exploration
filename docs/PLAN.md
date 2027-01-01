@@ -1,0 +1,123 @@
+# Plan de la refonte
+
+Règles permanentes : `CLAUDE.md`. Menaces : `docs/securite/modele-menaces.md`.
+
+## Avancement
+| Phase | Contenu | État |
+|---|---|---|
+| 0 | État du dépôt, architecture, menaces, dépendances | **à valider** (2027-01-01) |
+| 1 | Socle : nettoyage, conteneur, authentification, rôles, projets, CI de sécurité | à faire |
+| 2 | Parseurs et modèle neutre | à faire |
+| 3 | Onglets Sécurité et Système, recherche, filtres | à faire |
+| 4 | Moteur d'audit, score, suivi des constats | à faire |
+| 5 | Édition et commandes set | à faire |
+| 6 | Rapports et exports | à faire |
+| 7 | Paquet hors ligne et guides | à faire |
+
+## 1. État du dépôt
+37 500 lignes de code et 13 400 de tests. Base saine : typage strict, 99 % de couverture, parseurs PAN-OS et
+Panorama éprouvés. Écarts avec la nouvelle mission :
+
+| Sujet | Aujourd'hui | Cible |
+|---|---|---|
+| Image | Debian 13 : 5 CVE hautes sans correctif sous exception ; CI rouge depuis le 2026-12-31 (`CVE-2026-72896`, haute) | Alpine |
+| Sous-processus | `imports/sandbox.py` en lance un par import | aucun |
+| Base | PostgreSQL | SQLite |
+| TLS | nginx, avec 4 capacités Linux | dans l'application, `cap_drop: ALL` |
+| Rôles | 5 rôles, arbre client > site > projet, administrateur sans accès aux données | 3 rôles, par projet, administrateur sur tout |
+| Règles PAN-OS | ni catégorie d'URL, ni contenu des profils, ni listes d'URL, ni règles par défaut affichées | à ajouter |
+| Système PAN-OS | interfaces, zones, routes statiques, administration | HA, VPN, routage dynamique à ajouter |
+| Masquage | par une seule règle ; négation : non signalée | cas douteux « indéterminé » |
+| Résultats d'audit | constats seulement | quatre états, score |
+
+### À garder
+| Élément | Usage |
+|---|---|
+| `core/`, `auth/` (Argon2id, TOTP, verrouillage, sessions) | tel quel, rôles à simplifier |
+| `model/`, `parsers/{base,registry,paloalto,panorama,archive}`, `vendors/paloalto.py` | socle de la phase 2 ; `archive.py` servira au tech-support |
+| `audit/`, `rules/{anssi,paloalto}` | moteur déclaratif, à étendre en phase 4 |
+| `reports/`, `web/`, `api/` (santé, identité), `cli/`, `imports/` | à adapter |
+| `renderers/paloalto` | jusqu'à la phase 5 : son aller-retour prouve que le parseur ne perd rien |
+| Hooks, `.gitignore`, CI, `scripts/check_*` | inchangés ou renforcés |
+
+### À supprimer, après accord (environ 22 000 lignes de code et 6 000 de tests)
+| Lot | Éléments |
+|---|---|
+| S1 autres constructeurs | `parsers/{checkpoint,cisco,fortinet,juniper}`, `vendors/{checkpoint*,cisco,fortinet*,juniper,provenance}.py`, `renderers/{checkpoint,cisco,fortinet,juniper}`, `rules/{checkpoint,cisco,fortinet,juniper}`, leurs tests et fixtures |
+| S2 conversion | `conversion/`, `conversion_runs/`, `renderers/foreign.py`, routes, pages, rapports et tests associés |
+| S3 paquets vides | `hardening/`, `logs/`, `updates/` |
+| S4 déploiement | `deploy/nginx`, `deploy/systemd`, `deploy/docker/{build-rootfs.sh,grype.yaml}`, `scripts/check_scan_exceptions.py`, migrations PostgreSQL 0001 à 0004 (remplacées par une migration SQLite) |
+| S5 documents | `docs/prompts`, `docs/phase0`, `docs/adr`, `docs/nir`, `docs/guides` (réécrits en phase 7) |
+
+Tout reste dans l'historique Git (`main`, `f07f0f7`). Les données d'une installation PostgreSQL existante ne
+sont **pas** reprises : les configurations sont à réimporter.
+
+## 2. Architecture
+```
+Navigateur ──TLS 8443──► [web]    FastAPI, Jinja2, HTMX local
+                           │      volume /data : fwaudit.db (SQLite WAL), fichiers sources chiffrés
+                         [worker] même image, sans réseau : import, analyse, rapports
+```
+Import : fichier ► chiffrement et dépôt ► tâche ► parseur constructeur ► modèle neutre ► tables SQLite.
+
+- Deux conteneurs d'une même image, **un seul processus chacun**, aucun processus enfant.
+- Original immuable. Copie de travail = suite d'opérations rejouables : historique, annulation et diff en
+  découlent.
+- Le modèle neutre est aussi indexé en lignes (règles, objets, références) pour filtrer, chercher et paginer
+  côté serveur.
+
+| N° | Décision | Raison |
+|---|---|---|
+| D1 | Image finale Alpine 3.25, Python 3.15, sans pip ni setuptools ni BusyBox | seule base mesurée sans CVE haute non corrigée (§ 4) |
+| D2 | Worker dans un conteneur séparé, `network_mode: none`, limites mémoire, CPU et PID | remplace le sous-processus : un import hostile n'atteint pas l'interface |
+| D3 | Parseur borné par taille, profondeur, nombre d'éléments et délai vérifié pendant la lecture ; une tâche interrompue passe en échec, sans nouvel essai | sans processus enfant à tuer, le redémarrage du conteneur est le dernier recours |
+| D4 | TLS par uvicorn, certificat en secret | un composant de moins ; un proxy de l'entreprise reste possible devant |
+| D5 | SQLAlchemy et Alembic conservés | code et tests réutilisés |
+| D6 | TOTP obligatoire conservé | déjà écrit ; le retirer affaiblirait l'accès |
+| D7 | PDF par le générateur interne, sans dépendance | `reportlab` et `fpdf2` imposent Pillow, qui a une CVE sans correctif (§ 4) ; mise en page sobre, sans image |
+| D8 | Seuil bloquant : toute CVE haute ou critique, sans exception possible. Moyennes et basses : publiées dans le rapport SSI, non bloquantes | applique la mission ; aujourd'hui tout niveau bloque, mais avec 29 exceptions |
+| D9 | Grype reste le scanner de la CI, `pip-audit` celui des bibliothèques | déjà en place, empreinte vérifiée |
+| D10 | Interface de parseur et modèle neutre conservés, seul Palo Alto enregistré | interface prête, sans code pour d'autres constructeurs |
+
+## 3. Dépendances proposées
+Versions résolues le 2027-01-01 avec empreintes, roues précompilées uniquement (Python 3.15, musl).
+
+| Composant | Version | Licence | Justification |
+|---|---|---|---|
+| fastapi | 0.170.9 | MIT | cadre web imposé |
+| uvicorn | 0.58.0 | BSD-3 | serveur HTTP et TLS, sans extra |
+| python-multipart | 0.0.37 | Apache-2.0 | téléversement et formulaires |
+| jinja2 | 3.1.6 | BSD-3 | gabarits imposés |
+| pydantic | 2.14.4 | MIT | validation, exigé par FastAPI |
+| sqlalchemy | 2.1.10 | MIT | accès SQLite paramétré |
+| alembic | 1.20.1 | MIT | migrations lors des mises à jour hors ligne |
+| cryptography | 51.0.1 | Apache-2.0 ou BSD-3 | AES-GCM et Argon2id, sans `argon2-cffi` |
+| lxml | 6.2.1 | BSD-3 | XML durci ; exigé par python-docx |
+| pyyaml | 6.0.5 | MIT | contrôles d'audit déclaratifs (`safe_load`) |
+| python-docx | 1.2.0 | MIT | Word ; dernière version de juin 2025, à surveiller |
+| xlsxwriter | 3.3.8 | BSD-2 | Excel, sans dépendance ; `openpyxl` écarté (dernière version de 2024) |
+| htmx (fichier local) | 2.0.11 | 0BSD | imposé ; empreinte vérifiée, aucun avis npm |
+
+Indirectes : annotated-doc, annotated-types, anyio, cffi, click, h11, idna, mako, markupsafe,
+opentelemetry-api, pycparser, pydantic-core, starlette, typing-extensions, typing-inspection.
+`opentelemetry-api` vient de FastAPI : sans SDK, il n'émet rien ; la CI refuse la présence du SDK.
+Retirées : psycopg, psycopg-binary, psycopg-pool.
+
+## 4. Scans du 2027-01-01
+| Cible | Outil | Haute / critique | Remarque |
+|---|---|---|---|
+| `python:3.15-slim-trixie` (`sha256:0f67aa50…`) | Trivy 0.77.0, base du 2026-12-31 | 54 / 0 | surtout sans correctif Debian |
+| `python:3.15-alpine` (`sha256:13776e2c…`) | idem | 7 / 0 | **toutes corrigées** : BusyBox, sqlite-libs, setuptools |
+| 27 bibliothèques du § 3 | pip-audit | 0 | aucune CVE connue, tout niveau |
+| les mêmes avec `reportlab` | pip-audit | — | Pillow 13.0.0 : `CVE-2026-137940`, sans correctif, gravité non publiée dans l'avis lu |
+
+Reste à prouver en phase 1, sur l'image construite : présence des correctifs dans les dépôts Alpine, CVE propres
+à l'interpréteur Python (Trivy ne les voit pas ; Grype en relevait 8, moyennes ou moins), démarrage sous musl.
+
+## 5. Points ouverts
+- Base SQLite : sans secret, mais adresses et règles en clair, car la recherche côté serveur l'exige. Seuls
+  les fichiers sources sont chiffrés. Recommandation : volume sur disque chiffré.
+- Sortie réseau : le worker n'a aucun réseau ; Docker ne sait pas publier un port et couper simplement la sortie
+  du conteneur web. Règle de pare-feu de l'hôte à documenter ; test en réseau coupé en CI.
+- `docs/ref/` est vide : toutes les références restent « à vérifier » tant que les documents n'y sont pas.
+- Échantillon synthétique de tech-support : structure à confirmer par l'utilisateur, sans fichier réel.

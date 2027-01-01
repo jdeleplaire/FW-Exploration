@@ -3,7 +3,7 @@
 Plateforme auto-hébergée, **fonctionnant hors ligne**, d'import, d'audit, de durcissement et de conversion
 de configurations de firewalls multi-constructeurs (Palo Alto, Fortinet, Check Point, Cisco, Juniper).
 
-> **Statut :** phase 6 — conversion entre toute paire de constructeurs, relecture et comparaison règle par règle, rapport des pertes, acquittement avant export (ADR-0020), livré et validé. Phases 0 à 5.5 livrées et validées (socle, NIR, audit, imports Palo Alto et Panorama, Fortinet, Check Point, Cisco, Juniper).
+> **Statut :** refonte en cours, phase 0 à valider. Cible : audit Palo Alto PAN-OS et Panorama. Plan et avancement : [`docs/PLAN.md`](docs/PLAN.md). Le reste de cette page décrit la version précédente.
 
 ## Fonctionnalités cibles
 - Import de configurations des 5 constructeurs et normalisation dans un **modèle neutre (NIR)**.

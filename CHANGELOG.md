@@ -173,6 +173,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
   systemd.
 
 ### Modifié
+- Refonte, phase 0 : `CLAUDE.md` réécrit, `docs/PLAN.md` créé, modèle de menaces réécrit, `docs/ref/` exclu de Git. Aucun code modifié ni supprimé.
 - Périmètre v1 : Panorama y entre (prévu en v1.1), à la demande du responsable du projet.
 - Périmètre v1 : FortiManager couvert par import de la révision de chaque équipement géré.
 - Périmètre v1 : serveur Check Point multi-domaine couvert (phase 5.3).
