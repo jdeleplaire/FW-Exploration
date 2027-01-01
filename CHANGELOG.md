@@ -3,6 +3,17 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnement sémantique.
 
 ## [Non publié]
+### Refonte, phase 1 : socle (2027-01-01)
+- Périmètre réduit à Palo Alto PAN-OS et Panorama ; autres constructeurs, conversion et ADR retirés.
+- **Rupture** : SQLite remplace PostgreSQL, sans reprise des données ; configurations à réimporter.
+- Trois rôles (administrateur, auditeur, lecteur) attribués par projet ; l'administrateur voit tous les projets.
+- Accueil : une carte par projet, recherche, tri, création. Matrice des rôles et des routes testée.
+- Deux conteneurs d'une image Alpine sans shell ni gestionnaire de paquets ; TLS dans l'application, sans nginx.
+- Worker sans réseau ni sous-processus ; analyse bornée en taille, éléments et durée ; aucun nouvel essai.
+- Connexion limitée aussi par adresse ; corps de requête bornés avant lecture ; recherches absentes des logs.
+- CI : scan bloquant dès la gravité haute sans exception, SBOM, licences, rapport daté, test sans réseau.
+- Catalogue des référentiels ANSSI et Palo Alto (`docs/referentiels/`).
+
 ### Ajouté
 - Initialisation du dépôt : structure, garde-fous de confidentialité, CI qualité et sécurité, prompt maître, ADR-0001.
 - Phase 0 : décisions de cadrage, relevé des versions, périmètre v1 et matrice RBAC (`docs/phase0/`).

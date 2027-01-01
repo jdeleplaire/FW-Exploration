@@ -83,9 +83,14 @@ def login_form(web: Web, ctx: MaybeCtx) -> Response:
 @router.post("/login")
 def login_submit(web: Web, auth: Auth, form: Annotated[LoginForm, Form()]) -> Response:
     """Vérifie identifiant et mot de passe ; ouvre une session partielle."""
+    address = web.request.client.host if web.request.client else ""
+    throttle = web.state.throttle
+    if throttle.blocked(address):
+        return web.render("login.html", error=translate("login.throttled"), status_code=429)
     try:
         token = auth.login(form.username, form.password)
     except AuthenticationError as exc:
+        throttle.failed(address)
         web.db.commit()
         return web.render("login.html", error=str(exc), status_code=401)
     ctx = auth.resolve(token)

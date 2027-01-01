@@ -1,4 +1,4 @@
-"""Tests d'intégration du service d'administration (utilisateurs, rôles, périmètres, journal)."""
+"""Tests d'intégration du service d'administration (utilisateurs, rôles, projets, journal)."""
 
 from __future__ import annotations
 
@@ -64,44 +64,37 @@ def test_create_user_and_validation(admin: AdminService) -> None:
     assert [u.username for u in admin.list_users()] == ["nouvel.utilisateur", "root-admin"]
 
 
-def test_perimeter_hierarchy(admin: AdminService) -> None:
-    client = admin.create_perimeter("Client A", None)
-    site = admin.create_perimeter("Site 1", client.id)
-    project = admin.create_perimeter("Projet X", site.id)
-    assert (client.kind, site.kind, project.kind) == ("client", "site", "project")
-    assert project.path == f"/{client.id}/{site.id}/{project.id}/"
-    with pytest.raises(ValidationError, match="projet"):
-        admin.create_perimeter("Trop profond", project.id)
+def test_projects(admin: AdminService) -> None:
+    project = admin.create_project("  Étude   Nord ")
+    assert (project.name, project.technology) == ("Étude Nord", "paloalto")
     with pytest.raises(ValidationError, match="existe déjà"):
-        admin.create_perimeter("client a", None)
-    with pytest.raises(ValidationError, match="obligatoire"):
-        admin.create_perimeter(" ", None)
-    with pytest.raises(NotFoundError):
-        admin.create_perimeter("Orphelin", 999_999)
-    assert [p.name for p in admin.list_perimeters()] == ["Client A", "Site 1", "Projet X"]
+        admin.create_project("étude nord")
+    for name in (" ", "x" * 129, "a\u202eb"):
+        with pytest.raises(ValidationError, match="obligatoire"):
+            admin.create_project(name)
+    admin.create_project("Alpha")
+    assert [p.name for p in admin.list_projects()] == ["Alpha", "Étude Nord"]
 
 
 def test_grant_revoke_and_effective_permissions(
     admin: AdminService, db: Session, auth: AuthService, clock: FixedClock, box: SecretBox
 ) -> None:
-    client = admin.create_perimeter("Client B", None)
-    site = admin.create_perimeter("Site 2", client.id)
-    other = admin.create_perimeter("Client C", None)
+    project = admin.create_project("Projet B")
+    other = admin.create_project("Projet C")
     make_user(db, "auditrice")
     user = db.scalars(select(User).where(User.username == "auditrice")).one()
-    binding = admin.grant(user.id, Role.AUDITOR, site.id)
+    binding = admin.grant(user.id, Role.AUDITOR, project.id)
     with pytest.raises(ValidationError, match="existe déjà"):
-        admin.grant(user.id, Role.AUDITOR, site.id)
+        admin.grant(user.id, Role.AUDITOR, project.id)
     with pytest.raises(ValidationError, match="global"):
-        admin.grant(user.id, Role.ADMIN, site.id)
+        admin.grant(user.id, Role.ADMIN, project.id)
     with pytest.raises(ValidationError, match="global"):
         admin.grant(user.id, Role.READER, None)
     with pytest.raises(NotFoundError):
         admin.grant(user.id, Role.READER, 999_999)
     ctx = full_login(auth, "auditrice", clock, box)[1]
-    assert ctx.can(Permission.CONFIG_IMPORT, site.path)
-    assert not ctx.can(Permission.CONFIG_IMPORT, client.path)
-    assert not ctx.can(Permission.CONFIG_VIEW, other.path)
+    assert ctx.can(Permission.CONFIG_IMPORT, project.id)
+    assert not ctx.can(Permission.CONFIG_VIEW, other.id)
     assert not ctx.can(Permission.MANAGE_USERS)
     admin.revoke(binding.id)
     with pytest.raises(NotFoundError):
@@ -109,7 +102,7 @@ def test_grant_revoke_and_effective_permissions(
 
 
 def test_no_self_escalation(admin: AdminService, admin_ctx: AuthContext) -> None:
-    client = admin.create_perimeter("Client D", None)
+    client = admin.create_project("Projet D")
     with pytest.raises(PermissionDeniedError):
         admin.grant(admin_ctx.user_id, Role.AUDITOR, client.id)
     own = admin.get_user(admin_ctx.user_id).bindings[0]
@@ -153,11 +146,11 @@ def test_non_admin_is_refused(
     svc = AdminService(db, clock, ctx)
     for call in (
         svc.list_users,
-        svc.list_perimeters,
+        svc.list_projects,
         svc.audit_events,
         svc.verify_audit_log,
         lambda: svc.create_user("x-y", "X", TEMP),
-        lambda: svc.create_perimeter("P", None),
+        lambda: svc.create_project("P"),
         lambda: svc.revoke(1),
     ):
         with pytest.raises(PermissionDeniedError):
@@ -165,9 +158,9 @@ def test_non_admin_is_refused(
 
 
 def test_audit_log_is_chained_verifiable_and_append_only(admin: AdminService, db: Session) -> None:
-    admin.create_perimeter("Client E", None)
+    admin.create_project("Projet E")
     events = admin.audit_events(limit=5)
-    assert events[0].action == "admin.perimeter.created"
+    assert events[0].action == "admin.project.created"
     assert events[0].prev_hash == events[1].hash
     result = admin.verify_audit_log()
     assert result.valid
@@ -175,7 +168,7 @@ def test_audit_log_is_chained_verifiable_and_append_only(admin: AdminService, db
     for statement in (
         "UPDATE audit_events SET actor = 'mallory'",
         "DELETE FROM audit_events",
-        "TRUNCATE audit_events",
+        "INSERT OR REPLACE INTO audit_events SELECT * FROM audit_events LIMIT 1",
     ):
         with pytest.raises(DBAPIError, match="ajout seul"), db.begin_nested():
             db.execute(text(statement))

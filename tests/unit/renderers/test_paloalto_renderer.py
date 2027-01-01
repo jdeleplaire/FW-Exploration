@@ -141,7 +141,7 @@ def foreign_document() -> NirDocument:
     device = Device(
         id=make_id("device", "", "fw"),
         name="fw-convert",
-        vendor=Vendor.FORTINET,
+        vendor=Vendor.PALOALTO,
         contexts=(context,),
     )
     return NirDocument(meta=META, devices=(device,))
@@ -155,7 +155,7 @@ def reparse(text: str) -> NirDocument:
 def test_foreign_document_renders_and_reports_losses() -> None:
     result = PanosRenderer().render(foreign_document())
     features = {issue.feature for issue in result.report.issues}
-    assert {"address.any", "object.unsupported", "unparsed", "secret.marker"} <= features
+    assert {"address.any", "service.protocol", "unparsed", "secret.marker"} <= features
     losses = [i for i in result.report.issues if i.severity == Severity.LOSS]
     assert len(losses) == 3
     root = xml.parse_bytes(result.text.encode())
@@ -203,7 +203,7 @@ def test_registry(monkeypatch: pytest.MonkeyPatch) -> None:
     assert {get_renderer(vendor).vendor for vendor in Vendor} == set(Vendor)
     monkeypatch.setattr(registry, "RENDERERS", ())
     with pytest.raises(ValidationError, match="aucun renderer"):
-        get_renderer(Vendor.JUNIPER)
+        get_renderer(Vendor.PALOALTO)
 
 
 def test_ensure_steps_rejects_malformed_paths() -> None:

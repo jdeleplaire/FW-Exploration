@@ -1,13 +1,35 @@
 {% extends "base.html" %}
 {% block title %}{{ _("home.title") }}{% endblock %}
 {% block content %}
-<h1>{{ _("home.welcome") }}, {{ ctx.display_name }}</h1>
-<section class="card">
-  <h2>{{ _("home.roles") }}</h2>
-  {% if bindings %}
-  <ul>
-    {% for role, label in bindings %}<li><strong>{{ role }}</strong> — {{ label }}</li>{% endfor %}
-  </ul>
-  {% else %}<p>{{ _("home.none") }}</p>{% endif %}
-</section>
+<h1>{{ _("home.title") }}</h1>
+<form method="get" action="/" class="row" role="search">
+  <label for="q">{{ _("home.search") }}</label>
+  <input id="q" name="q" type="search" maxlength="128" value="{{ query }}">
+  <label for="tri">{{ _("home.sort") }}</label>
+  <select id="tri" name="tri">{% for s in sorts %}<option value="{{ s }}"{% if s == sort %} selected{% endif %}>{{ _("home.sort." ~ s) }}</option>{% endfor %}</select>
+  <button type="submit">{{ _("home.apply") }}</button>
+</form>
+{% if cards %}
+<ul class="cards">
+  {% for c in cards %}
+  <li class="card">
+    <h2><a href="/projects/{{ c.project.id }}">{{ c.project.name }}</a></h2>
+    <dl class="facts">
+      <dt>{{ _("home.technology") }}</dt><dd>{{ c.technology }}</dd>
+      <dt>{{ _("home.score") }}</dt><dd>{{ _("home.score.none") }}</dd>
+      <dt>{{ _("home.imports") }}</dt><dd>{{ c.imports }}{% if c.last_import %} <small>({{ _("home.last") }} {{ c.last_import.strftime("%Y-%m-%d") }})</small>{% endif %}</dd>
+    </dl>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}<p>{{ _("home.empty") if query else _("home.none") }}</p>{% endif %}
+{% if can_create %}
+<form method="post" action="/projects" class="card narrow">
+  <h2>{{ _("home.new") }}</h2>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label for="name">{{ _("home.name") }}</label>
+  <input id="name" name="name" required maxlength="128">
+  <button type="submit">{{ _("home.create") }}</button>
+</form>
+{% endif %}
 {% endblock %}

@@ -1,4 +1,4 @@
-"""Service d'administration : utilisateurs, attributions de rôles, périmètres, journal d'audit.
+"""Service d'administration : utilisateurs, attributions de rôles, projets, journal d'audit.
 
 Chaque opération vérifie la permission de l'acteur **côté serveur** (aucune confiance dans
 l'interface) et laisse une trace dans le journal d'audit. Garde-fous contre l'auto-escalade : un
@@ -8,7 +8,6 @@ administrateur ne peut ni modifier ses propres rôles, ni désactiver son propre
 from __future__ import annotations
 
 import re
-import secrets
 from collections.abc import Mapping
 
 from sqlalchemy import func, select
@@ -22,12 +21,11 @@ from fwaudit.core.audit_trail import ChainVerification
 from fwaudit.core.clock import Clock
 from fwaudit.core.errors import NotFoundError, PermissionDeniedError, ValidationError
 from fwaudit.db import audit_log
-from fwaudit.db.models import AuditEventRow, Perimeter, RoleBindingRow, SessionRow, User
+from fwaudit.db.models import AuditEventRow, Project, RoleBindingRow, SessionRow, User
+from fwaudit.model.base import Vendor
 
 USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{1,63}$")
-PERIMETER_NAME_MAX = 128
-# Type de nœud attendu sous chaque type de parent (None = racine).
-_CHILD_KIND = {None: "client", "client": "site", "site": "project"}
+NAME_MAX = 128
 
 
 def _check_new_password(password: str, username: str) -> None:
@@ -54,7 +52,7 @@ def create_initial_admin(
     if existing:
         raise ValidationError("Un administrateur actif existe déjà.")
     user = _new_user(session, username, display_name, password, must_change=False)
-    session.add(RoleBindingRow(user_id=user.id, role=Role.ADMIN.value, perimeter_id=None))
+    session.add(RoleBindingRow(user_id=user.id, role=Role.ADMIN.value, project_id=None))
     audit_log.append_event(
         session, clock, actor="cli", action="admin.bootstrap", target=f"user:{user.id}"
     )
@@ -70,7 +68,7 @@ def _new_user(
         raise ValidationError(
             "Identifiant invalide : 2 à 64 caractères parmi a-z, 0-9, « . », « _ », « - »."
         )
-    if not display_name.strip() or len(display_name) > PERIMETER_NAME_MAX:
+    if not display_name.strip() or len(display_name) > NAME_MAX:
         raise ValidationError("Nom affiché obligatoire (128 caractères au plus).")
     if session.scalar(select(User.id).where(func.lower(User.username) == name)) is not None:
         raise ValidationError("Cet identifiant est déjà utilisé.")
@@ -163,22 +161,20 @@ class AdminService:
 
     # --- attributions de rôles ---------------------------------------------------------------
 
-    def grant(self, user_id: int, role: Role, perimeter_id: int | None) -> RoleBindingRow:
-        """Attribue ``role`` à un utilisateur, globalement (admin) ou sur un périmètre."""
+    def grant(self, user_id: int, role: Role, project_id: int | None) -> RoleBindingRow:
+        """Attribue ``role`` à un utilisateur, globalement (admin) ou sur un projet."""
         user = self.get_user(user_id)
         self._forbid_self(user.id)
-        if (role is Role.ADMIN) != (perimeter_id is None):
-            raise ValidationError(
-                "Le rôle admin est global ; les autres rôles exigent un périmètre."
-            )
-        if perimeter_id is not None and self._db.get(Perimeter, perimeter_id) is None:
-            raise NotFoundError(f"perimeter:{perimeter_id}")
-        if any(b.role == role.value and b.perimeter_id == perimeter_id for b in user.bindings):
+        if (role is Role.ADMIN) != (project_id is None):
+            raise ValidationError("Le rôle admin est global ; les autres rôles exigent un projet.")
+        if project_id is not None and self._db.get(Project, project_id) is None:
+            raise NotFoundError(f"project:{project_id}")
+        if any(b.role == role.value and b.project_id == project_id for b in user.bindings):
             raise ValidationError("Cette attribution existe déjà.")
-        binding = RoleBindingRow(user_id=user.id, role=role.value, perimeter_id=perimeter_id)
+        binding = RoleBindingRow(user_id=user.id, role=role.value, project_id=project_id)
         user.bindings.append(binding)
         self._db.flush()
-        details = {"role": role.value, "perimeter_id": perimeter_id}
+        details = {"role": role.value, "project_id": project_id}
         self._audit("admin.role.granted", f"user:{user.id}", details)
         return binding
 
@@ -189,48 +185,36 @@ class AdminService:
         if binding is None:
             raise NotFoundError(f"binding:{binding_id}")
         self._forbid_self(binding.user_id)
-        details = {"role": binding.role, "perimeter_id": binding.perimeter_id}
+        details = {"role": binding.role, "project_id": binding.project_id}
         self._db.delete(binding)
         self._audit("admin.role.revoked", f"user:{binding.user_id}", details)
 
-    # --- périmètres --------------------------------------------------------------------------
+    # --- projets ---------------------------------------------------------------------------------
 
-    def list_perimeters(self) -> list[Perimeter]:
-        """Liste les périmètres dans l'ordre de l'arborescence."""
-        self._actor.require(Permission.MANAGE_USERS)
-        return list(self._db.scalars(select(Perimeter).order_by(Perimeter.path)))
+    def list_projects(self) -> list[Project]:
+        """Liste tous les projets, par nom."""
+        self._actor.require(Permission.MANAGE_PROJECTS)
+        return list(self._db.scalars(select(Project).order_by(Project.name_key)))
 
-    def create_perimeter(self, name: str, parent_id: int | None) -> Perimeter:
-        """Crée un client (racine), un site (sous un client) ou un projet (sous un site)."""
-        self._actor.require(Permission.MANAGE_USERS)
-        clean = name.strip()
-        if not clean or len(clean) > PERIMETER_NAME_MAX:
-            raise ValidationError("Nom de périmètre obligatoire (128 caractères au plus).")
-        parent = None
-        if parent_id is not None:
-            parent = self._db.get(Perimeter, parent_id)
-            if parent is None:
-                raise NotFoundError(f"perimeter:{parent_id}")
-        kind = _CHILD_KIND.get(parent.kind if parent else None)
-        if kind is None:
-            raise ValidationError("Un projet ne peut pas contenir de sous-périmètre.")
-        siblings = select(Perimeter.id).where(
-            Perimeter.parent_id.is_(None) if parent is None else Perimeter.parent_id == parent.id,
-            func.lower(Perimeter.name) == clean.lower(),
+    def create_project(self, name: str) -> Project:
+        """Crée un projet Palo Alto (seule technologie de la V1)."""
+        self._actor.require(Permission.MANAGE_PROJECTS)
+        clean = " ".join(name.split())
+        if not clean or len(clean) > NAME_MAX or not clean.isprintable():
+            raise ValidationError("Nom de projet obligatoire (128 caractères au plus).")
+        key = clean.casefold()
+        if self._db.scalar(select(Project.id).where(Project.name_key == key)) is not None:
+            raise ValidationError("Un projet de ce nom existe déjà.")
+        project = Project(
+            name=clean,
+            name_key=key,
+            technology=Vendor.PALOALTO.value,
+            created_at=self._clock.now(),
         )
-        if self._db.scalar(siblings) is not None:
-            raise ValidationError("Un périmètre de ce nom existe déjà à cet endroit.")
-        # Le chemin dépend de l'identifiant : insertion avec un chemin provisoire unique, puis
-        # mise à jour une fois l'identifiant connu, dans la même transaction.
-        perimeter = Perimeter(
-            kind=kind, name=clean, parent_id=parent_id, path=f"tmp-{secrets.token_hex(16)}"
-        )
-        self._db.add(perimeter)
+        self._db.add(project)
         self._db.flush()
-        perimeter.path = f"{parent.path if parent else '/'}{perimeter.id}/"
-        self._db.flush()
-        self._audit("admin.perimeter.created", f"perimeter:{perimeter.id}", {"kind": kind})
-        return perimeter
+        self._audit("admin.project.created", f"project:{project.id}", {"name": clean})
+        return project
 
     # --- journal d'audit ---------------------------------------------------------------------
 

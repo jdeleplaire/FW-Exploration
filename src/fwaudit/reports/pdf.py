@@ -1,4 +1,4 @@
-"""Écriture PDF minimale, sans dépendance (ADR-0014) : texte seul, pages A4, polices standard.
+"""Écriture PDF minimale, sans dépendance : texte seul, pages A4, polices standard.
 
 Le générateur n'utilise que les polices Courier et Courier-Bold, deux des 14 polices standard
 que tout lecteur PDF fournit : rien n'est embarqué, et la chasse fixe (600/1000 em) rend le

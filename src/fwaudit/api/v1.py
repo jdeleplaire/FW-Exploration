@@ -27,7 +27,7 @@ class RoleOut(BaseModel):
     """Attribution de rôle exposée par l'API."""
 
     role: str
-    perimeter_path: str | None
+    project_id: int | None
 
 
 class Me(BaseModel):
@@ -52,5 +52,5 @@ def me(ctx: Ctx, token: Token) -> Me:
         csrf_token=csrf_token_for(token) if token else "",
         username=ctx.username,
         display_name=ctx.display_name,
-        roles=[RoleOut(role=b.role.value, perimeter_path=b.perimeter_path) for b in ctx.bindings],
+        roles=[RoleOut(role=b.role.value, project_id=b.project_id) for b in ctx.bindings],
     )

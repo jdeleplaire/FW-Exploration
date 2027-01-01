@@ -1,4 +1,4 @@
-"""Éléments communs du NIR : identité, traçabilité, extensions constructeur (ADR-0004 §2).
+"""Éléments communs du NIR : identité, traçabilité, extensions constructeur.
 
 Tout élément du NIR hérite de :class:`NirElement`. Les modèles sont **immuables** et refusent les
 champs inconnus : un parseur ne peut pas glisser silencieusement un attribut non prévu ; ce qui
@@ -16,9 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints
 
 ID_HEX_LENGTH = 24
 ElementId = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z_]*-[0-9a-f]{24}$")]
-VendorKey = Annotated[
-    str, StringConstraints(pattern=r"^(paloalto|fortinet|checkpoint|cisco|juniper)\.[a-z0-9_.-]+$")
-]
+VendorKey = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9]*\.[a-z0-9_.-]+$")]
 Name = Annotated[str, StringConstraints(min_length=1, max_length=1024)]
 Sha256 = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 
@@ -27,10 +25,6 @@ class Vendor(StrEnum):
     """Constructeurs pris en charge."""
 
     PALOALTO = "paloalto"
-    FORTINET = "fortinet"
-    CHECKPOINT = "checkpoint"
-    CISCO = "cisco"
-    JUNIPER = "juniper"
 
 
 class NirModel(BaseModel):
@@ -78,7 +72,7 @@ class NirElement(NirModel):
 
 
 def make_id(kind: str, scope: str, name: str) -> str:
-    """Identifiant déterministe d'un élément (ADR-0004 §2).
+    """Identifiant déterministe d'un élément.
 
     Deux imports d'une même configuration produisent les mêmes identifiants, ce qui permet de
     comparer des versions et de rattacher des logs.

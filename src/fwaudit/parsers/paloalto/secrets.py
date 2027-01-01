@@ -1,4 +1,4 @@
-"""Masquage des secrets d'une configuration PAN-OS avant toute analyse (ADR-0004 §6, ADR-0008 §3).
+"""Masquage des secrets d'une configuration PAN-OS avant toute analyse.
 
 Le masquage porte sur **tout l'arbre**, y compris les parties que le parseur ne comprend pas et
 qui seront conservées telles quelles (IKE, profils de serveurs, certificats…) : aucun secret ne

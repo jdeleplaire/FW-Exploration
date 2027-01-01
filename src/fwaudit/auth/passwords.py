@@ -1,4 +1,4 @@
-"""Hachage des mots de passe avec Argon2id (via ``cryptography``, ADR-0002).
+"""Hachage des mots de passe avec Argon2id (via ``cryptography``).
 
 Les empreintes sont stockées au format PHC (``$argon2id$v=19$m=…,t=…,p=…$sel$empreinte``) : les
 paramètres voyagent avec l'empreinte, ce qui permet de les renforcer plus tard et de rehacher

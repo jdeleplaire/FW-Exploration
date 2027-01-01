@@ -1,4 +1,4 @@
-"""Ensembles de services normalisés (ADR-0004 §4).
+"""Ensembles de services normalisés.
 
 Un service est un point de l'espace à quatre dimensions :
 

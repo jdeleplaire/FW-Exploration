@@ -1,11 +1,10 @@
 """Commandes d'administration ``fwaudit`` (installation, exploitation).
 
 Exemples :
-    fwaudit generate-master-key /etc/fwaudit/master.key
-    fwaudit migrate
+    fwaudit generate-master-key master.key
     fwaudit create-admin --username admin --display-name "Administrateur"
     fwaudit verify-audit-log
-    fwaudit serve --host 127.0.0.1 --port 8000
+    fwaudit serve
     fwaudit worker
 """
 
@@ -13,19 +12,22 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import http.client
 import logging
 import os
-import socket
+import signal
+import ssl
 import sys
 import time
 from collections.abc import Sequence
+from functools import lru_cache
 from pathlib import Path
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session, sessionmaker
 
 from fwaudit.audit_runs.job import AUDIT_JOB, run_audit_job
 from fwaudit.auth.admin import create_initial_admin
-from fwaudit.conversion_runs.job import CONVERSION_JOB, run_conversion_job
 from fwaudit.core.clock import SystemClock
 from fwaudit.core.config import Settings, load_settings
 from fwaudit.core.crypto import SecretBox, derive_key, generate_master_key, load_master_key
@@ -33,18 +35,22 @@ from fwaudit.core.errors import ConfigurationError, FwauditError
 from fwaudit.core.logging import configure_logging
 from fwaudit.db import audit_log, jobs
 from fwaudit.db.engine import make_engine, make_session_factory, transaction
-from fwaudit.db.migrate import upgrade
+from fwaudit.db.migrate import is_current, upgrade
+from fwaudit.db.models import AuditRunRow, ConfigImportRow, JobRow
 from fwaudit.imports.job import IMPORT_JOB, run_import_job
 from fwaudit.model import NIR_VERSION, json_schema_text
 
 log = logging.getLogger("fwaudit.cli")
-# Gestionnaires de tâches par type ; complétés par les phases suivantes (logs, rapports).
+# Gestionnaires de tâches par type ; complétés par les phases suivantes.
 JOB_HANDLERS: dict[str, jobs.JobHandler] = {
     IMPORT_JOB: run_import_job,
     AUDIT_JOB: run_audit_job,
-    CONVERSION_JOB: run_conversion_job,
 }
 FINGERPRINT_PURPOSE = "secret-fingerprint"
+INTERRUPTED = "Traitement interrompu (arrêt du worker ou ressources dépassées) ; non relancé."
+INTERNAL_ERROR = "Erreur interne du traitement."
+# TLS 1.2 : échange de clés éphémère et chiffrement authentifié seulement (TLS 1.3 : par défaut).
+TLS_CIPHERS = "ECDHE+AESGCM:ECDHE+CHACHA20"
 
 
 def _required(settings: Settings | None) -> Settings:
@@ -55,6 +61,7 @@ def _required(settings: Settings | None) -> Settings:
     return settings
 
 
+@lru_cache(maxsize=4)
 def session_factory_for(settings: Settings) -> sessionmaker[Session]:
     """Fabrique de sessions de la base configurée (point de substitution pour les tests)."""
     return make_session_factory(make_engine(settings.database_url))
@@ -112,21 +119,49 @@ def cmd_verify_audit_log(_args: argparse.Namespace, settings: Settings | None) -
     return 2
 
 
-def cmd_serve(args: argparse.Namespace, _settings: Settings | None) -> int:  # pragma: no cover
-    """Démarre le serveur web (derrière nginx en production)."""
+def cmd_serve(args: argparse.Namespace, settings: Settings | None) -> int:
+    """Met le schéma à jour, puis démarre le serveur web (un seul processus, TLS)."""
     import uvicorn  # noqa: PLC0415 - import tardif : inutile aux autres commandes
 
+    from fwaudit.web.app import MAX_CONCURRENCY  # noqa: PLC0415 - idem
+
+    config = _required(settings)
+    upgrade(config.database_url)
+    tls = config.tls_enabled
     uvicorn.run(
         "fwaudit.web.main:build_app",
         factory=True,
         host=args.host,
         port=args.port,
-        proxy_headers=True,
-        forwarded_allow_ips="127.0.0.1",
+        # Aucun en-tête X-Forwarded-* n'est cru : il permettrait d'usurper l'adresse du client.
+        proxy_headers=False,
         server_header=False,
+        access_log=False,  # une recherche figure dans l'URL ; les actions sont au journal d'audit
+        limit_concurrency=MAX_CONCURRENCY,
         log_config=None,
+        ssl_certfile=str(config.tls_cert_file) if tls else None,
+        ssl_keyfile=str(config.tls_key_file) if tls else None,
+        ssl_ciphers=TLS_CIPHERS,
     )
     return 0
+
+
+def cmd_healthcheck(args: argparse.Namespace, settings: Settings | None) -> int:
+    """Sonde du conteneur web : interroge le serveur local, sans shell ni outil externe."""
+    config = _required(settings)
+    connection = http.client.HTTPConnection("127.0.0.1", args.port, timeout=3)
+    if config.tls_enabled:
+        # Le certificat servi doit être celui de la configuration ; son nom n'est pas 127.0.0.1.
+        context = ssl.create_default_context(cafile=str(config.tls_cert_file))
+        context.check_hostname = False
+        connection = http.client.HTTPSConnection("127.0.0.1", args.port, timeout=3, context=context)
+    try:
+        connection.request("GET", "/api/v1/health")
+        return 0 if connection.getresponse().status == http.HTTPStatus.OK else 1
+    except OSError, http.client.HTTPException:
+        return 1
+    finally:
+        connection.close()
 
 
 def worker_keys(master_key: bytes) -> jobs.WorkerKeys:
@@ -134,39 +169,88 @@ def worker_keys(master_key: bytes) -> jobs.WorkerKeys:
     return jobs.WorkerKeys(SecretBox(master_key), derive_key(master_key, FINGERPRINT_PURPOSE))
 
 
-def run_worker_once(settings: Settings, worker_name: str, keys: jobs.WorkerKeys) -> bool:
-    """Traite au plus une tâche ; retourne ``True`` si une tâche a été prise."""
+def _settle(session: Session, clock: SystemClock, job: JobRow, error: str) -> None:
+    """Met en échec une tâche et l'import ou l'audit qui l'attend, avec une trace au journal."""
+    jobs.fail(session, clock, job, error)
+    for model in (ConfigImportRow, AuditRunRow):
+        session.execute(
+            update(model)
+            .where(model.job_id == job.id, model.status == "queued")
+            .values(status="failed", error=error, updated_at=clock.now())
+        )
+    audit_log.append_event(
+        session, clock, actor="system", action="job.failed", target=f"job:{job.id}"
+    )
+
+
+def fail_interrupted_jobs(settings: Settings) -> int:
+    """Au démarrage du worker : met en échec les tâches qu'un arrêt a interrompues."""
     clock = SystemClock()
     with transaction(session_factory_for(settings)) as session:
-        job = jobs.claim(session, clock, worker=worker_name)
+        stale = jobs.interrupted(session)
+        for job in stale:
+            _settle(session, clock, job, INTERRUPTED)
+    return len(stale)
+
+
+def _run_job(context: jobs.JobContext) -> str | None:
+    """Exécute le gestionnaire de la tâche ; retourne le motif d'échec, ou ``None``."""
+    session, job = context.session, context.job
+    handler = JOB_HANDLERS.get(job.kind)
+    if handler is None:
+        return f"type de tâche inconnu : {job.kind}"
+    try:
+        jobs.complete(session, context.clock, job, handler(context))
+        session.commit()
+    except FwauditError as exc:
+        session.rollback()
+        return str(exc)
+    except Exception as exc:
+        # Jamais le message : il pourrait citer le contenu d'un fichier importé.
+        session.rollback()
+        log.error("échec interne d'une tâche", extra={"error_type": type(exc).__name__})
+        return INTERNAL_ERROR
+    return None
+
+
+def run_worker_once(settings: Settings, keys: jobs.WorkerKeys) -> bool:
+    """Traite au plus une tâche ; retourne ``True`` si une tâche a été prise."""
+    clock = SystemClock()
+    with session_factory_for(settings)() as session:
+        job = jobs.claim(session, clock)
+        session.commit()
         if job is None:
             return False
-        handler = JOB_HANDLERS.get(job.kind)
-        if handler is None:
-            jobs.fail(session, clock, job, f"type de tâche inconnu : {job.kind}")
-            return True
-        context = jobs.JobContext(session, clock, settings, keys, job)
-        try:
-            jobs.complete(session, clock, job, handler(context))
-        except FwauditError as exc:
-            jobs.fail(session, clock, job, str(exc))
+        error = _run_job(jobs.JobContext(session, clock, settings, keys, job))
+        if error is not None:
+            _settle(session, clock, job, error)
+            session.commit()
     return True
 
 
+def _wait_for_schema(settings: Settings, idle_seconds: float) -> None:  # pragma: no cover
+    """Attend que le conteneur web ait créé ou mis à jour la base."""
+    while not is_current(settings.database_url):
+        log.info("en attente de la base de données")
+        time.sleep(idle_seconds)
+
+
 def cmd_worker(args: argparse.Namespace, settings: Settings | None) -> int:  # pragma: no cover
-    """Boucle du worker : traite les tâches de la file (arrêt par signal)."""
+    """Boucle du worker : traite les tâches de la file (arrêt par SIGTERM)."""
     config = _required(settings)
     keys = worker_keys(load_master_key(config.master_key_file))
-    name = f"{socket.gethostname()}:{os.getpid()}"
-    log.info("worker démarré", extra={"worker": name})
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    _wait_for_schema(config, args.idle_seconds)
+    count = fail_interrupted_jobs(config)
+    log.info("worker démarré", extra={"interrupted_jobs": count})
     while True:
-        if not run_worker_once(config, name, keys):
+        if not run_worker_once(config, keys):
             time.sleep(args.idle_seconds)
 
 
 def cmd_export_nir_schema(args: argparse.Namespace, _settings: Settings | None) -> int:
-    """Écrit le schéma JSON du NIR courant (``docs/nir/schema-<version>.json`` par défaut)."""
-    path = Path(args.output or f"docs/nir/schema-{NIR_VERSION}.json")
+    """Écrit le schéma JSON du modèle neutre courant."""
+    path = Path(args.output)
     path.write_text(json_schema_text(), encoding="utf-8")
     print(f"Schéma NIR {NIR_VERSION} écrit : {path}")
     return 0
@@ -189,19 +273,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     serve = sub.add_parser("serve", help="démarrer le serveur web")
     serve.add_argument("--host", default="127.0.0.1")
-    serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument("--port", type=int, default=8443)
     serve.set_defaults(func=cmd_serve)
+    health = sub.add_parser("healthcheck", help="sonde du serveur web local")
+    health.add_argument("--port", type=int, default=8443)
+    health.set_defaults(func=cmd_healthcheck)
     worker = sub.add_parser("worker", help="démarrer le worker de tâches")
     worker.add_argument("--idle-seconds", type=float, default=2.0)
     worker.set_defaults(func=cmd_worker)
     schema = sub.add_parser("export-nir-schema", help="exporter le schéma JSON du NIR")
-    schema.add_argument("--output", help="fichier de sortie")
+    schema.add_argument("--output", required=True, help="fichier de sortie")
     schema.set_defaults(func=cmd_export_nir_schema, needs_settings=False)
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Point d'entrée : exécute la commande et traduit les erreurs en code retour 1."""
+    os.umask(0o077)  # base de données et clés lisibles par le seul utilisateur applicatif
     args = build_parser().parse_args(argv)
     try:
         settings = load_settings() if getattr(args, "needs_settings", True) else None

@@ -1,7 +1,7 @@
 """API ``/api/v1/imports`` : dépôt, consultation, exports et suppression des imports.
 
 Authentification par la session de l'interface ; les requêtes modifiantes exigent l'en-tête
-``X-CSRF-Token`` (valeur fournie par ``GET /api/v1/me``). Les contrôles d'accès par périmètre
+``X-CSRF-Token`` (valeur fournie par ``GET /api/v1/me``). Les contrôles d'accès par projet
 sont faits par :class:`~fwaudit.imports.service.ImportService`.
 """
 
@@ -29,7 +29,7 @@ class ImportOut(BaseModel):
     """Import exposé par l'API (jamais l'original ni le NIR complet)."""
 
     id: int
-    perimeter_path: str
+    project_id: int
     filename: str
     sha256: str
     size: int
@@ -47,7 +47,7 @@ class ImportOut(BaseModel):
         """Construit la représentation d'une ligne."""
         return cls(
             id=row.id,
-            perimeter_path=row.perimeter.path,
+            project_id=row.project_id,
             filename=row.filename,
             sha256=row.sha256,
             size=row.size,
@@ -79,22 +79,22 @@ def list_imports(
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0, le=10_000_000)] = 0,
 ) -> list[ImportOut]:
-    """Imports des périmètres visibles, du plus récent au plus ancien."""
+    """Imports des projets visibles, du plus récent au plus ancien."""
     return [ImportOut.of(r) for r in _service(web, ctx).list_visible(limit=limit, offset=offset)]
 
 
 @router.post("", status_code=202)
-async def create_import(
+def create_import(
     web: Web,
     ctx: Ctx,
     csrf: CsrfHeader,
     file: Annotated[UploadFile, File()],
-    perimeter_id: Annotated[int, Form()],
+    project_id: Annotated[int, Form()],
 ) -> ImportOut:
     """Dépose un fichier ; l'analyse est asynchrone (suivre ``status``)."""
     check_csrf(web.token, csrf)
-    data = await read_limited(file, web.state.settings)
-    row = _service(web, ctx).create(perimeter_id, file.filename, data, web.state.box)
+    data = read_limited(file, web.state.settings)
+    row = _service(web, ctx).create(project_id, file.filename, data, web.state.box)
     web.db.commit()
     return ImportOut.of(row)
 

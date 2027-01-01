@@ -15,9 +15,10 @@ from fwaudit.auth.rbac import Role
 from fwaudit.core.clock import FixedClock
 from fwaudit.core.config import Settings
 from fwaudit.core.crypto import SecretBox
-from fwaudit.db.models import Perimeter, RoleBindingRow, User
+from fwaudit.db.models import Project, RoleBindingRow, User
 from fwaudit.web.app import create_app
 from fwaudit.web.security import CSP
+from fwaudit.web.throttle import MAX_FAILURES
 
 from .helpers import PASSWORD, current_code, make_user
 
@@ -72,7 +73,7 @@ def test_no_interactive_docs_and_no_script(client: TestClient) -> None:
 
 
 def test_anonymous_is_redirected_and_api_returns_401(client: TestClient) -> None:
-    for path in ("/", "/admin/users", "/admin/audit", "/admin/perimeters"):
+    for path in ("/", "/admin/users", "/admin/audit", "/projects/1"):
         response = client.get(path)
         assert response.status_code == 303
         assert response.headers["location"] == "/login"
@@ -91,7 +92,7 @@ def test_full_login_flow_and_logout(client: TestClient, db: Session, clock: Fixe
     assert cookie.has_nonstandard_attr("HttpOnly")
     me = client.get("/api/v1/me").json()
     assert me["username"] == "alice"
-    assert me["roles"] == [{"role": "admin", "perimeter_path": None}]
+    assert me["roles"] == [{"role": "admin", "project_id": None}]
     assert client.get("/login").status_code == 303  # déjà connecté
     assert client.post("/logout", data={"csrf_token": csrf}).status_code == 303
     assert client.get("/").status_code == 303
@@ -162,24 +163,22 @@ def test_csrf_and_origin_are_enforced(client: TestClient, db: Session, clock: Fi
     make_user(db, "fred", role=Role.ADMIN)
     db.commit()
     csrf = _login(client, clock, "fred")
-    data = {"name": "Client Z", "csrf_token": "0" * 64}
-    assert client.post("/admin/perimeters", data=data).status_code == 403
+    data = {"name": "Projet Z", "csrf_token": "0" * 64}
+    assert client.post("/projects", data=data).status_code == 403
     data["csrf_token"] = csrf
     hostile = {"Origin": "https://attaquant.example.org"}
-    assert client.post("/admin/perimeters", data=data, headers=hostile).status_code == 403
-    assert (
-        client.post("/admin/perimeters", data=data, headers={"Origin": "null"}).status_code == 403
-    )
-    ok = client.post("/admin/perimeters", data=data, headers={"Origin": "http://testserver"})
+    assert client.post("/projects", data=data, headers=hostile).status_code == 403
+    assert client.post("/projects", data=data, headers={"Origin": "null"}).status_code == 403
+    ok = client.post("/projects", data=data, headers={"Origin": "http://testserver"})
     assert ok.status_code == 303
-    assert client.post("/admin/perimeters", data={**data, "extra": "x"}).status_code == 400
+    assert client.post("/projects", data={**data, "extra": "x"}).status_code == 400
 
 
 def test_non_admin_gets_403_everywhere(client: TestClient, db: Session, clock: FixedClock) -> None:
     make_user(db, "gael")
     db.commit()
     csrf = _login(client, clock, "gael")
-    for path in ("/admin/users", "/admin/users/1", "/admin/perimeters", "/admin/audit"):
+    for path in ("/admin/users", "/admin/users/1", "/admin/audit"):
         assert client.get(path).status_code == 403
     posts = {
         "/admin/users": {
@@ -187,11 +186,11 @@ def test_non_admin_gets_403_everywhere(client: TestClient, db: Session, clock: F
             "display_name": "X",
             "temporary_password": NEW_PASSWORD,
         },
-        "/admin/users/1/grant": {"role": "lecteur", "perimeter_id": "1"},
+        "/admin/users/1/grant": {"role": "lecteur", "project_id": "1"},
         "/admin/bindings/1/revoke": {},
         "/admin/users/1/reset-password": {"temporary_password": NEW_PASSWORD},
         "/admin/users/1/unlock": {},
-        "/admin/perimeters": {"name": "P"},
+        "/projects": {"name": "P"},
         "/admin/audit/verify": {},
     }
     for path, data in posts.items():
@@ -209,17 +208,17 @@ def test_admin_screens(client: TestClient, db: Session, clock: FixedClock) -> No
     assert response.status_code == 303
     user_url = response.headers["location"]
     assert "hana" in client.get("/admin/users").text
-    client.post("/admin/perimeters", data={"name": "Client H", "csrf_token": csrf})
-    perimeter = db.scalars(select(Perimeter).where(Perimeter.name == "Client H")).one()
-    bad = client.post("/admin/perimeters", data={"name": "Client H", "csrf_token": csrf})
+    client.post("/projects", data={"name": "Projet H", "csrf_token": csrf})
+    project = db.scalars(select(Project).where(Project.name == "Projet H")).one()
+    bad = client.post("/projects", data={"name": "Projet H", "csrf_token": csrf})
     assert bad.status_code == 400
-    assert "Client H" in client.get("/admin/perimeters").text
-    grant = {"role": "auditeur", "perimeter_id": str(perimeter.id), "csrf_token": csrf}
+    assert "Projet H" in client.get("/").text
+    grant = {"role": "auditeur", "project_id": str(project.id), "csrf_token": csrf}
     assert client.post(f"{user_url}/grant", data=grant).status_code == 303
     assert client.post(f"{user_url}/grant", data=grant).status_code == 400  # doublon
     assert client.post(f"{user_url}/grant", data={**grant, "role": "inconnu"}).status_code == 400
     page = client.get(user_url).text
-    assert "Client H" in page
+    assert "Projet H" in page
     for action in ("reset-mfa", "unlock", "disable", "enable"):
         assert client.post(f"{user_url}/{action}", data={"csrf_token": csrf}).status_code == 303
     assert client.post(f"{user_url}/supprimer", data={"csrf_token": csrf}).status_code == 400
@@ -237,3 +236,37 @@ def test_admin_screens(client: TestClient, db: Session, clock: FixedClock) -> No
     assert "Chaîne intègre" in verified.text
     assert client.get("/admin/audit?page=0").status_code == 400
     assert client.get("/api/v1/openapi.json").status_code == 200
+
+
+def test_home_lists_searches_and_sorts_projects(
+    client: TestClient, db: Session, clock: FixedClock, projects: dict[str, Project]
+) -> None:
+    make_user(db, "lea", role=Role.READER, project_id=projects["b"].id)
+    make_user(db, "chef", role=Role.ADMIN)
+    db.commit()
+    _login(client, clock, "lea")
+    page = client.get("/").text
+    assert "Projet B" in page and "Projet A" not in page and "non calculé" in page
+    assert 'action="/projects"' not in page  # création réservée à l'administrateur
+    client.cookies.clear()
+    csrf = _login(client, clock, "chef")
+    assert client.post("/projects", data={"name": "zèbre <b>", "csrf_token": csrf}).is_redirect
+    page = client.get("/").text
+    assert page.index("Projet A") < page.index("Projet B") < page.index("zèbre &lt;b&gt;")
+    recent = client.get("/", params={"tri": "recent"}).text
+    assert recent.index("zèbre") < recent.index("Projet A")
+    found = client.get("/", params={"q": "ZÈB"}).text
+    assert "zèbre" in found and "Projet A" not in found
+    assert "Aucun projet ne correspond" in client.get("/", params={"q": "absent"}).text
+    assert client.get("/", params={"tri": "x"}).status_code == 400
+
+
+def test_login_is_throttled_per_address(client: TestClient, db: Session) -> None:
+    """Un même mot de passe essayé sur beaucoup de comptes est arrêté."""
+    make_user(db, "iris")
+    db.commit()
+    for number in range(MAX_FAILURES):
+        data = {"username": f"compte{number}", "password": "essai"}
+        assert client.post("/login", data=data).status_code == 401
+    blocked = client.post("/login", data={"username": "iris", "password": PASSWORD})
+    assert blocked.status_code == 429 and "Trop de tentatives" in blocked.text

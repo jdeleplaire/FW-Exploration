@@ -70,23 +70,19 @@ class AuthContext:
         """Vrai si l'utilisateur a le rôle global ``admin``."""
         return any(b.role is Role.ADMIN for b in self.bindings)
 
-    def can(self, permission: Permission, perimeter_path: str | None = None) -> bool:
+    def can(self, permission: Permission, project_id: int | None = None) -> bool:
         """Indique si l'utilisateur, pleinement authentifié, détient ``permission``."""
-        return self.fully_authenticated and has_permission(
-            self.bindings, permission, perimeter_path
-        )
+        return self.fully_authenticated and has_permission(self.bindings, permission, project_id)
 
-    def require(self, permission: Permission, perimeter_path: str | None = None) -> None:
+    def require(self, permission: Permission, project_id: int | None = None) -> None:
         """Lève :class:`PermissionDeniedError` si l'utilisateur ne détient pas ``permission``."""
-        if not self.can(permission, perimeter_path):
+        if not self.can(permission, project_id):
             raise PermissionDeniedError(permission.value)
 
 
 def user_bindings(user: User) -> tuple[RoleBinding, ...]:
     """Convertit les attributions stockées d'un utilisateur en objets du modèle RBAC."""
-    return tuple(
-        RoleBinding(Role(b.role), b.perimeter.path if b.perimeter else None) for b in user.bindings
-    )
+    return tuple(RoleBinding(Role(b.role), b.project_id) for b in user.bindings)
 
 
 class AuthService:

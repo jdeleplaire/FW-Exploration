@@ -1,6 +1,6 @@
 """Parseur Panorama : export de configuration vers une politique effective par pare-feu géré.
 
-Voir l'ADR-0015. Le document NIR produit contient Panorama lui-même (son administration et les
+Le document NIR produit contient Panorama lui-même (son administration et les
 blocs non analysés de niveau Panorama), puis un équipement par pare-feu membre d'un device group,
 avec un contexte par vsys.
 """
@@ -69,7 +69,7 @@ class PanoramaParser:
         Raises:
             ValidationError: document invalide, hostile ou sans section ``devices/entry``.
         """
-        root = xml.parse_bytes(request.data)
+        root = xml.parse_bytes(request.data, max_elements=request.max_elements)
         if root.tag != "config":
             msg = "racine <config> attendue pour un export Panorama"
             raise ValidationError(msg)

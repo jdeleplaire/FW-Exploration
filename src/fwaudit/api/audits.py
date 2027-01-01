@@ -1,7 +1,7 @@
 """API des audits : packs installés, lancement, consultation et rapports.
 
 Authentification par la session de l'interface ; les requêtes modifiantes exigent l'en-tête
-``X-CSRF-Token``. Les contrôles d'accès par périmètre sont faits par
+``X-CSRF-Token``. Les contrôles d'accès par projet sont faits par
 :class:`~fwaudit.audit_runs.service.AuditRunService`.
 """
 

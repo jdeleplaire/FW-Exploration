@@ -1,4 +1,4 @@
-"""Faits calculés à partir du NIR, sur lesquels portent les conditions des règles (ADR-0013).
+"""Faits calculés à partir du NIR, sur lesquels portent les conditions des règles.
 
 Chaque **sujet** (règle de sécurité, base de règles, accès d'administration…) expose un
 catalogue fixe de faits typés (:data:`CATALOG`). Le chargeur refuse une règle qui cite un fait
@@ -287,7 +287,6 @@ def _rule_facts(
     destinations = index.resolve_addresses(rule.destinations)
     approximated = vendor_hints.service_approximated(rule.vendor_extensions)
     services = None if approximated else index.resolve_services(rule.services)
-    scoped = not vendor_hints.complementary(rulebase.vendor_extensions)
     source_any = address_is_any(sources) and not rule.negate_source
     destination_any = address_is_any(destinations) and not rule.negate_destination
     return {
@@ -296,9 +295,9 @@ def _rule_facts(
         "action": rule.action.value,
         "position": position,
         "rulebase": rulebase.name,
-        "source_is_any": source_any if scoped else None,
-        "destination_is_any": destination_any if scoped else None,
-        "service_is_any": service_is_any(services) if scoped and services is not None else None,
+        "source_is_any": source_any,
+        "destination_is_any": destination_any,
+        "service_is_any": service_is_any(services) if services is not None else None,
         "application_is_any": rule.applications == ANY,
         "user_is_any": rule.users == ANY,
         "source_zone_is_any": rule.source_zones == ANY,
@@ -345,18 +344,14 @@ def _rulebase_facts(rulebase: Rulebase, index: ContextIndex) -> dict[str, FactVa
     last = active[-1] if active else None
     explicit = last is not None and _is_deny_all(last, rulebase.match_scope, index)
     logged_explicit = explicit and last is not None and (last.log.at_start or last.log.at_end)
-    extensions = rulebase.vendor_extensions
-    scoped = not (vendor_hints.complementary(extensions) or vendor_hints.continues(extensions))
     implicit_logged = rulebase.implicit_action is not Action.ALLOW and rulebase.implicit_log
     return {
         **_common(rulebase.name, rulebase.vendor_extensions, rulebase.tags),
         "implicit_action": rulebase.implicit_action.value,
         "implicit_log": rulebase.implicit_log,
         "rule_count": len(rulebase.rules),
-        "ends_with_explicit_deny": explicit if scoped else None,
-        "final_deny_logged": (logged_explicit or (not explicit and implicit_logged))
-        if scoped
-        else None,
+        "ends_with_explicit_deny": explicit,
+        "final_deny_logged": logged_explicit or (not explicit and implicit_logged),
     }
 
 
@@ -515,7 +510,7 @@ def _admin_accesses(collector: SubjectCollector, place: Place) -> Iterator[Subje
         collector.notes.append(f"{parser} : faits non analysés ({', '.join(unknown)})")
     if vendor_hints.services_only(admin.vendor_extensions):
         unknown = sorted(vendor_hints.GLOBAL_ADMIN_FACTS)
-    for name in {*unknown, *vendor_hints.shared_admin_facts(admin.vendor_extensions)}:
+    for name in unknown:
         facts[name] = None
     yield place.view(Subject.ADMIN_ACCESS, admin.id, admin.name, facts)
 

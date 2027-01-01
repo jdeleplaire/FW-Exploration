@@ -5,8 +5,8 @@ Règles permanentes : `CLAUDE.md`. Menaces : `docs/securite/modele-menaces.md`.
 ## Avancement
 | Phase | Contenu | État |
 |---|---|---|
-| 0 | État du dépôt, architecture, menaces, dépendances | **à valider** (2027-01-01) |
-| 1 | Socle : nettoyage, conteneur, authentification, rôles, projets, CI de sécurité | à faire |
+| 0 | État du dépôt, architecture, menaces, dépendances | validée (2027-01-01) |
+| 1 | Socle : nettoyage, conteneur, authentification, rôles, projets, CI de sécurité | **à valider** (2027-01-01) |
 | 2 | Parseurs et modèle neutre | à faire |
 | 3 | Onglets Sécurité et Système, recherche, filtres | à faire |
 | 4 | Moteur d'audit, score, suivi des constats | à faire |
@@ -14,7 +14,7 @@ Règles permanentes : `CLAUDE.md`. Menaces : `docs/securite/modele-menaces.md`.
 | 6 | Rapports et exports | à faire |
 | 7 | Paquet hors ligne et guides | à faire |
 
-## 1. État du dépôt
+## 1. État du dépôt avant la refonte
 37 500 lignes de code et 13 400 de tests. Base saine : typage strict, 99 % de couverture, parseurs PAN-OS et
 Panorama éprouvés. Écarts avec la nouvelle mission :
 
@@ -40,7 +40,7 @@ Panorama éprouvés. Écarts avec la nouvelle mission :
 | `renderers/paloalto` | jusqu'à la phase 5 : son aller-retour prouve que le parseur ne perd rien |
 | Hooks, `.gitignore`, CI, `scripts/check_*` | inchangés ou renforcés |
 
-### À supprimer, après accord (environ 22 000 lignes de code et 6 000 de tests)
+### Supprimé en phase 1, accord du 2027-01-01 (environ 22 000 lignes de code et 6 000 de tests)
 | Lot | Éléments |
 |---|---|
 | S1 autres constructeurs | `parsers/{checkpoint,cisco,fortinet,juniper}`, `vendors/{checkpoint*,cisco,fortinet*,juniper,provenance}.py`, `renderers/{checkpoint,cisco,fortinet,juniper}`, `rules/{checkpoint,cisco,fortinet,juniper}`, leurs tests et fixtures |
@@ -94,14 +94,15 @@ Versions résolues le 2027-01-01 avec empreintes, roues précompilées uniquemen
 | cryptography | 51.0.1 | Apache-2.0 ou BSD-3 | AES-GCM et Argon2id, sans `argon2-cffi` |
 | lxml | 6.2.1 | BSD-3 | XML durci ; exigé par python-docx |
 | pyyaml | 6.0.5 | MIT | contrôles d'audit déclaratifs (`safe_load`) |
-| python-docx | 1.2.0 | MIT | Word ; dernière version de juin 2025, à surveiller |
-| xlsxwriter | 3.3.8 | BSD-2 | Excel, sans dépendance ; `openpyxl` écarté (dernière version de 2024) |
-| htmx (fichier local) | 2.0.11 | 0BSD | imposé ; empreinte vérifiée, aucun avis npm |
+| python-docx | 1.2.0 | MIT | phase 6, pas encore installé. Word ; dernière version de juin 2025, à surveiller |
+| xlsxwriter | 3.3.8 | BSD-2 | phase 6, pas encore installé. Excel, sans dépendance ; `openpyxl` écarté (dernière version de 2024) |
+| htmx (fichier local) | 2.0.11 | 0BSD | phase 3, aucun script servi avant. Imposé ; empreinte vérifiée, aucun avis npm |
 
 Indirectes : annotated-doc, annotated-types, anyio, cffi, click, h11, idna, mako, markupsafe,
 opentelemetry-api, pycparser, pydantic-core, starlette, typing-extensions, typing-inspection.
 `opentelemetry-api` vient de FastAPI : sans SDK, il n'émet rien ; la CI refuse la présence du SDK.
 Retirées : psycopg, psycopg-binary, psycopg-pool.
+Construction seulement : `hatchling` (déjà utilisé, désormais verrouillé dans `uv.lock`) et `uv` (`deploy/docker/uv.txt`).
 
 ## 4. Scans du 2027-01-01
 | Cible | Outil | Haute / critique | Remarque |
@@ -114,7 +115,30 @@ Retirées : psycopg, psycopg-binary, psycopg-pool.
 Reste à prouver en phase 1, sur l'image construite : présence des correctifs dans les dépôts Alpine, CVE propres
 à l'interpréteur Python (Trivy ne les voit pas ; Grype en relevait 8, moyennes ou moins), démarrage sous musl.
 
-## 5. Points ouverts
+## 5. Exploitation (pour la SSI et l'EDR)
+| Élément | web | worker |
+|---|---|---|
+| Processus | un : `python … fwaudit serve` | un : `python … fwaudit worker` |
+| Enfants | aucun ; Docker lance la sonde `fwaudit healthcheck` toutes les 60 s | aucun |
+| Port | 8443/TCP (TLS 1.2 et 1.3), sur `127.0.0.1` par défaut | aucun réseau |
+| Volume | `/data` : `fwaudit.db`, `-wal`, `-shm` | idem |
+| Secrets | clé maîtresse, certificat et clé TLS | clé maîtresse |
+| Écriture | `/data`, et `/tmp` en mémoire, `noexec` | idem |
+
+Utilisateur 10001, racine en lecture seule, aucune capacité. Empreinte de l'image, SBOM, licences et scan daté :
+artefact `dossier-ssi-image` de la CI « Security ».
+
+Choix faits en phase 1 :
+- SQLite : chaque transaction prend le verrou d'écriture dès son début, donc transactions courtes ; le worker n'en
+  garde aucune pendant une analyse. Le serveur admet 100 requêtes à la fois et garde des threads en réserve.
+- Sources chiffrées stockées dans la base plutôt qu'en fichiers : une seule sauvegarde, cohérente.
+- Limitation par adresse en mémoire (30 échecs en 10 min) : large, car un relais ou Docker rootless partage l'adresse.
+- Pas de log d'accès HTTP : une recherche figure dans l'URL. Le journal d'audit trace les actions.
+- Paquets Alpine non figés par version (un dépôt Alpine ne garde que la dernière) : signés, inventoriés dans le SBOM.
+- Lecteur : consultation et rapports ; l'export de la configuration est réservé à l'auditeur.
+- Score des cartes : « non calculé » jusqu'à la phase 4.
+
+## 6. Points ouverts
 - Base SQLite : sans secret, mais adresses et règles en clair, car la recherche côté serveur l'exige. Seuls
   les fichiers sources sont chiffrés. Recommandation : volume sur disque chiffré.
 - Sortie réseau : le worker n'a aucun réseau ; Docker ne sait pas publier un port et couper simplement la sortie

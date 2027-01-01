@@ -1,89 +1,49 @@
-# Déploiement Docker Compose hors ligne (ADR-0009). Images chargées depuis des archives .tar.
-# Secrets : la clé maîtresse et le mot de passe PostgreSQL sont des secrets Docker (fichiers locaux
-# hors dépôt, créés à l'installation), jamais des variables d'environnement en clair.
+# Déploiement hors ligne : deux conteneurs d'une même image, un seul processus chacun.
+# Compatible Docker rootless. Aucun socket Docker, aucune capacité, aucun privilège.
+# Secrets : fichiers de ./secrets, lisibles par le seul utilisateur 10001 (voir README.md).
 name: fwaudit
 
 x-app: &app
   image: fwaudit:${FWAUDIT_VERSION:-0.0.0}
+  pull_policy: never  # image chargée depuis une archive, jamais téléchargée
+  user: "10001:10001"
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
-  # /tmp reçoit les fichiers téléversés en cours de réception (max_config_mb = 64 par défaut).
-  tmpfs: ["/tmp:size=160m,mode=1777"]
-  environment:
-    FWAUDIT_ENV: production
-    FWAUDIT_DATABASE_URL: postgresql+psycopg://fwaudit@postgres/fwaudit?passfile=/run/secrets/pgpass
-    FWAUDIT_MASTER_KEY_FILE: /run/secrets/master_key
-  secrets: [master_key, pgpass]
-  volumes: ["appdata:/var/lib/fwaudit"]
-  depends_on:
-    postgres: {condition: service_healthy}
+  # Fichiers en cours de réception seulement ; rien n'y est exécutable.
+  tmpfs: ["/tmp:size=256m,mode=1777,noexec,nosuid,nodev"]
+  volumes: ["data:/data"]
   restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: "5"}
 
 services:
-  postgres:
-    image: postgres:19
-    environment:
-      POSTGRES_USER: fwaudit
-      POSTGRES_DB: fwaudit
-      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
-    secrets: [pg_password]
-    volumes: ["pgdata:/var/lib/postgresql"]
-    networks: [backend]
-    healthcheck:
-      test: ["CMD", "pg_isready", "-U", "fwaudit"]
-      interval: 5s
-      retries: 20
-    restart: unless-stopped
-
-  migrate:
-    <<: *app
-    command: ["migrate"]
-    restart: "no"
-    healthcheck: {disable: true}  # tâche ponctuelle : la sonde HTTP de l'image ne la concerne pas
-    networks: [backend]
-
   web:
     <<: *app
-    command: ["serve", "--host", "0.0.0.0", "--port", "8000"]
-    depends_on:
-      migrate: {condition: service_completed_successfully}
-    networks: [backend, frontend]
+    command: ["serve", "--host", "0.0.0.0", "--port", "8443"]
+    # Accessible depuis l'hôte seulement par défaut ; FWAUDIT_BIND=0.0.0.0 pour le réseau.
+    ports: ["${FWAUDIT_BIND:-127.0.0.1}:${FWAUDIT_PORT:-8443}:8443"]
+    secrets: [fwaudit_master_key, fwaudit_tls_cert, fwaudit_tls_key]
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 256  # threads compris
 
   worker:
     <<: *app
     command: ["worker"]
-    healthcheck: {disable: true}  # aucun port HTTP : la sonde de l'image le marquerait « unhealthy »
-    depends_on:
-      migrate: {condition: service_completed_successfully}
-    # Réseau interne uniquement : le worker traite des fichiers hostiles (ADR-0008).
-    networks: [backend]
-
-  nginx:
-    image: nginx:stable
-    read_only: true
-    cap_drop: [ALL]
-    cap_add: [NET_BIND_SERVICE, CHOWN, SETUID, SETGID]
-    security_opt: ["no-new-privileges:true"]
-    tmpfs: ["/var/cache/nginx", "/var/run", "/tmp"]
-    ports: ["443:443"]
-    volumes:
-      - ../nginx/fwaudit.nginx:/etc/nginx/conf.d/default.conf:ro
-      - ./tls:/etc/nginx/tls:ro
-    depends_on: [web]
-    networks: [frontend]
-    restart: unless-stopped
-
-networks:
-  backend:
-    internal: true  # aucun accès sortant
-  frontend: {}
+    # Traite les fichiers importés, hostiles par hypothèse : aucun réseau.
+    network_mode: none
+    healthcheck: {disable: true}  # la sonde de l'image interroge le serveur web
+    secrets: [fwaudit_master_key]
+    mem_limit: 4g
+    cpus: 1
+    pids_limit: 32
 
 volumes:
-  pgdata: {}
-  appdata: {}
+  data: {}
 
 secrets:
-  master_key: {file: ./secrets/master.key}
-  pg_password: {file: ./secrets/pg_password}
-  pgpass: {file: ./secrets/pgpass}
+  fwaudit_master_key: {file: ./secrets/master.key}
+  fwaudit_tls_cert: {file: ./secrets/tls.crt}
+  fwaudit_tls_key: {file: ./secrets/tls.key}

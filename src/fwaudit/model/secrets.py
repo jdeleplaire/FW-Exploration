@@ -1,4 +1,4 @@
-"""Empreintes et marqueurs de secrets (ADR-0004 §6).
+"""Empreintes et marqueurs de secrets.
 
 Un secret de configuration (hash de mot de passe, PSK, communauté SNMP) n'entre jamais en clair
 dans le NIR : il devient un :class:`~fwaudit.model.objects.SecretRef` portant une empreinte

@@ -4,7 +4,7 @@
 <h1>{{ _("audits.detail") }} n° {{ row.id }}</h1>
 <dl class="facts">
   <dt>{{ _("audits.import") }}</dt><dd><a href="/imports/{{ row.import_id }}">n° {{ row.import_id }} — {{ row.config_import.filename }}</a></dd>
-  <dt>{{ _("imports.perimeter") }}</dt><dd>{{ row.config_import.perimeter.name }}</dd>
+  <dt>{{ _("imports.project") }}</dt><dd>{{ row.config_import.project.name }}</dd>
   <dt>{{ _("audits.requested") }}</dt><dd>{{ row.created_at.strftime("%Y-%m-%d %H:%M:%S") }}</dd>
   <dt>{{ _("audits.packs") }}</dt><dd>{% for id, version in row.packs.get("requested", {}).items() %}{{ id }} {{ version }}{% if not loop.last %}, {% endif %}{% endfor %}</dd>
   <dt>{{ _("imports.status") }}</dt><dd class="status-{{ row.status }}">{{ _("audits.status." ~ row.status) }}{% if row.status == "queued" and job_state %} ({{ _("imports.job." ~ job_state) }}){% endif %}</dd>

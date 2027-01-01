@@ -1,6 +1,6 @@
 # Modèle de menaces
 
-Proposé le 2027-01-01 (phase 0 de la refonte). À réviser à chaque phase qui ajoute un flux.
+Proposé le 2027-01-01 (phase 0 de la refonte), révisé en phase 1. À réviser à chaque phase qui ajoute un flux.
 Architecture : `docs/PLAN.md`, § 2.
 
 ## Actifs
@@ -42,6 +42,7 @@ F5 hôte → conteneurs.
 | M21 | Donnée réelle commitée | `.gitignore`, gitleaks, hook de détection, `docs/ref/` hors Git | 0 |
 
 ## Hypothèses et risques résiduels
+- Sans relais devant l'application, des connexions lentes peuvent occuper les 100 places : exposer à un réseau maîtrisé.
 - L'administrateur de l'hôte est de confiance : il peut lire la base et la clé.
 - L'administrateur de l'application voit tous les projets, par choix ; ses accès sont journalisés.
 - La base contient adresses et règles en clair ; sa protection au repos repose sur le disque chiffré.

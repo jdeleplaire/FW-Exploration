@@ -1,4 +1,4 @@
-"""Équivalence sémantique de deux documents NIR (ADR-0004 §7).
+"""Équivalence sémantique de deux documents NIR.
 
 Sert aux tests aller-retour ``natif → NIR → natif → NIR`` : deux documents sont équivalents si
 leurs formes normalisées sont égales. La normalisation :

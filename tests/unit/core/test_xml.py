@@ -1,4 +1,4 @@
-"""Tests de la lecture XML durcie (ADR-0008) : XXE, explosion d'entités, profondeur."""
+"""Tests de la lecture XML durcie : XXE, explosion d'entités, profondeur."""
 
 import pytest
 from lxml import etree  # test de la fabrique elle-même : seul import de lxml hors de src

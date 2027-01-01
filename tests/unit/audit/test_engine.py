@@ -1,5 +1,6 @@
 """Tests du moteur d'audit : applicabilité, messages, erreurs, tri et sérialisation."""
 
+import dataclasses
 from pathlib import Path
 from typing import Any
 
@@ -50,8 +51,9 @@ def test_render_message_is_single_pass_and_bounded() -> None:
 def test_rules_for_other_vendors_are_not_applicable(
     tmp_path: Path, audit_cases: NirDocument
 ) -> None:
-    pack = pack_of(tmp_path, rule_data(vendors=["fortinet"]))
-    result = evaluate(audit_cases, [pack], now=NOW)
+    pack = pack_of(tmp_path, rule_data())
+    rule = pack.rules[0].model_copy(update={"vendors": ("autre",)})
+    result = evaluate(audit_cases, [dataclasses.replace(pack, rules=(rule,))], now=NOW)
     assert result.findings == ()
     assert result.outcomes[0].applicable is False
     assert result.outcomes[0].findings == 0

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from fwaudit.vendors import checkpoint, cisco, fortinet, juniper, paloalto
+from fwaudit.vendors import paloalto
 
 # Extension → origine neutre, par ordre de priorité.
 _ORIGIN_FLAGS: tuple[tuple[str, str], ...] = (
@@ -20,47 +20,17 @@ _ORIGIN_FLAGS: tuple[tuple[str, str], ...] = (
     (paloalto.EXT_LITERAL, "literal"),
     (paloalto.EXT_UNRESOLVED, "unresolved"),
     # Objet poussé par une console centrale (Panorama) : son usage ne se juge pas sur un seul
-    # pare-feu (ADR-0015).
+    # pare-feu.
     (paloalto.EXT_PANORAMA, "inherited"),
-    # FortiOS (ADR-0016) : objets par défaut, éléments implicites (zone d'interface, adresse
-    # interne d'une IP virtuelle, protocole d'un service composite) et noms non résolus.
-    (fortinet.EXT_PREDEFINED, "predefined"),
-    (fortinet.EXT_IMPLICIT, "implicit"),
-    (fortinet.EXT_UNRESOLVED, "unresolved"),
-    # Check Point (ADR-0017).
-    (checkpoint.EXT_PREDEFINED, "predefined"),
-    (checkpoint.EXT_IMPLICIT, "implicit"),
-    (checkpoint.EXT_UNRESOLVED, "unresolved"),
-    # Cité hors du contexte (« Install On », règle parente, couche ou base non analysée) : son
-    # usage ne se juge pas sur les seules règles du contexte.
-    (checkpoint.EXT_REFERENCED, "inherited"),
-    # Cisco (ADR-0018) : « cité » par une commande conservée sans être analysée (VPN, inspection).
-    (cisco.EXT_IMPLICIT, "implicit"),
-    (cisco.EXT_UNRESOLVED, "unresolved"),
-    (cisco.EXT_REFERENCED, "inherited"),
-    # Junos (ADR-0019) : applications et adresses prédéfinies, valeurs écrites en clair.
-    (juniper.EXT_PREDEFINED, "predefined"),
-    (juniper.EXT_IMPLICIT, "implicit"),
-    (juniper.EXT_UNRESOLVED, "unresolved"),
-    (juniper.EXT_REFERENCED, "inherited"),
 )
 _SHARED: tuple[tuple[str, object], ...] = ((paloalto.EXT_SCOPE, paloalto.SHARED),)
 # Extensions signalant que les services du NIR ne sont qu'une approximation.
-_APPROXIMATE_SERVICES: frozenset[str] = frozenset(
-    {
-        paloalto.EXT_SERVICE,
-        checkpoint.EXT_APPROXIMATED,
-        cisco.EXT_APPROXIMATED,
-        juniper.EXT_APPROXIMATED,
-    }
-)
+_APPROXIMATE_SERVICES: frozenset[str] = frozenset({paloalto.EXT_SERVICE})
 # Faits d'administration que le parseur ne renseigne pas encore : une liste vide dans le NIR n'y
 # signifie pas « absent de la configuration », le fait vaut donc « inconnu ».
 # Accès d'administration ne portant que les services d'interface (contextes secondaires) : les
 # paramètres globaux (NTP, SNMP, comptes…) sont dans le premier contexte.
-_SERVICES_ONLY: frozenset[str] = frozenset(
-    {paloalto.EXT_SERVICES_ONLY, fortinet.EXT_SERVICES_ONLY, juniper.EXT_SERVICES_ONLY}
-)
+_SERVICES_ONLY: frozenset[str] = frozenset({paloalto.EXT_SERVICES_ONLY})
 GLOBAL_ADMIN_FACTS: frozenset[str] = frozenset(
     {
         "ntp_count",
@@ -95,29 +65,6 @@ def origin(extensions: Mapping[str, object]) -> str:
 def service_approximated(extensions: Mapping[str, object]) -> bool:
     """Vrai si les services de la règle ne sont qu'une approximation (``application-default``)."""
     return any(key in extensions for key in _APPROXIMATE_SERVICES)
-
-
-def complementary(extensions: Mapping[str, object]) -> bool:
-    """Vrai pour une couche ordonnée qui ne voit que le trafic déjà accepté par une autre.
-
-    « Tout accepter » y est l'usage normal (contrôle applicatif) : les contrôles sur l'étendue
-    des règles et le rejet final ne portent que sur la première couche.
-    """
-    return bool(extensions.get(checkpoint.EXT_COMPLEMENTARY))
-
-
-def continues(extensions: Mapping[str, object]) -> bool:
-    """Vrai si une autre base évalue le trafic que celle-ci ne retient pas.
-
-    Sur un ASA, l'access-list globale suit celle d'une interface : c'est elle qui se termine par
-    le rejet final.
-    """
-    return bool(extensions.get(cisco.EXT_FALLS_THROUGH))
-
-
-def shared_admin_facts(extensions: Mapping[str, object]) -> frozenset[str]:
-    """Faits d'administration réglés hors du contexte (contexte système d'un ASA)."""
-    return frozenset({"ntp_count"} if extensions.get(cisco.EXT_SHARED_ADMIN) else ())
 
 
 def unmodeled_admin_facts(parser: str) -> frozenset[str]:

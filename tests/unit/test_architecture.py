@@ -1,4 +1,4 @@
-"""Règles d'architecture vérifiées par analyse du code source (ADR-0008, §5 du prompt maître).
+"""Règles d'architecture vérifiées par analyse du code source.
 
 * lxml n'est importé que par ``fwaudit.core.xml`` (fabrique d'analyseur durcie unique) ;
 * aucune construction dangereuse (``eval``, ``exec``, ``pickle``, ``marshal``, ``shell=True``) ;
@@ -9,7 +9,14 @@ import ast
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "fwaudit"
-FORBIDDEN_MODULES = {"pickle", "marshal", "shelve", "dill"}
+FORBIDDEN_MODULES = {"pickle", "marshal", "shelve", "dill", "ctypes", "cffi", "code", "runpy"}
+# Aucun processus enfant.
+FORBIDDEN_MODULES |= {"subprocess", "multiprocessing", "concurrent.futures.process", "pty"}
+FORBIDDEN_OS = {"system", "popen", "fork", "forkpty", "posix_spawn", "posix_spawnp", "startfile"}
+# Aucun client réseau ; seule exception, la sonde de santé, qui interroge 127.0.0.1.
+NETWORK_MODULES = {"socket", "http.client", "urllib.request", "ftplib", "smtplib", "xmlrpc"}
+NETWORK_MODULES |= {"requests", "httpx", "httpx2", "aiohttp", "urllib3"}
+NETWORK_ALLOWED = {("cli/main.py", "http.client")}
 FORBIDDEN_CALLS = {"eval", "exec", "compile", "__import__"}
 
 
@@ -62,6 +69,26 @@ def test_no_dangerous_constructs() -> None:
     assert problems == []
 
 
+def test_no_child_process_and_no_network_client() -> None:
+    problems: list[str] = []
+    for path, tree in _modules():
+        name = path.relative_to(SRC).as_posix()
+        problems += [
+            f"{name}: {module}"
+            for module in sorted(_imported(tree) & NETWORK_MODULES)
+            if (name, module) not in NETWORK_ALLOWED
+        ]
+        problems += [
+            f"{name}:{node.lineno}: os.{node.attr}"
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "os"
+            and (node.attr in FORBIDDEN_OS or node.attr.startswith(("exec", "spawn")))
+        ]
+    assert problems == []
+
+
 def test_parsers_and_renderers_only_meet_through_the_nir() -> None:
     problems: list[str] = []
     for path, tree in _modules():
@@ -74,20 +101,9 @@ def test_parsers_and_renderers_only_meet_through_the_nir() -> None:
     assert problems == []
 
 
-def test_conversion_only_reads_configurations_through_an_injected_reader() -> None:
-    """Le moteur de conversion ne connaît aucun parseur : la relecture isolée lui est fournie."""
-    problems = [
-        path.relative_to(SRC).as_posix()
-        for path, tree in _modules()
-        if path.relative_to(SRC).parts[0] == "conversion"
-        and any(n.startswith("fwaudit.parsers") for n in _imported(tree))
-    ]
-    assert problems == []
-
-
-# Le domaine (NIR, audit, durcissement) ne dépend ni de la base ni du web (§9, architecture
-# hexagonale) : il reste testable et réutilisable seul.
-DOMAIN_PACKAGES = {"model", "audit", "hardening", "reports", "conversion"}
+# Le domaine (modèle neutre, audit, rapports) ne dépend ni de la base ni du web : il reste
+# testable et réutilisable seul.
+DOMAIN_PACKAGES = {"model", "audit", "reports"}
 INFRASTRUCTURE = (
     "fwaudit.db",
     "fwaudit.web",
@@ -97,7 +113,7 @@ INFRASTRUCTURE = (
     "sqlalchemy",
     "fastapi",
     "starlette",
-    "psycopg",
+    "sqlite3",
 )
 UNSAFE_YAML = {"load", "load_all", "unsafe_load", "unsafe_load_all", "full_load", "full_load_all"}
 UNSAFE_YAML |= {"Loader", "UnsafeLoader", "FullLoader", "add_constructor", "add_multi_constructor"}

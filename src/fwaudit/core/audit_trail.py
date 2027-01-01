@@ -4,7 +4,7 @@ Principe : chaque événement porte l'empreinte SHA-256 de l'événement précé
 calculée sur une sérialisation canonique de son contenu. Modifier, insérer ou supprimer un événement
 casse la chaîne à partir de ce point, ce que :func:`verify_chain` détecte.
 
-Le stockage (table en ajout seul, protégée par un déclencheur PostgreSQL) est dans ``fwaudit.db``.
+Le stockage (table en ajout seul, protégée par des déclencheurs) est dans ``fwaudit.db``.
 """
 
 from __future__ import annotations

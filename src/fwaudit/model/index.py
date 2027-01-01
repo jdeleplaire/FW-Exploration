@@ -1,4 +1,4 @@
-"""Index d'un contexte NIR : résolution des références, détection des erreurs (ADR-0004 §1).
+"""Index d'un contexte NIR : résolution des références, détection des erreurs.
 
 Le NIR est à plat : groupes et règles référencent des identifiants. L'index :
 

@@ -18,7 +18,7 @@ uv run pre-commit install
   les plages de documentation (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24, 2001:db8::/32) et `example.com`.
 
 ## Ajouter une dépendance
-Rédiger un ADR (`docs/adr/NNNN-titre.md`) : besoin, alternatives, licence, maintenance, historique CVE.
+Accord préalable, puis une ligne de justification dans `docs/PLAN.md`, § 3 : version, licence, raison.
 
 ## Qualité attendue
 Typage strict, docstrings (format Google, en français), tests, couverture ≥ 85 %.

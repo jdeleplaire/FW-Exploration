@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 from hypothesis import given, settings
@@ -27,12 +26,10 @@ from fwaudit.model.policy import Action, Context, Device, Rulebase, SecurityRule
 from fwaudit.model.services import ports_service
 from tests.unit.model.strategies import META, SCOPE, address_object, documents
 
-SCHEMA_FILE = Path(__file__).resolve().parents[3] / "docs" / "nir" / f"schema-{NIR_VERSION}.json"
-
 
 def _document(context: Context) -> NirDocument:
     device = Device(
-        id=make_id("device", "", "fw"), name="fw", vendor=Vendor.FORTINET, contexts=(context,)
+        id=make_id("device", "", "fw"), name="fw", vendor=Vendor.PALOALTO, contexts=(context,)
     )
     return NirDocument(meta=META, devices=(device,))
 
@@ -180,11 +177,7 @@ def test_resolution_errors_and_specials() -> None:
     assert from_network("192.0.2.0/24").issubset(index.resolve_addresses("any"))
 
 
-def test_json_schema_is_exported_and_up_to_date() -> None:
-    """Le schéma JSON versionné est présent dans docs/nir et à jour (régénérer sinon)."""
-    assert SCHEMA_FILE.read_text(encoding="utf-8") == json_schema_text(), (
-        "Schéma NIR obsolète : exécuter « fwaudit export-nir-schema »"
-    )
+def test_json_schema_is_versioned() -> None:
     schema = json.loads(json_schema_text())
     assert schema["$id"] == f"urn:fwaudit:nir:{NIR_VERSION}"
 

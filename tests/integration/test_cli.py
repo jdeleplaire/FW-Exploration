@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ssl
 import stat
 from pathlib import Path
 
@@ -10,11 +11,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from fwaudit.cli import main as cli
+from fwaudit.core.clock import FixedClock
 from fwaudit.core.config import Settings
 from fwaudit.db import jobs
-from fwaudit.db.models import JobRow, User
+from fwaudit.db.models import ConfigImportRow, JobRow, Project, User
 
-from .helpers import PASSWORD
+from .helpers import PASSWORD, http_server, self_signed
 
 pytestmark = pytest.mark.integration
 
@@ -76,24 +78,92 @@ def test_migrate_is_idempotent(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_worker_once(
-    monkeypatch: pytest.MonkeyPatch, db: Session, settings: Settings, clock: object
+    monkeypatch: pytest.MonkeyPatch,
+    db: Session,
+    settings: Settings,
+    clock: FixedClock,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     from fwaudit.core.errors import ValidationError  # noqa: PLC0415
 
     keys = cli.worker_keys(bytes(range(32)))
-    assert not cli.run_worker_once(settings, "w", keys)
+    assert not cli.run_worker_once(settings, keys)
 
     def boom(_c: jobs.JobContext) -> dict[str, object]:
         raise ValidationError("échec")
 
     monkeypatch.setitem(cli.JOB_HANDLERS, "ok", lambda c: {"echo": c.params})
     monkeypatch.setitem(cli.JOB_HANDLERS, "ko", boom)
-    for kind in ("ok", "ko", "inconnu"):
-        jobs.enqueue(db, clock, kind=kind, params={"k": kind})  # type: ignore[arg-type]
+
+    def bug(_c: jobs.JobContext) -> dict[str, object]:
+        raise RuntimeError("extrait du fichier importé")
+
+    monkeypatch.setitem(cli.JOB_HANDLERS, "bug", bug)
+    for kind in ("ok", "ko", "bug", "inconnu"):
+        jobs.enqueue(db, clock, kind=kind, params={"k": kind})
     db.commit()
-    while cli.run_worker_once(settings, "w", keys):
+    while cli.run_worker_once(settings, keys):
         pass
     states = {j.kind: (j.state, j.error) for j in db.scalars(select(JobRow))}
     assert states["ok"] == ("succeeded", None)
-    assert states["ko"][0] == "queued" and states["ko"][1] == "échec"
-    assert states["inconnu"][0] == "queued"
+    assert states["ko"] == ("failed", "échec")
+    assert states["inconnu"][0] == "failed"
+    assert states["bug"] == ("failed", cli.INTERNAL_ERROR)
+    assert "extrait" not in caplog.text
+
+
+def test_interrupted_import_fails_without_retry(
+    db: Session, settings: Settings, clock: FixedClock, projects: dict[str, Project]
+) -> None:
+    now = clock.now()
+    job = jobs.enqueue(db, clock, kind="config.import", params={})
+    row = ConfigImportRow(
+        project_id=projects["a"].id,
+        filename="x.xml",
+        sha256="0" * 64,
+        size=1,
+        original=b"x",
+        status="queued",
+        parser="paloalto.panos",
+        job_id=job.id,
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(row)
+    jobs.claim(db, clock)
+    db.commit()
+    assert cli.fail_interrupted_jobs(settings) == 1
+    db.refresh(row)
+    db.refresh(job)
+    assert (row.status, row.error, job.state) == ("failed", cli.INTERRUPTED, "failed")
+    assert cli.fail_interrupted_jobs(settings) == 0
+
+
+def test_serve_uses_tls_and_trusts_no_proxy(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings
+) -> None:
+    import uvicorn  # noqa: PLC0415
+
+    calls: dict[str, object] = {}
+    monkeypatch.setattr(cli, "upgrade", lambda _url: None)
+    tls = settings.model_copy(update={"tls_enabled": True})
+    monkeypatch.setattr(cli, "load_settings", lambda: tls)
+    monkeypatch.setattr(uvicorn, "run", lambda _app, **options: calls.update(options))
+    assert cli.main(["serve", "--port", "9443"]) == 0
+    assert calls["port"] == 9443
+    assert calls["ssl_certfile"] == str(settings.tls_cert_file)
+    assert calls["proxy_headers"] is False
+    assert isinstance(calls["limit_concurrency"], int)
+
+
+def test_healthcheck(monkeypatch: pytest.MonkeyPatch, settings: Settings, tmp_path: Path) -> None:
+    cert = self_signed(tmp_path)
+    tls = settings.model_copy(update={"tls_enabled": True, "tls_cert_file": cert})
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert, tmp_path / "tls.key")
+    with http_server(context) as port:
+        monkeypatch.setattr(cli, "load_settings", lambda: tls)
+        assert cli.main(["healthcheck", "--port", str(port)]) == 0
+        monkeypatch.setattr(cli, "load_settings", lambda: settings)  # HTTP vers un port TLS
+        assert cli.main(["healthcheck", "--port", str(port)]) == 1
+    assert cli.main(["healthcheck", "--port", str(port)]) == 1  # serveur arrêté

@@ -22,6 +22,7 @@ from fwaudit.core.config import Settings
 from fwaudit.core.crypto import SecretBox
 from fwaudit.core.errors import PermissionDeniedError
 from fwaudit.web.security import cookie_name, csrf_token_for
+from fwaudit.web.throttle import LoginThrottle
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,6 +34,7 @@ class AppState:
     clock: Clock
     box: SecretBox
     templates: Jinja2Templates
+    throttle: LoginThrottle
 
 
 class RedirectTo(Exception):  # noqa: N818 - signal de contrôle, pas une erreur

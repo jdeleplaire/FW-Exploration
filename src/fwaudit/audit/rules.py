@@ -1,4 +1,4 @@
-"""Schéma des règles d'audit déclaratives et des packs (ADR-0013, §9 du prompt maître).
+"""Schéma des règles d'audit déclaratives et des packs.
 
 Une règle est un fichier YAML validé par :class:`AuditRule`. Sa condition est un arbre booléen
 (``all``, ``any``, ``not``) de comparaisons portant sur des **faits** calculés à partir du NIR
@@ -58,10 +58,6 @@ class Referential(StrEnum):
 
     ANSSI = "anssi"
     PALOALTO = "paloalto"
-    FORTINET = "fortinet"
-    CHECKPOINT = "checkpoint"
-    CISCO = "cisco"
-    JUNIPER = "juniper"
 
 
 class Subject(StrEnum):
@@ -224,10 +220,6 @@ class Remediation(StrictModel):
 
     generic: str = Field(min_length=3)
     paloalto: str | None = None
-    fortinet: str | None = None
-    checkpoint: str | None = None
-    cisco: str | None = None
-    juniper: str | None = None
 
     def for_vendor(self, vendor: str) -> str:
         """Texte propre au constructeur s'il existe, générique sinon."""
@@ -277,7 +269,7 @@ class PackManifest(StrictModel):
     Attributes:
         id: identifiant du pack (nom du répertoire).
         title: titre.
-        version: version sémantique du pack, indépendante de l'application (ADR-0005).
+        version: version sémantique du pack, indépendante de l'application.
         referential: référentiel des règles du pack.
         nir: versions majeures du NIR prises en charge (ex. ``[1]``).
         description: description.

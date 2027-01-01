@@ -1,10 +1,8 @@
-"""Tests d'intégration du pipeline d'import : service, worker isolé, interface web et API."""
+"""Tests d'intégration du pipeline d'import : service, worker, interface web et API."""
 
 from __future__ import annotations
 
-import io
 import re
-import tarfile
 from pathlib import Path
 
 import pytest
@@ -19,7 +17,7 @@ from fwaudit.core.clock import FixedClock
 from fwaudit.core.config import Settings
 from fwaudit.core.crypto import SecretBox, open_blob
 from fwaudit.core.errors import NotFoundError, PermissionDeniedError, ValidationError
-from fwaudit.db.models import AuditEventRow, ConfigImportRow, JobRow, Perimeter
+from fwaudit.db.models import AuditEventRow, ConfigImportRow, JobRow, Project
 from fwaudit.imports.service import IMPORT_JOB, ImportService, blob_context
 from fwaudit.model import from_json, nir_equivalent
 from fwaudit.parsers.base import ParseRequest
@@ -47,7 +45,7 @@ def _ctx(
 
 
 def _work(settings: Settings) -> None:
-    while cli.run_worker_once(settings, "test", KEYS):
+    while cli.run_worker_once(settings, KEYS):
         pass
 
 
@@ -56,14 +54,14 @@ def test_import_pipeline_end_to_end(
     clock: FixedClock,
     box: SecretBox,
     settings: Settings,
-    tree: dict[str, Perimeter],
+    projects: dict[str, Project],
 ) -> None:
     auditor = _ctx(
-        db, clock, box, settings, "auditeur", role=Role.AUDITOR, perimeter_id=tree["a"].id
+        db, clock, box, settings, "auditeur", role=Role.AUDITOR, project_id=projects["a"].id
     )
     svc = ImportService(db, clock, auditor)
-    assert [p.name for p in svc.importable_perimeters()] == ["Client A", "Site A1"]
-    row = svc.create(tree["a_site"].id, "../running-config.xml", MULTI, box)
+    assert [p.name for p in svc.importable_projects()] == ["Projet A"]
+    row = svc.create(projects["a"].id, "../running-config.xml", MULTI, box)
     db.commit()
     assert (row.status, row.filename, row.parser) == (
         "queued",
@@ -73,7 +71,7 @@ def test_import_pipeline_end_to_end(
     assert MULTI not in row.original
     assert open_blob(box, row.original, context=blob_context(row.sha256)) == MULTI
     job = db.get(JobRow, row.job_id)
-    assert job is not None and job.kind == IMPORT_JOB and job.perimeter_id == tree["a_site"].id
+    assert job is not None and job.kind == IMPORT_JOB and job.project_id == projects["a"].id
 
     _work(settings)
     db.refresh(row)
@@ -112,34 +110,34 @@ def test_import_pipeline_end_to_end(
 
 
 def test_refused_file_is_a_result_not_a_retry(
-    db: Session, clock: FixedClock, box: SecretBox, settings: Settings, tree: dict[str, Perimeter]
+    db: Session, clock: FixedClock, box: SecretBox, settings: Settings, projects: dict[str, Project]
 ) -> None:
     auditor = _ctx(
-        db, clock, box, settings, "auditeur", role=Role.AUDITOR, perimeter_id=tree["a"].id
+        db, clock, box, settings, "auditeur", role=Role.AUDITOR, project_id=projects["a"].id
     )
     svc = ImportService(db, clock, auditor)
     broken = MULTI[: len(MULTI) // 2]  # détecté comme PAN-OS, mais tronqué
-    row = svc.create(tree["a"].id, "tronque.xml", broken, box)
+    row = svc.create(projects["a"].id, "tronque.xml", broken, box)
     db.commit()
     _work(settings)
     db.refresh(row)
     assert row.status == "failed" and row.error
     assert row.document is None
     job = db.get(JobRow, row.job_id)
-    assert job is not None and job.state == "succeeded" and job.attempts == 1
+    assert job is not None and job.state == "succeeded"
     with pytest.raises(ValidationError, match="Aucun NIR"):
         svc.export_nir(row.id)
     assert svc.report(row).issues == ()
 
 
 def test_deleted_before_processing_is_skipped(
-    db: Session, clock: FixedClock, box: SecretBox, settings: Settings, tree: dict[str, Perimeter]
+    db: Session, clock: FixedClock, box: SecretBox, settings: Settings, projects: dict[str, Project]
 ) -> None:
     auditor = _ctx(
-        db, clock, box, settings, "auditeur", role=Role.AUDITOR, perimeter_id=tree["a"].id
+        db, clock, box, settings, "auditeur", role=Role.AUDITOR, project_id=projects["a"].id
     )
     svc = ImportService(db, clock, auditor)
-    row = svc.create(tree["a"].id, "c.xml", MULTI, box)
+    row = svc.create(projects["a"].id, "c.xml", MULTI, box)
     job_id = row.job_id
     svc.delete(row.id)
     db.commit()
@@ -149,58 +147,59 @@ def test_deleted_before_processing_is_skipped(
 
 
 def test_upload_validation(
-    db: Session, clock: FixedClock, box: SecretBox, settings: Settings, tree: dict[str, Perimeter]
+    db: Session, clock: FixedClock, box: SecretBox, settings: Settings, projects: dict[str, Project]
 ) -> None:
     auditor = _ctx(
-        db, clock, box, settings, "auditeur", role=Role.AUDITOR, perimeter_id=tree["a"].id
+        db, clock, box, settings, "auditeur", role=Role.AUDITOR, project_id=projects["a"].id
     )
     svc = ImportService(db, clock, auditor)
     with pytest.raises(ValidationError, match="non reconnu"):
-        svc.create(tree["a"].id, "x.txt", b"hostname fw\n", box)
+        svc.create(projects["a"].id, "x.txt", b"hostname fw\n", box)
     with pytest.raises(ValidationError, match="vide"):
-        svc.create(tree["a"].id, "x.xml", b"", box)
-    with pytest.raises(ValidationError, match="inconnu"):
+        svc.create(projects["a"].id, "x.xml", b"", box)
+    with pytest.raises(NotFoundError):
         svc.create(999_999, "x.xml", MULTI, box)
-    with pytest.raises(PermissionDeniedError):
-        svc.create(tree["b"].id, "x.xml", MULTI, box)
+    with pytest.raises(NotFoundError):
+        svc.create(projects["b"].id, "x.xml", MULTI, box)
 
 
-def test_perimeter_isolation_and_roles(
+def test_project_isolation_and_roles(
     db: Session,
     clock: FixedClock,
     box: SecretBox,
     settings: Settings,
-    tree: dict[str, Perimeter],
+    projects: dict[str, Project],
 ) -> None:
     auditor = _ctx(
-        db, clock, box, settings, "auditeur", role=Role.AUDITOR, perimeter_id=tree["a"].id
+        db, clock, box, settings, "auditeur", role=Role.AUDITOR, project_id=projects["a"].id
     )
-    row = ImportService(db, clock, auditor).create(tree["a_site"].id, "c.xml", MULTI, box)
+    row = ImportService(db, clock, auditor).create(projects["a"].id, "c.xml", MULTI, box)
     db.commit()
 
-    other = _ctx(db, clock, box, settings, "autre", role=Role.AUDITOR, perimeter_id=tree["b"].id)
+    other = _ctx(db, clock, box, settings, "autre", role=Role.AUDITOR, project_id=projects["b"].id)
     other_svc = ImportService(db, clock, other)
     assert other_svc.list_visible(limit=10) == []
     with pytest.raises(NotFoundError):
         other_svc.get(row.id)
 
     reader = _ctx(
-        db, clock, box, settings, "lecteur", role=Role.READER, perimeter_id=tree["a_site"].id
+        db, clock, box, settings, "lecteur", role=Role.READER, project_id=projects["a"].id
     )
     reader_svc = ImportService(db, clock, reader)
     assert [r.id for r in reader_svc.list_visible(limit=10)] == [row.id]
-    assert reader_svc.importable_perimeters() == []
+    assert reader_svc.importable_projects() == []
     with pytest.raises(PermissionDeniedError):
-        reader_svc.create(tree["a_site"].id, "c.xml", MULTI, box)
+        reader_svc.create(projects["a"].id, "c.xml", MULTI, box)
+    with pytest.raises(PermissionDeniedError):
+        reader_svc.export_nir(row.id)
     with pytest.raises(NotFoundError):
         reader_svc.delete(row.id)
 
     admin = _ctx(db, clock, box, settings, "admin", role=Role.ADMIN)
     admin_svc = ImportService(db, clock, admin)
-    assert admin_svc.list_visible(limit=10) == []
-    assert admin_svc.importable_perimeters() == []
-    with pytest.raises(NotFoundError):
-        admin_svc.get(row.id)
+    assert [r.id for r in admin_svc.list_visible(limit=10)] == [row.id]
+    assert admin_svc.list_visible(limit=10, project_id=projects["b"].id) == []
+    assert [p.name for p in admin_svc.importable_projects()] == ["Projet A", "Projet B"]
     with pytest.raises(NotFoundError):
         admin_svc.get(999_999)
 
@@ -225,18 +224,19 @@ def test_web_upload_detail_exports_delete(
     db: Session,
     clock: FixedClock,
     settings: Settings,
-    tree: dict[str, Perimeter],
+    projects: dict[str, Project],
 ) -> None:
-    make_user(db, "auditeur", role=Role.AUDITOR, perimeter_id=tree["a"].id)
+    make_user(db, "auditeur", role=Role.AUDITOR, project_id=projects["a"].id)
     db.commit()
     csrf = _web_login(client, clock, "auditeur")
-    page = client.get("/imports")
-    assert page.status_code == 200 and "Client A" in page.text
-    assert 'href="/imports"' in page.text
+    project_url = f"/projects/{projects['a'].id}"
+    page = client.get(project_url)
+    assert page.status_code == 200 and "Projet A" in page.text
+    assert f'href="{project_url}"' in client.get("/").text
     assert "<script" not in page.text.lower()
 
     files = {"file": ("running-config.xml", MULTI, "application/xml")}
-    form = {"perimeter_id": str(tree["a"].id), "csrf_token": csrf}
+    form = {"project_id": str(projects["a"].id), "csrf_token": csrf}
     assert client.post("/imports", data={**form, "csrf_token": "x"}, files=files).status_code == 403
     response = client.post("/imports", data=form, files=files)
     assert response.status_code == 303
@@ -264,7 +264,7 @@ def test_web_upload_detail_exports_delete(
     assert big.status_code == 400 and "trop volumineux" in big.text
 
     deleted = client.post(f"{location}/delete", data={"csrf_token": csrf})
-    assert deleted.status_code == 303 and deleted.headers["location"] == "/imports"
+    assert deleted.status_code == 303 and deleted.headers["location"] == project_url
     assert client.get(location).status_code == 404
 
 
@@ -273,14 +273,14 @@ def test_api_imports(
     db: Session,
     clock: FixedClock,
     settings: Settings,
-    tree: dict[str, Perimeter],
+    projects: dict[str, Project],
 ) -> None:
-    make_user(db, "auditeur", role=Role.AUDITOR, perimeter_id=tree["a"].id)
+    make_user(db, "auditeur", role=Role.AUDITOR, project_id=projects["a"].id)
     db.commit()
     _web_login(client, clock, "auditeur")
     token = client.get("/api/v1/me").json()["csrf_token"]
     files = {"file": ("running-config.xml", MULTI, "application/xml")}
-    data = {"perimeter_id": str(tree["a"].id)}
+    data = {"project_id": str(projects["a"].id)}
     assert client.post("/api/v1/imports", data=data, files=files).status_code == 400
     denied = client.post("/api/v1/imports", data=data, files=files, headers={"X-CSRF-Token": "x"})
     assert denied.status_code == 403
@@ -289,7 +289,7 @@ def test_api_imports(
     )
     assert created.status_code == 202
     body = created.json()
-    assert body["status"] == "queued" and body["perimeter_path"] == tree["a"].path
+    assert body["status"] == "queued" and body["project_id"] == projects["a"].id
     assert "original" not in body and "document" not in body
 
     _work(settings)
@@ -306,7 +306,7 @@ def test_api_imports(
 
 
 def test_imports_require_authentication(client: TestClient) -> None:
-    assert client.get("/imports").headers["location"] == "/login"
+    assert client.get("/imports/1").headers["location"] == "/login"
     assert client.get("/api/v1/imports").status_code == 401
 
 
@@ -318,14 +318,14 @@ def test_panorama_export_import_and_audit(
     db: Session,
     clock: FixedClock,
     settings: Settings,
-    tree: dict[str, Perimeter],
+    projects: dict[str, Project],
 ) -> None:
-    """Un export Panorama s'importe par le worker isolé, puis s'audite pare-feu par pare-feu."""
-    make_user(db, "auditeur", role=Role.AUDITOR, perimeter_id=tree["a"].id)
+    """Un export Panorama s'importe par le worker, puis s'audite pare-feu par pare-feu."""
+    make_user(db, "auditeur", role=Role.AUDITOR, project_id=projects["a"].id)
     db.commit()
     csrf = _web_login(client, clock, "auditeur")
     files = {"file": ("panorama.xml", PANORAMA, "application/xml")}
-    form = {"perimeter_id": str(tree["a"].id), "csrf_token": csrf}
+    form = {"project_id": str(projects["a"].id), "csrf_token": csrf}
     location = client.post("/imports", data=form, files=files).headers["location"]
     import_id = int(location.rsplit("/", 1)[1])
     _work(settings)
@@ -347,155 +347,3 @@ def test_panorama_export_import_and_audit(
     _work(settings)
     page = client.get(audit.headers["location"]).text
     assert "fw-site-a-01" in page and "panorama-lab" in page
-
-
-FORTIGATE = Path("tests/fixtures/synthetic/parsers/fortinet/fortigate.conf").read_bytes()
-
-
-def test_fortios_backup_import_export_and_audit(
-    client: TestClient,
-    db: Session,
-    clock: FixedClock,
-    settings: Settings,
-    tree: dict[str, Perimeter],
-) -> None:
-    """Une sauvegarde FortiOS s'importe, s'exporte en natif (secrets masqués) et s'audite."""
-    make_user(db, "auditeur", role=Role.AUDITOR, perimeter_id=tree["a"].id)
-    db.commit()
-    csrf = _web_login(client, clock, "auditeur")
-    files = {"file": ("fortigate.conf", FORTIGATE, "text/plain")}
-    form = {"perimeter_id": str(tree["a"].id), "csrf_token": csrf}
-    location = client.post("/imports", data=form, files=files).headers["location"]
-    import_id = int(location.rsplit("/", 1)[1])
-    _work(settings)
-    row = db.get(ConfigImportRow, import_id)
-    assert row is not None
-    db.refresh(row)
-    assert (row.status, row.parser, row.vendor) == ("succeeded", "fortinet.fortios", "fortinet")
-    exported = client.get(f"{location}/export")
-    assert exported.status_code == 200
-    assert exported.text.startswith("#config-version=FGT60F-7.4.4")
-    assert "NotARealHashValue" not in exported.text
-    assert "FWAUDIT-SECRET-REF:" in exported.text
-
-    audit = client.post(
-        f"{location}/audits", data={"csrf_token": csrf, "packs": ["anssi", "fortinet"]}
-    )
-    assert audit.status_code == 303
-    _work(settings)
-    page = client.get(audit.headers["location"]).text
-    assert "FTNT-BP-002" in page and "tout-autorise" in page
-
-
-def test_checkpoint_archive_import_export_and_audit(
-    client: TestClient,
-    db: Session,
-    clock: FixedClock,
-    settings: Settings,
-    tree: dict[str, Perimeter],
-) -> None:
-    """Une archive Check Point s'analyse dans le processus isolé, s'exporte et s'audite."""
-    content = Path("tests/fixtures/synthetic/parsers/checkpoint/management_export.json")
-    buffer = io.BytesIO()
-    with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
-        archive.add(content, arcname="export/Standard.json")
-    make_user(db, "auditeur", role=Role.AUDITOR, perimeter_id=tree["a"].id)
-    db.commit()
-    csrf = _web_login(client, clock, "auditeur")
-    files = {"file": ("show_package.tar.gz", buffer.getvalue(), "application/gzip")}
-    form = {"perimeter_id": str(tree["a"].id), "csrf_token": csrf}
-    location = client.post("/imports", data=form, files=files).headers["location"]
-    _work(settings)
-    row = db.get(ConfigImportRow, int(location.rsplit("/", 1)[1]))
-    assert row is not None
-    db.refresh(row)
-    assert (row.status, row.parser) == ("succeeded", "checkpoint.management")
-    exported = client.get(f"{location}/export")
-    assert exported.status_code == 200
-    assert "NotARealSicPassword" not in exported.text
-    assert "FWAUDIT-SECRET-REF:" in exported.text
-
-    audit = client.post(
-        f"{location}/audits", data={"csrf_token": csrf, "packs": ["anssi", "checkpoint"]}
-    )
-    assert audit.status_code == 303
-    _work(settings)
-    page = client.get(audit.headers["location"]).text
-    assert "srv-ancien" in page and "gw-siege" in page
-
-
-@pytest.mark.parametrize(
-    ("fixture", "parser", "expected"),
-    [
-        ("asa.txt", "cisco.asa", "CSCO-BP-001"),
-        ("fmc_export.json", "cisco.fmc", "ANSSI-FLT-006"),
-    ],
-)
-def test_cisco_import_export_and_audit(  # noqa: PLR0913, PLR0917 - fixtures et cas
-    client: TestClient,
-    db: Session,
-    clock: FixedClock,
-    settings: Settings,
-    tree: dict[str, Perimeter],
-    fixture: str,
-    parser: str,
-    expected: str,
-) -> None:
-    """ASA : exportable. FMC : en lecture seule, une politique FTD se modifie dans le FMC."""
-    content = Path("tests/fixtures/synthetic/parsers/cisco") / fixture
-    make_user(db, "auditeur", role=Role.AUDITOR, perimeter_id=tree["a"].id)
-    db.commit()
-    csrf = _web_login(client, clock, "auditeur")
-    files = {"file": (fixture, content.read_bytes(), "application/octet-stream")}
-    form = {"perimeter_id": str(tree["a"].id), "csrf_token": csrf}
-    location = client.post("/imports", data=form, files=files).headers["location"]
-    _work(settings)
-    row = db.get(ConfigImportRow, int(location.rsplit("/", 1)[1]))
-    assert row is not None
-    db.refresh(row)
-    assert (row.status, row.parser) == ("succeeded", parser)
-    offered = f"{location}/export" in client.get(location).text
-    assert offered is (parser == "cisco.asa")
-    if offered:
-        exported = client.get(f"{location}/export")
-        assert exported.status_code == 200
-        assert "NotAReal" not in exported.text and "FWAUDIT-SECRET-REF:" in exported.text
-    audit = client.post(
-        f"{location}/audits", data={"csrf_token": csrf, "packs": ["anssi", "cisco"]}
-    )
-    assert audit.status_code == 303
-    _work(settings)
-    assert expected in client.get(audit.headers["location"]).text
-
-
-@pytest.mark.parametrize("fixture", ["srx.set", "groupes.conf", "srx.xml"])
-def test_juniper_import_export_and_audit(  # noqa: PLR0913, PLR0917 - fixtures et cas
-    client: TestClient,
-    db: Session,
-    clock: FixedClock,
-    settings: Settings,
-    tree: dict[str, Perimeter],
-    fixture: str,
-) -> None:
-    """Les trois écritures de Junos s'importent, s'exportent en « set » et s'auditent."""
-    content = (Path("tests/fixtures/synthetic/parsers/juniper") / fixture).read_bytes()
-    make_user(db, "auditeur", role=Role.AUDITOR, perimeter_id=tree["a"].id)
-    db.commit()
-    csrf = _web_login(client, clock, "auditeur")
-    files = {"file": (fixture, content, "application/octet-stream")}
-    form = {"perimeter_id": str(tree["a"].id), "csrf_token": csrf}
-    location = client.post("/imports", data=form, files=files).headers["location"]
-    _work(settings)
-    row = db.get(ConfigImportRow, int(location.rsplit("/", 1)[1]))
-    assert row is not None
-    db.refresh(row)
-    assert (row.status, row.parser) == ("succeeded", "juniper.junos")
-    exported = client.get(f"{location}/export")
-    assert exported.status_code == 200 and "\nset security " in exported.text
-    assert "NotAReal" not in exported.text
-    audit = client.post(
-        f"{location}/audits", data={"csrf_token": csrf, "packs": ["anssi", "juniper"]}
-    )
-    assert audit.status_code == 303
-    _work(settings)
-    assert "JNPR-BP-002" in client.get(audit.headers["location"]).text

@@ -1,4 +1,4 @@
-"""Tests de la dérivation de sous-clés et du chiffrement par enveloppe (ADR-0008 §3)."""
+"""Tests de la dérivation de sous-clés et du chiffrement par enveloppe."""
 
 import pytest
 

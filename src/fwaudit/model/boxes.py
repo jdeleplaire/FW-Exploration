@@ -1,4 +1,4 @@
-"""Ensembles de pavés multidimensionnels : algèbre exacte des services (ADR-0004 §4).
+"""Ensembles de pavés multidimensionnels : algèbre exacte des services.
 
 Un service se décrit par plusieurs dimensions indépendantes (protocole, ports source, ports
 destination, type et code ICMP). Un ensemble de services est donc une **réunion de pavés**
