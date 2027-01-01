@@ -185,6 +185,7 @@ def test_json_schema_is_versioned() -> None:
 def test_migrations(monkeypatch: pytest.MonkeyPatch) -> None:
     """Chaîne de migrations : version courante inchangée, ancienne migrée, inconnue refusée."""
     assert migrate({"nir_version": NIR_VERSION}) == {"nir_version": NIR_VERSION}
+    assert migrate({"nir_version": "1.0.0"}) == {"nir_version": "1.1.0"}
     monkeypatch.setitem(
         doc_module.MIGRATIONS, "0.9.0", (NIR_VERSION, lambda data: {**data, "migrated": True})
     )

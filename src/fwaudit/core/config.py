@@ -48,6 +48,9 @@ class Settings(BaseModel):
         cookie_secure: Attribut ``Secure`` des cookies (désactivable uniquement hors production).
         max_config_mb: Taille maximale d'un fichier de configuration importé.
         max_xml_elements: Nombre maximal d'éléments d'un document XML importé.
+        max_archive_mb: Taille décompressée maximale d'une archive importée.
+        max_archive_files: Nombre maximal d'entrées d'une archive importée.
+        max_archive_ratio: Taux de compression maximal d'une archive importée.
         parse_timeout_seconds: Durée maximale de l'analyse d'un fichier.
         rules_dir: Répertoire des packs de règles d'audit (un sous-répertoire par pack).
         log_level: Niveau de journalisation technique.
@@ -66,6 +69,9 @@ class Settings(BaseModel):
     cookie_secure: bool = True
     max_config_mb: int = Field(default=64, ge=1, le=1024)
     max_xml_elements: int = Field(default=3_000_000, ge=1000, le=50_000_000)
+    max_archive_mb: int = Field(default=2048, ge=1, le=16_384)
+    max_archive_files: int = Field(default=50_000, ge=1, le=1_000_000)
+    max_archive_ratio: int = Field(default=200, ge=1, le=1000)
     parse_timeout_seconds: int = Field(default=300, ge=5, le=3600)
     rules_dir: Path = Path("/opt/fwaudit/rules")
     log_level: str = "INFO"

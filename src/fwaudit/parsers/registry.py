@@ -5,9 +5,10 @@ from __future__ import annotations
 from fwaudit.core.errors import ValidationError
 from fwaudit.parsers.base import Parser
 from fwaudit.parsers.paloalto import PanosParser
+from fwaudit.parsers.paloalto.techsupport import TechSupportParser
 from fwaudit.parsers.panorama import PanoramaParser
 
-PARSERS: tuple[Parser, ...] = (PanoramaParser(), PanosParser())
+PARSERS: tuple[Parser, ...] = (PanoramaParser(), PanosParser(), TechSupportParser())
 
 
 def detect_parser(data: bytes) -> Parser:

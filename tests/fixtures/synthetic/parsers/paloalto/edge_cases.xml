@@ -85,7 +85,7 @@
               </network>
             </entry>
           </zone>
-          <address loc="vsys1">
+          <address inconnu="vsys1">
             <entry name="ignore">
               <ip-netmask>192.0.2.5</ip-netmask>
             </entry>

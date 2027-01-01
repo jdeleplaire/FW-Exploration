@@ -19,6 +19,7 @@ from fwaudit.model.base import NirElement
 from fwaudit.model.objects import (
     AddressGroup,
     AddressObject,
+    Application,
     RefList,
     ServiceGroup,
     ServiceObject,
@@ -57,13 +58,18 @@ class ContextIndex:
             "schedule": _by_id(ctx.schedules),
             "user": _by_id(ctx.user_groups),
             "profile": _by_id(ctx.security_profiles),
+            "url_category": _by_id(ctx.url_categories),
+            "log_profile": _by_id(ctx.log_profiles),
+            "crypto_profile": _by_id(ctx.crypto_profiles),
+            "ike_gateway": _by_id(ctx.ike_gateways),
         }
 
     # --- Vérification ------------------------------------------------------------------------
 
-    def _references(self) -> Iterator[tuple[str, str, str]]:
+    def references(self) -> Iterator[tuple[str, str, str]]:
         """Toutes les références du contexte : (élément porteur, catégorie attendue, cible)."""
         yield from self._object_references()
+        yield from self._vpn_references()
         yield from self._policy_references()
 
     def _object_references(self) -> Iterator[tuple[str, str, str]]:
@@ -81,6 +87,17 @@ class ContextIndex:
             yield from _many(service_group.id, "service", service_group.member_ids)
         for application in ctx.applications:
             yield from _many(application.id, "service", application.service_ids)
+            yield from _many(application.id, "application", application.member_ids)
+        for profile in ctx.security_profiles:
+            yield from _many(profile.id, "profile", profile.member_ids)
+
+    def _vpn_references(self) -> Iterator[tuple[str, str, str]]:
+        """Références des passerelles et tunnels VPN."""
+        for gateway in self.context.ike_gateways:
+            yield from _many(gateway.id, "crypto_profile", gateway.crypto_profile_ids)
+        for tunnel in self.context.vpn_tunnels:
+            yield from _many(tunnel.id, "ike_gateway", tunnel.gateway_ids)
+            yield from _optional(tunnel.id, "crypto_profile", tunnel.crypto_profile_id)
 
     def _policy_references(self) -> Iterator[tuple[str, str, str]]:
         """Références des bases de règles, du NAT et de l'administration."""
@@ -100,16 +117,17 @@ class ContextIndex:
         """Références pendantes ou de mauvais type, et cycles de groupes."""
         found = [
             f"{owner} : référence {target} introuvable ou n'est pas de type « {kind} »"
-            for owner, kind, target in self._references()
+            for owner, kind, target in self.references()
             if target not in self._kinds[kind]
         ]
         found.extend(self._cycles("address"))
         found.extend(self._cycles("service"))
+        found.extend(self._cycles("application"))
         return found
 
     def _members(self, kind: str, element_id: str) -> tuple[str, ...]:
         element = self._kinds[kind].get(element_id)
-        if isinstance(element, AddressGroup | ServiceGroup):
+        if isinstance(element, AddressGroup | ServiceGroup | Application):
             return element.member_ids
         return ()
 
@@ -214,6 +232,8 @@ def _rule_references(rule: SecurityRule) -> Iterator[tuple[str, str, str]]:
     yield from _many(rule.id, "user", rule.users)
     yield from _optional(rule.id, "schedule", rule.schedule_id)
     yield from _many(rule.id, "profile", rule.profile_ids)
+    yield from _many(rule.id, "url_category", rule.url_categories)
+    yield from _optional(rule.id, "log_profile", rule.log_profile_id)
 
 
 def _nat_references(rule: NatRule) -> Iterator[tuple[str, str, str]]:

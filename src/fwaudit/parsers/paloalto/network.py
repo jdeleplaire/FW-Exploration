@@ -14,6 +14,7 @@ from fwaudit.model.policy import AdminService, Route
 from fwaudit.model.report import Severity
 from fwaudit.parsers.paloalto.builder import ContextBuilder, ParseState
 from fwaudit.parsers.paloalto.objects import common_fields
+from fwaudit.parsers.paloalto.system import logical_routers
 from fwaudit.parsers.paloalto.walker import Walker
 from fwaudit.vendors.paloalto import (
     EXT_FAMILY,
@@ -209,6 +210,7 @@ def parse_routes(state: ParseState, device: Element, model: NetworkModel, device
                 _route(state, model, entry, (device_id, router.get("name", ""), family, hop_tag))
         if len(model.routes) == count:
             walker.release(router)
+    _logical_routes(state, model, device, device_id)
 
 
 def _route(
@@ -243,6 +245,36 @@ def _route(
     model.routes.append((route, interface))
 
 
+def _logical_routes(
+    state: ParseState, model: NetworkModel, device: Element, device_id: str
+) -> None:
+    """Routes statiques des routeurs logiques, en lecture seule.
+
+    Le détail reste dans la section ``network/logical-router``, réécrite telle quelle.
+    """
+    known: set[str] = set()
+    for router, vrf in logical_routers(device):
+        for family, hop_tag in (("ip", "ip-address"), ("ipv6", "ipv6-address")):
+            for entry in vrf.findall(f"routing-table/{family}/static-route/entry"):
+                count = len(model.routes)
+                _route(state, model, entry, (device_id, router, family, hop_tag))
+                state.walker.release(entry)
+                if len(model.routes) == count:
+                    continue
+                route, interface = model.routes.pop()
+                if route.id in known:
+                    state.issue(
+                        Severity.WARNING,
+                        "route.duplicate",
+                        f"Route « {route.name} » en double dans « {router} » : première retenue.",
+                    )
+                    continue
+                known.add(route.id)
+                extensions = {**route.vendor_extensions, EXT_IMPLICIT: True}
+                implicit = route.model_copy(update={"vendor_extensions": extensions})
+                model.routes.append((implicit, interface))
+
+
 def build_interface(
     draft: InterfaceDraft, state: ParseState, scope: str, zone_id: str | None
 ) -> Interface:
@@ -250,6 +282,9 @@ def build_interface(
     extensions = dict(draft.extensions)
     if draft.profile is not None:
         extensions[EXT_MGMT_PROFILE] = draft.profile
+    origin = state.provenance(draft.source)
+    mode = extensions.get(EXT_MODE)
+    paths = {"comment": "comment", "addresses": f"{mode}/ip" if mode else "ip"}
     return Interface(
         id=make_id("interface", scope, draft.name),
         name=draft.name,
@@ -257,6 +292,8 @@ def build_interface(
         comment=draft.comment,
         zone_id=zone_id,
         source_ref=state.source(draft.source),
+        origin=origin,
+        value_origins=state.value_origins(draft.source, paths, origin),
         vendor_extensions=extensions,
     )
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fwaudit.core import xml
 from fwaudit.core.xml import Element
-from fwaudit.model.policy import NatRule, NatType, SecurityRule
+from fwaudit.model.policy import NatRule, NatType, RuleType, SecurityRule
 from fwaudit.renderers.paloalto.tree import Names, entry, members, path, text
 from fwaudit.vendors.paloalto import (
     ANY,
@@ -73,7 +73,30 @@ def render_security_rule(
     if rule.schedule_id is not None:
         text(node, "schedule", names.of(rule.schedule_id))
     _profiles(node, rule, names, profile_types)
+    if rule.url_categories != ANY:
+        members(node, "category", names.refs(rule.url_categories))
+    if rule.source_hip:
+        members(node, "source-hip", rule.source_hip)
+    if rule.destination_hip:
+        members(node, "destination-hip", rule.destination_hip)
+    if rule.rule_type is not RuleType.UNIVERSAL:
+        text(node, "rule-type", rule.rule_type.value)
+    if rule.log_profile_id is not None:
+        text(node, "log-setting", names.of(rule.log_profile_id))
     text(node, "description", rule.comment)
+
+
+def render_default_rule(
+    rules: Element, rule: SecurityRule, names: Names, profile_types: dict[str, str]
+) -> None:
+    """Écrit la redéfinition d'une règle par défaut."""
+    node = entry(rules, rule)
+    text(node, "action", str(rule.vendor_extensions.get(EXT_ACTION, rule.action.value)))
+    _flag(node, "log-start", rule.log.at_start)
+    _flag(node, "log-end", rule.log.at_end)
+    if rule.log_profile_id is not None:
+        text(node, "log-setting", names.of(rule.log_profile_id))
+    _profiles(node, rule, names, profile_types)
 
 
 def _source_translation(node: Element, rule: NatRule, names: Names) -> None:

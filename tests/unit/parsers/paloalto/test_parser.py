@@ -6,11 +6,11 @@ from datetime import UTC, datetime
 import pytest
 
 from fwaudit.core.errors import ValidationError
-from fwaudit.model.base import NirElement
+from fwaudit.model.base import NirElement, OriginLevel
 from fwaudit.model.document import to_json
 from fwaudit.model.index import ContextIndex
 from fwaudit.model.objects import AddressKind
-from fwaudit.model.policy import Action, NatType
+from fwaudit.model.policy import Action, NatType, RuleType
 from fwaudit.model.report import Severity
 from fwaudit.parsers.base import ParseRequest, ParseResult
 from fwaudit.parsers.paloalto import PanosParser
@@ -272,9 +272,14 @@ def test_literal_and_unresolved_addresses(multi: ParseResult) -> None:
 
 def test_partial_semantics_are_reported(multi: ParseResult, single: ParseResult) -> None:
     assert "rule.application-default" in features(multi)
-    assert "rule.rule-type" in features(multi)
-    assert "rule.category" not in features(multi)  # « any » : sans effet
-    assert "rule.category" in features(single)
+    rules = {r.name: r for r in context(multi, "vsys1").rulebases[0].rules}
+    assert rules["admin-interne"].rule_type is RuleType.INTRAZONE
+    assert rules["web-entrant"].application_default and rules["web-entrant"].unmodeled == ()
+    snmp = context(single, "vsys1").rulebases[0].rules[0]
+    categories = {c.id: c for c in context(single, "vsys1").url_categories}
+    assert [categories[i].name for i in snmp.url_categories] == ["business-systems"]
+    assert snmp.unmodeled == ("schedule",)  # plage inconnue : trafic couvert indéterminé
+    assert "rule.unmodeled" in features(single)
     assert "rulebase.intrazone-default" in features(multi)
     blocking = [i for i in single.report.issues if i.severity == Severity.BLOCKING]
     assert {i.feature for i in blocking} == {"service.unresolved", "rule.action", "rule.incomplete"}
@@ -314,18 +319,24 @@ def test_nat_rules(multi: ParseResult, single: ParseResult) -> None:
 
 def test_unparsed_blocks(multi: ParseResult) -> None:
     vsys1, vsys2 = context(multi, "vsys1"), context(multi, "vsys2")
-    names = {b.name for b in vsys1.unparsed}
-    assert {"ike", "profiles", "pbf", "log-settings", "password-complexity"} <= names
-    assert [b.name for b in vsys2.unparsed] == ["display-name"]
-    ike = by_name(vsys1.unparsed, "ike")
-    assert ike.vendor_extensions[pan.EXT_PATH] == [
-        ["config", None],
-        ["devices", None],
-        ["entry", "localhost.localdomain"],
-        ["network", None],
-    ]
+    sections = {s.section: s for s in vsys1.sections}
+    assert {"network/ike", "network/profiles", "rulebase/pbf", "log-settings", "mgt-config"} <= set(
+        sections
+    )
+    assert [s.section for s in vsys2.sections] == ["display-name"]
+    ike = sections["network/ike"]
+    assert ike.config_path == (
+        ("config", None),
+        ("devices", None),
+        ("entry", "localhost.localdomain"),
+        ("network", None),
+        ("ike", None),
+    )
     assert ike.source_ref is not None and ike.source_ref.line_start is not None
-    assert "unparsed" in features(multi)
+    assert ike.origin is not None and ike.origin.level is OriginLevel.DEVICE
+    assert {"section.raw", "unparsed"} <= set(features(multi))
+    invalid = next(b for b in vsys1.unparsed if "adresse-invalide" in b.text)
+    assert invalid.vendor_extensions[pan.EXT_PATH][-1] == ["address", None]  # type: ignore[index]
 
 
 def test_config_without_vsys_gets_an_implicit_context() -> None:

@@ -7,7 +7,7 @@ from typing import Any
 from pydantic import JsonValue
 
 from fwaudit.core.xml import Element
-from fwaudit.model.base import make_id
+from fwaudit.model.base import Origin, OriginLevel, make_id
 from fwaudit.model.objects import (
     AddressGroup,
     AddressObject,
@@ -18,6 +18,7 @@ from fwaudit.model.objects import (
 )
 from fwaudit.model.report import Severity
 from fwaudit.parsers.paloalto.builder import ContextBuilder, Namespace, ParseState, address_value
+from fwaudit.parsers.paloalto.catalog import parse_catalog, parse_catalog_groups
 from fwaudit.parsers.paloalto.walker import Walker, extra_attributes, fragment
 from fwaudit.vendors.paloalto import (
     EXT_ATTRIBUTES,
@@ -46,6 +47,7 @@ def common_fields(
         "comment": walker.text(entry, "description"),
         "tags": tuple(walker.members(entry, "tag") or ()),
         "source_ref": state.source(entry),
+        "origin": state.provenance(entry),
         "vendor_extensions": merged,
     }
 
@@ -160,8 +162,9 @@ def parse_objects(state: ParseState, ctx: ContextBuilder, container: Element, sh
 def parse_simple_objects(
     state: ParseState, ctx: ContextBuilder, container: Element, shared: bool
 ) -> None:
-    """Analyse les adresses, services et planifications d'un conteneur (sans les groupes)."""
+    """Analyse les objets d'un conteneur qui ne citent aucun autre objet (sans les groupes)."""
     walker = state.walker
+    parse_catalog(state, ctx, container, shared)
     names = ctx.address_names.shared if shared else ctx.address_names.local
     for entry in walker.entries(container, "address", attributes=True):
         address = parse_address(state, ctx, entry, shared)
@@ -182,7 +185,7 @@ def parse_simple_objects(
 
 
 def parse_groups(state: ParseState, ctx: ContextBuilder, container: Element, shared: bool) -> None:
-    """Analyse les groupes d'adresses et de services d'un conteneur.
+    """Analyse les groupes d'un conteneur.
 
     Les membres sont résolus dans l'espace de noms courant du contexte : appelée après les objets
     simples de tous les niveaux (Panorama), elle résout comme le pare-feu, le niveau le plus bas
@@ -190,6 +193,7 @@ def parse_groups(state: ParseState, ctx: ContextBuilder, container: Element, sha
     """
     _parse_address_groups(state, ctx, container, shared)
     _parse_service_groups(state, ctx, container, shared)
+    parse_catalog_groups(state, ctx, container, shared)
 
 
 def _parse_address_groups(
@@ -240,6 +244,7 @@ def _parse_service_groups(
                 ServiceGroup(
                     id=names[entry.get("name", "")],
                     name=entry.get("name", ""),
+                    origin=state.provenance(entry),
                     vendor_extensions={EXT_UNRESOLVED: True},
                 )
             )
@@ -275,6 +280,7 @@ def _opaque_group(
     return AddressGroup(
         id=names[name],
         name=name,
+        origin=state.provenance(entry),
         dynamic_filter=f"unresolved:{name}",
         vendor_extensions={EXT_UNRESOLVED: True},
     )
@@ -294,6 +300,7 @@ def add_predefined_services(ctx: ContextBuilder) -> None:
                 name=name,
                 protocol=protocol,
                 destination_ports=tuple(PortRange(start=a, end=b) for a, b in ports),
+                origin=Origin(level=OriginLevel.PREDEFINED),
                 vendor_extensions={EXT_PREDEFINED: True},
             )
         )

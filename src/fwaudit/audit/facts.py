@@ -33,7 +33,9 @@ from fwaudit.model.policy import (
     MatchScope,
     NatRule,
     Rulebase,
+    RuleType,
     SecurityRule,
+    Stage,
 )
 from fwaudit.model.services import ANY_SERVICE, ServiceSet
 
@@ -234,6 +236,8 @@ class RuleSpace:
     def covers(self, other: RuleSpace) -> bool:
         """Vrai si tout trafic de ``other`` est aussi couvert par cette règle."""
         mine, theirs = self.rule, other.rule
+        if mine.unmodeled or not _same_or_wider(mine, theirs):
+            return False  # portée réelle peut-être plus étroite que les critères comparés
         if mine.negate_source or mine.negate_destination or theirs.negate_source:
             return False
         if theirs.negate_destination or mine.schedule_id not in {None, theirs.schedule_id}:
@@ -254,6 +258,16 @@ class RuleSpace:
         if other.services is None:
             return service_is_any(self.services)
         return other.services.issubset(self.services)
+
+
+def _same_or_wider(mine: SecurityRule, theirs: SecurityRule) -> bool:
+    """Vrai si portée, catégories d'URL et état du poste de ``mine`` couvrent ceux de ``theirs``."""
+    return (
+        mine.rule_type in {RuleType.UNIVERSAL, theirs.rule_type}
+        and _covers_ids(_ids(mine.url_categories), _ids(theirs.url_categories))
+        and mine.source_hip in {(), theirs.source_hip}
+        and mine.destination_hip in {(), theirs.destination_hip}
+    )
 
 
 def shadowing(rulebase: Rulebase, index: ContextIndex) -> dict[str, SecurityRule] | None:
@@ -368,10 +382,15 @@ def _admin_facts(admin: AdminAccess) -> dict[str, FactValue]:
     }
 
 
+def _configured(context: Context) -> list[Rulebase]:
+    """Bases de règles hors règles par défaut, que les contrôles ne visent pas encore."""
+    return [rulebase for rulebase in context.rulebases if rulebase.stage is not Stage.DEFAULT]
+
+
 def referenced_ids(context: Context) -> set[str]:
     """Identifiants d'adresses et de services utilisés, directement ou via un groupe utilisé."""
     direct: set[str] = set()
-    for rulebase in context.rulebases:
+    for rulebase in _configured(context):
         for rule in rulebase.rules:
             direct.update(_refs(rule.sources, rule.destinations, rule.services))
     for nat_rulebase in context.nat_rulebases:
@@ -456,7 +475,7 @@ def _objects(context: Context) -> Iterable[NirElement]:
 
 
 def _security_rules(collector: SubjectCollector, place: Place) -> Iterator[SubjectView]:
-    for rulebase in place.context.rulebases:
+    for rulebase in _configured(place.context):
         shadows = shadowing(rulebase, place.index)
         if shadows is None:
             collector.notes.append(
@@ -483,7 +502,7 @@ def _shadow_facts(
 
 
 def _rulebases(_collector: SubjectCollector, place: Place) -> Iterator[SubjectView]:
-    for rulebase in place.context.rulebases:
+    for rulebase in _configured(place.context):
         facts = _rulebase_facts(rulebase, place.index)
         yield place.view(Subject.RULEBASE, rulebase.id, rulebase.name, facts)
 
@@ -493,7 +512,7 @@ def _contexts(_collector: SubjectCollector, place: Place) -> Iterator[SubjectVie
     facts: dict[str, FactValue] = {
         **_common(ctx.name, ctx.vendor_extensions, ctx.tags),
         "unparsed_count": len(ctx.unparsed),
-        "rulebase_count": len(ctx.rulebases),
+        "rulebase_count": len(_configured(ctx)),
         "has_admin_access": ctx.admin_access is not None,
     }
     yield place.view(Subject.CONTEXT, ctx.id, ctx.name, facts)

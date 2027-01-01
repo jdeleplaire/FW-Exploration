@@ -28,9 +28,11 @@ from fwaudit.parsers.paloalto.parser import (
     attach_unparsed,
     build_report,
     is_panos_config,
+    load_metadata,
     report_rejected,
 )
 from fwaudit.parsers.paloalto.secrets import mask_secrets
+from fwaudit.parsers.paloalto.system import parse_system
 from fwaudit.parsers.paloalto.walker import Walker
 from fwaudit.parsers.panorama.firewall import FirewallBuilder
 from fwaudit.parsers.panorama.layout import Layout, mark_used, memberships, read_layout
@@ -75,7 +77,8 @@ class PanoramaParser:
             raise ValidationError(msg)
         xml.strip_whitespace(root)
         masked = mask_secrets(root, request.fingerprint_key)
-        state = ParseState(Walker(root), request.filename, request.fingerprint_key)
+        state = ParseState(Walker(root), request.filename, request.fingerprint_key, managed=True)
+        load_metadata(state, root)
         panorama = next(iter(state.walker.entries(root, "devices")), None)
         if panorama is None:
             msg = "export Panorama sans section devices/entry"
@@ -120,6 +123,7 @@ def _console(state: ParseState, root: Element, panorama: Element) -> DeviceDraft
         kind=ROLE_PANORAMA,
     )
     ctx.admin_access, draft.hostname = parse_admin(state, root, panorama, ctx.context_id, ())
+    parse_system(state, ctx, panorama)
     draft.contexts.append(ctx)
     return draft
 

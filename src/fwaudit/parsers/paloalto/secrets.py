@@ -8,6 +8,7 @@ de son empreinte, que le parseur et le renderer savent relire.
 
 from __future__ import annotations
 
+import re
 from typing import Final
 
 from fwaudit.core.xml import Element
@@ -34,12 +35,46 @@ SECRET_TAGS: Final[dict[str, str]] = {
     "private-key": "private_key",
     "api-key": "api_key",
     "otp-secret": "secret",
+    "auth-key": "key",
+    "authentication-key": "key",
+    "client-secret": "secret",
+    "secret-access-key": "key",
+    "access-key": "key",
+    "vm-auth-key": "key",
+    "master-key": "key",
+    "passwd": "password",  # nosec B105
+    "psk": "psk",
 }
+#: Formes de secret reconnues quelle que soit la balise : valeur chiffrée par PAN-OS, hash de mot
+#: de passe Unix, clé privée PEM.
+_SECRET_VALUE: Final = re.compile(
+    r"^-AQ==|^\$(?:1|2[aby]?|5|6|y)\$|-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----"
+)
+#: Mot de passe porté par une URL (``https://compte:secret@hote``).
+_URL_PASSWORD: Final = re.compile(r"(?P<head>\w+://[^/\s:@]*:)(?P<secret>[^/\s@]+)(?=@)")
 
 
 def location(element: Element) -> str:
     """Emplacement lisible d'un secret (balises et noms, sans valeur)."""
     return "/".join(f"{tag}[{name}]" if name else tag for tag, name in path_steps(element))
+
+
+def _mask_url(element: Element, key: bytes) -> int:
+    """Masque le mot de passe des URL citées dans le texte de ``element``."""
+    text = element.text or ""
+    if "://" not in text:
+        return 0
+    found = 0
+
+    def replace(match: re.Match[str]) -> str:
+        nonlocal found
+        value = match["secret"]
+        found += secrets.marker_fingerprint(value) is None
+        reference = secrets.make_secret_ref(key, "password", location(element), value)
+        return match["head"] + secrets.marker(reference)
+
+    element.text = _URL_PASSWORD.sub(replace, text)
+    return found
 
 
 def mask_secrets(root: Element, key: bytes) -> int:
@@ -54,9 +89,16 @@ def mask_secrets(root: Element, key: bytes) -> int:
     """
     count = 0
     for element in root.iter():
-        secret_type = SECRET_TAGS.get(str(element.tag))
         value = (element.text or "").strip()
-        if secret_type is None or len(element) or not value:
+        if not value:
+            continue
+        secret_type = SECRET_TAGS.get(str(element.tag))
+        if secret_type is None and _SECRET_VALUE.search(value):
+            secret_type = "encrypted"  # noqa: S105 - catégorie  # nosec B105
+        if secret_type is None:
+            count += _mask_url(element, key)
+            continue
+        if len(element):
             continue
         if secrets.marker_fingerprint(value) is None:
             count += 1
