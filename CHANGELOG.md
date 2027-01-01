@@ -3,6 +3,10 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnement sémantique.
 
 ## [Non publié]
+### Podman sans privilège (2027-01-01)
+- Installation possible avec Podman rootless, sans Docker ni démon : services systemd (Quadlet) dans `podman/`, durcis comme
+  sous Docker, réseau sans sortie, sauvegarde chaque nuit. Guide `docs/guides/podman.md`, essayé par la CI.
+
 ### Refonte, phase 7 : paquet hors ligne (2027-01-01)
 - Version 1.0.0. Paquet pour serveur isolé : image, fichier Compose, guides, SBOM, licences, rapport de scan, empreintes.
 - Commandes `fwaudit backup` et `fwaudit restore` (`--check` pour vérifier) : sauvegarde chiffrée, service en marche.

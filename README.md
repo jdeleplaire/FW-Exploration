@@ -7,6 +7,7 @@ V1 : Palo Alto PAN-OS et Panorama. Aucune connexion ni écriture vers un équipe
 
 ## Installer
 Suivre [`docs/guides/installation.md`](docs/guides/installation.md) : serveur Linux avec Docker, sans internet.
+Sans Docker ni droits root : [`docs/guides/podman.md`](docs/guides/podman.md).
 
 Construire l'image depuis les sources, sur un poste connecté :
 ```bash

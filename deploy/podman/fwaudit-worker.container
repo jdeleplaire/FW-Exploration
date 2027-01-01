@@ -1,0 +1,27 @@
+# Analyse des imports : aucun réseau.
+[Unit]
+Description=fwaudit, analyse des imports
+
+[Container]
+ContainerName=fwaudit-worker
+Image=docker.io/library/fwaudit:1.0.0
+Pull=never
+User=10001
+Group=10001
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+Tmpfs=/tmp:rw,noexec,nosuid,nodev,size=256m
+EnvironmentFile=%h/fwaudit/fwaudit.env
+Volume=fwaudit-data.volume:/data
+Volume=%h/fwaudit/secrets/master.key:/run/secrets/fwaudit_master_key:ro,z
+Network=none
+PodmanArgs=--memory=4g --cpus=1 --pids-limit=32
+Exec=worker
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

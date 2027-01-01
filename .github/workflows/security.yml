@@ -175,6 +175,12 @@ jobs:
       - name: Installer, sauvegarder, restaurer, mettre à jour et désinstaller sans réseau
         if: ${{ !cancelled() }}
         run: sudo scripts/offline_machine.sh scripts/test_package.sh paquet "$FWAUDIT_VERSION"
+      # Vrai systemd et vrais cgroups v2 : services Quadlet d'un compte sans privilège ni réseau.
+      - name: Même essai avec Podman, sans privilège
+        if: ${{ !cancelled() }}
+        run: |
+          podman --version
+          sudo scripts/test_podman.sh paquet "$FWAUDIT_VERSION"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: paquet

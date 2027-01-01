@@ -16,9 +16,10 @@ if [ -e "$out/$name" ] || [ -e "$out/$name.tar" ]; then
   echo "$out contient déjà $name" >&2; exit 1
 fi
 package=$out/$name
-mkdir -p "$package/guides" "$package/ssi"
+mkdir -p "$package/guides" "$package/ssi" "$package/podman"
 docker save -o "$package/image.tar" "fwaudit:$version"
 cp "$root/deploy/docker/compose.yaml" "$root/deploy/fwaudit.env.exemple" "$package/"
+cp "$root"/deploy/podman/* "$package/podman/"
 cp "$root/CHANGELOG.md" "$package/"
 cp "$root"/docs/guides/*.md "$package/guides/"
 cp "$ssi"/* "$package/ssi/"

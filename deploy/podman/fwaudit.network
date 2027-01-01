@@ -1,0 +1,4 @@
+# Réseau interne : le port publié répond, mais le conteneur ne peut joindre ni internet ni le réseau.
+[Network]
+NetworkName=fwaudit
+Internal=true

@@ -94,6 +94,7 @@ Import : fichier ► chiffrement et dépôt ► tâche ► parseur constructeur 
 | D24 | Signature ECDSA P-384 avec `openssl`, faite à la main hors ligne ; la CI ne détient aucune clé | `openssl` est déjà sur les serveurs, et un dépôt compromis ne peut pas signer |
 | D25 | La CI exécute les commandes des guides, sur un Docker vide et sans réseau ; elle ne publie le paquet que si le scan est conforme | un guide faux ou une image vulnérable bloquent la livraison |
 | D26 | Réseau de `web` sans traduction d'adresse | coupe la sortie vers internet sans fermer le port publié |
+| D27 | Podman rootless à côté de Docker, par services Quadlet, sans Compose | aucun démon ni droit root ; `podman-compose` refuse notre fichier, et Podman ignore l'option de D26 : réseau `Internal` à la place |
 
 ## 3. Dépendances proposées
 Versions résolues le 2027-01-01 avec empreintes, roues précompilées uniquement (Python 3.15, musl).
@@ -234,8 +235,15 @@ Choix faits en phase 7 :
 - Réglages dans `fwaudit.env`, conservé lors des mises à jour.
 - Le paquet est essayé même si le scan échoue, pour ne pas masquer un autre défaut, mais il n'est alors pas publié.
 - Essai du 2027-01-01 avec l'image Alpine réelle (48 Mo), sur une machine sans réseau : installation, sauvegarde,
-  restauration, mise à jour avec migration, retour arrière et désinstallation réussis. Étapes de CI pas encore exécutées
-  sur GitHub : elles le seront à l'ouverture de la PR.
+  restauration, mise à jour avec migration, retour arrière et désinstallation réussis. Même essai réussi
+  sur GitHub.
+
+Podman (ajouté le 2027-01-01, à valider) :
+- Même image, mêmes données, mêmes limites. Compte dédié `fwaudit`, services systemd de l'utilisateur, sauvegarde
+  nocturne par minuterie. Guide : `docs/guides/podman.md`, exécuté par `scripts/test_podman.sh`.
+- Essayé avec Podman 4.9.3, compte coupé du réseau : installation, blocage de la sortie, sauvegarde, restauration, mise à
+  jour avec migration, désinstallation. La supervision par systemd et les limites mémoire demandent cgroups v2 : elles ne
+  sont essayées que par la CI, à l'ouverture de la PR. Non essayé : Podman 5, SELinux (RHEL).
 
 ## 6. Points ouverts
 - Commandes `set` : mots et chemins d'une règle vérifiés dans la hiérarchie officielle de PAN-OS 11.1. **À confirmer sur
@@ -255,7 +263,7 @@ Choix faits en phase 7 :
   les fichiers sources sont chiffrés. Recommandation : volume sur disque chiffré.
 - Sortie réseau de `web` : ni internet ni réseau distant, mais l'hôte lui-même reste joignable, comme un réseau ayant une
   route vers le conteneur. Une règle du pare-feu de l'entreprise est recommandée dans le dossier SSI.
-- Mode rootless : documenté, non essayé en CI.
+- Docker rootless : documenté, non essayé en CI. Pour un usage sans privilège, Podman est essayé.
 - Première version : 1.0.0. La mise à jour est essayée depuis une base au schéma précédent, pas encore depuis une vraie
   version antérieure.
 - Clé de signature à créer par l'éditeur (`docs/guides/publication.md`) ; la CI n'en emploie qu'une jetable.

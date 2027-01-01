@@ -37,10 +37,19 @@ scanner à jour.
 Pour une liste blanche, autorisez l'image par son empreinte plutôt que par son nom. Si l'EDR bloque ou signale
 l'application, n'essayez pas de la masquer : transmettez ce document à l'équipe qui l'administre.
 
+## Avec Podman, sans privilège
+Mêmes processus, ports, limites et secrets ; différences :
+- aucun démon et aucun processus root : tout appartient au compte `fwaudit`. L'utilisateur 10001 du conteneur correspond sur
+  l'hôte au début de sa plage `/etc/subuid`, plus 10000 ;
+- chaque conteneur a un processus `conmon` ; `web` y ajoute `rootlessport` et `slirp4netns` ou `pasta`, lancés par Podman ;
+- services systemd de l'utilisateur : `fwaudit-web`, `fwaudit-worker`, et `fwaudit-sauvegarde` chaque nuit ;
+- image et volume dans `/home/fwaudit/.local/share/containers` ; logs dans `journalctl` ;
+- réseau `fwaudit` interne : le conteneur n'a aucune route vers l'extérieur.
+
 ## Réseau
 L'application n'ouvre aucune connexion sortante : ni télémétrie, ni mise à jour, ni ressource externe. En plus :
 - `worker` n'a pas de réseau ;
-- le réseau de `web` est sans traduction d'adresse : il répond aux clients, mais ses propres paquets ne sont pas
+- sous Docker, le réseau de `web` est sans traduction d'adresse : il répond aux clients, mais ses propres paquets ne sont pas
   routables hors de l'hôte. Il peut encore joindre l'hôte lui-même, et un réseau qui aurait une route vers lui.
 
 Pour une garantie indépendante de Docker, interdisez aussi les connexions sortantes de cet hôte sur votre pare-feu.
