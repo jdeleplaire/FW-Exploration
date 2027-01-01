@@ -238,12 +238,11 @@ Choix faits en phase 7 :
   restauration, mise à jour avec migration, retour arrière et désinstallation réussis. Même essai réussi
   sur GitHub.
 
-Podman (ajouté le 2027-01-01, à valider) :
+Podman (ajouté le 2027-01-01) :
 - Même image, mêmes données, mêmes limites. Compte dédié `fwaudit`, services systemd de l'utilisateur, sauvegarde
   nocturne par minuterie. Guide : `docs/guides/podman.md`, exécuté par `scripts/test_podman.sh`.
-- Essayé avec Podman 4.9.3, compte coupé du réseau : installation, blocage de la sortie, sauvegarde, restauration, mise à
-  jour avec migration, désinstallation. La supervision par systemd et les limites mémoire demandent cgroups v2 : elles ne
-  sont essayées que par la CI, à l'ouverture de la PR. Non essayé : Podman 5, SELinux (RHEL).
+- Guide essayé en entier, compte coupé du réseau : sous Podman 5.7 par la CI, avec systemd et limites mémoire appliquées
+  par le noyau ; sous Podman 4.9.3 sans ces deux points, faute de cgroups v2. Non essayé : SELinux (RHEL).
 
 ## 6. Points ouverts
 - Commandes `set` : mots et chemins d'une règle vérifiés dans la hiérarchie officielle de PAN-OS 11.1. **À confirmer sur
