@@ -7,7 +7,7 @@ Règles permanentes : `CLAUDE.md`. Menaces : `docs/securite/modele-menaces.md`.
 |---|---|---|
 | 0 | État du dépôt, architecture, menaces, dépendances | validée (2027-01-01) |
 | 1 | Socle : nettoyage, conteneur, authentification, rôles, projets, CI de sécurité | validée (2027-01-01) |
-| 2 | Parseurs et modèle neutre | **à valider** (2027-01-01) |
+| 2 | Parseurs et modèle neutre | validée (2027-01-01) |
 | 3 | Onglets Sécurité et Système, recherche, filtres | à faire |
 | 4 | Moteur d'audit, score, suivi des constats | à faire |
 | 5 | Édition et commandes set | à faire |
