@@ -2,6 +2,7 @@
 {% block title %}{{ _("imports.detail") }} {{ row.id }}{% endblock %}
 {% block content %}
 <h1>{{ _("imports.detail") }} n° {{ row.id }} — {{ row.filename }}</h1>
+{% if row.status == "succeeded" %}{% with active = "analysis" %}{% include "explore/_tabs.html" %}{% endwith %}{% endif %}
 <dl class="facts">
   <dt>{{ _("imports.project") }}</dt><dd><a href="/projects/{{ row.project_id }}">{{ row.project.name }}</a></dd>
   <dt>{{ _("imports.when") }}</dt><dd>{{ row.created_at.strftime("%Y-%m-%d %H:%M:%S") }} UTC</dd>

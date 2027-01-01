@@ -8,7 +8,7 @@ Règles permanentes : `CLAUDE.md`. Menaces : `docs/securite/modele-menaces.md`.
 | 0 | État du dépôt, architecture, menaces, dépendances | validée (2027-01-01) |
 | 1 | Socle : nettoyage, conteneur, authentification, rôles, projets, CI de sécurité | validée (2027-01-01) |
 | 2 | Parseurs et modèle neutre | validée (2027-01-01) |
-| 3 | Onglets Sécurité et Système, recherche, filtres | à faire |
+| 3 | Onglets Sécurité et Système, recherche, filtres | à valider |
 | 4 | Moteur d'audit, score, suivi des constats | à faire |
 | 5 | Édition et commandes set | à faire |
 | 6 | Rapports et exports | à faire |
@@ -101,7 +101,7 @@ Versions résolues le 2027-01-01 avec empreintes, roues précompilées uniquemen
 | pyyaml | 6.0.5 | MIT | contrôles d'audit déclaratifs (`safe_load`) |
 | python-docx | 1.2.0 | MIT | phase 6, pas encore installé. Word ; dernière version de juin 2025, à surveiller |
 | xlsxwriter | 3.3.8 | BSD-2 | phase 6, pas encore installé. Excel, sans dépendance ; `openpyxl` écarté (dernière version de 2024) |
-| htmx (fichier local) | 2.0.11 | 0BSD | phase 3, aucun script servi avant. Imposé ; empreinte vérifiée, aucun avis npm |
+| htmx (fichier local) | 2.0.11 | 0BSD | embarqué en phase 3. Imposé ; empreinte vérifiée, aucun avis npm, scanné en CI par son propre SBOM |
 
 Indirectes : annotated-doc, annotated-types, anyio, cffi, click, h11, idna, mako, markupsafe,
 opentelemetry-api, pycparser, pydantic-core, starlette, typing-extensions, typing-inspection.
@@ -152,6 +152,18 @@ Choix faits en phase 2 :
 - Configuration fusionnée ou archive : pas d'export natif, il mélangerait règles locales et poussées.
 - Les imports antérieurs à la phase 2 n'ont ni origines ni index : à réimporter.
 - Mesure : 10 000 règles et 20 000 objets analysés en 3,4 s, 360 Mo de mémoire, requêtes sous 5 ms.
+
+Choix faits en phase 3 :
+- Onglets par configuration (`/imports/{n}/security`, `/system`) ; la page du projet ouvre la dernière analysée.
+  L'onglet Analyse mène à la page d'analyse actuelle jusqu'à la phase 4. Édition des règles : phase 5.
+- Vues et colonnes déclaratives (`explore/views.py`) ; un test vérifie que chaque élément figure dans une vue.
+- Pages complètes, utilisables sans JavaScript ; HTMX remplace seulement le tableau. CSP : `script-src 'self'`,
+  sans `eval` ni code en ligne ; aucune page gardée dans le stockage du navigateur.
+- Filtres et recherche en SQL, 100 lignes par page. Une adresse est cherchée à travers les groupes ; les règles
+  « any » ne sont pas listées, l'aide le dit. Le filtre « any » d'une colonne les donne.
+- Filtres enregistrés : par utilisateur et par vue, communs à ses projets, revalidés à chaque usage (migration 0003).
+- Mesure : 10 000 règles et 20 000 objets, toute recherche ou tout filtre sous 0,2 s. Chaque requête tenant le
+  verrou de la base, un test échoue si l'une dépasse 3 s.
 
 ## 6. Points ouverts
 - À confirmer sur des fichiers réels, la documentation publique ne le précisant pas : emplacement des règles

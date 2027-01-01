@@ -302,6 +302,23 @@ class AddressRangeRow(Base):
     last: Mapped[str] = mapped_column(String(32))
 
 
+class SavedFilterRow(Base):
+    """Filtre enregistré par un utilisateur pour une vue (paramètres d'URL déjà validés)."""
+
+    __tablename__ = "saved_filters"
+    __table_args__ = (
+        UniqueConstraint("user_id", "view", "name", name="uq_saved_filters_name"),
+        NO_REUSE,
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    view: Mapped[str] = mapped_column(String(32))
+    name: Mapped[str] = mapped_column(String(80))
+    params: Mapped[dict[str, Any]]
+    updated_at: Mapped[datetime]
+
+
 class AuditRunRow(Base):
     """Audit d'un import par des packs de règles : résultat complet en JSON (phase 4).
 

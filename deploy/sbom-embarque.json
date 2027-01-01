@@ -1,0 +1,17 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {"timestamp": "2027-01-01T00:00:00Z"},
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/htmx.org@2.0.11",
+      "name": "htmx.org",
+      "version": "2.0.11",
+      "purl": "pkg:npm/htmx.org@2.0.11",
+      "licenses": [{"license": {"id": "0BSD"}}],
+      "hashes": [{"alg": "SHA-256", "content": "7f14135fe8ee3ed5f1a85fea21ba4dfba8236d697c4f95ab575d1c9091bb06ca"}]
+    }
+  ]
+}

@@ -22,7 +22,7 @@ F5 hôte → conteneurs.
 | M1 | Mot de passe deviné ou réutilisé | Argon2id, TOTP, limitation des tentatives par compte et adresse, aucun mot de passe par défaut | 1 |
 | M2 | Vol de session, CSRF | TLS, cookie `Secure`, `HttpOnly`, `SameSite=Strict`, expiration, jeton CSRF, contrôle d'origine | 1 |
 | M3 | Accès au projet d'un autre, élévation de rôle | contrôle serveur sur chaque route, projet invisible = introuvable, matrice rôles × routes testée | 1 |
-| M4 | XSS par un nom d'objet importé | échappement Jinja2, CSP sans source en ligne, HTMX sans `eval` ni `hx-on`, réponses HTMX échappées | 1, 3 |
+| M4 | XSS par un nom d'objet importé | échappement Jinja2, CSP limitée aux fichiers locaux, sans code en ligne, HTMX sans `eval` ni `hx-on` (gabarits testés), réponses HTMX échappées | 1, 3 |
 | M5 | XXE, expansion d'entités, XML géant | DTD refusée, entités non résolues, bornes de taille, profondeur et nombre | 2 |
 | M6 | Archive piégée : traversée, lien, bombe | lecture en mémoire sans extraction, noms et types filtrés, bornes de taille, nombre et taux, en-têtes d'extension bornés ; rien n'est décompressé côté web | 2 |
 | M7 | Fichier hostile qui épuise ou fait tomber l'analyseur | worker séparé, sans réseau, limites du conteneur, délai coopératif, échec sans nouvel essai | 1, 2 |

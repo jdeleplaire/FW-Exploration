@@ -24,6 +24,7 @@ from fwaudit.web import (
     routes_admin,
     routes_audits,
     routes_auth,
+    routes_explore,
     routes_imports,
     routes_main,
 )
@@ -85,6 +86,7 @@ def create_app(
         routes_admin,
         routes_imports,
         routes_audits,
+        routes_explore,
         v1,
         api_imports,
         api_audits,
@@ -111,6 +113,9 @@ def _install_error_handlers(app: FastAPI) -> None:
     async def _redirect(request: Request, exc: RedirectTo) -> Response:
         if request.url.path.startswith("/api/"):
             return JSONResponse({"detail": "authentification requise"}, status_code=401)
+        if "HX-Request" in request.headers:
+            # Une redirection suivie par HTMX insérerait la page de connexion dans le tableau.
+            return Response(status_code=204, headers={"HX-Redirect": exc.url})
         return redirect(exc.url)
 
     @app.exception_handler(PermissionDeniedError)

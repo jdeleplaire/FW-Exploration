@@ -3,6 +3,15 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnement sémantique.
 
 ## [Non publié]
+### Refonte, phase 3 : onglets Sécurité et Système (2027-01-01)
+- Onglet Sécurité : règles, NAT, objets, groupes, services, applications, listes d'URL, profils ; onglet Système :
+  interfaces, zones, routage, administration, services, HA, VPN, autres réglages, éléments non reconnus.
+- Recherche globale (nom, adresse, objet utilisé, étiquette), filtres par colonne, pagination côté serveur.
+- Fiche de chaque élément : valeurs, origine, emplacement dans le fichier, « où est utilisé cet élément ? ».
+- Référence non résolue signalée partout où elle est citée ; secrets masqués.
+- Filtres enregistrés par utilisateur (migration 0003, appliquée au démarrage).
+- HTMX 2.0.11 embarqué et scanné en CI ; CSP ouverte aux seuls scripts locaux.
+
 ### Refonte, phase 2 : parseurs et modèle neutre (2027-01-01)
 - Import des archives tech-support (`.tgz`) : lecture en flux, bornée ; modèle, version et compteurs de règles.
 - Origine de chaque règle, objet et valeur ; objets surchargés ; politique poussée par Panorama lue dans une

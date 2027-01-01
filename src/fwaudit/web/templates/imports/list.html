@@ -2,6 +2,10 @@
 {% block title %}{{ project.name }}{% endblock %}
 {% block content %}
 <h1>{{ project.name }}</h1>
+{% if ready %}
+{% with row = ready, active = "" %}{% include "explore/_tabs.html" %}{% endwith %}
+<p><small>{{ _("explore.latest") }} {{ ready.filename }} (n° {{ ready.id }}).</small></p>
+{% endif %}
 {% if can_import %}
 <form method="post" action="/imports" enctype="multipart/form-data" class="card narrow">
   <h2>{{ _("imports.new") }}</h2>

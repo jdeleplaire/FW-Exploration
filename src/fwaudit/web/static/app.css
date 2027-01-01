@@ -54,3 +54,33 @@ dl.facts dd { margin: 0; }
 .audit-low { color: #1d4ed8; }
 .verify { background: #fef3c7; color: #78350f; padding: 0 .25rem; border-radius: 3px; }
 fieldset label { display: block; }
+/* Onglets et tableaux d'une configuration */
+main.wide { max-width: none; }
+.tabs, .views { display: flex; flex-wrap: wrap; gap: .25rem; }
+.tabs { border-bottom: 2px solid var(--accent); margin: 1rem 0; }
+.tabs a { padding: .5rem 1rem; text-decoration: none; color: var(--accent); }
+.tabs a[aria-current] { background: var(--accent); color: #fff; font-weight: 700;
+                        border-radius: 4px 4px 0 0; }
+.views { margin-bottom: 1rem; }
+.views a { padding: .25rem .6rem; border: 1px solid var(--border); border-radius: 4px;
+           background: var(--card); color: var(--fg); text-decoration: none; }
+.views a[aria-current] { border-color: var(--accent); font-weight: 700;
+                         text-decoration: underline; }
+.scroll { overflow: auto; max-height: 75vh; border: 1px solid var(--border); }
+table.dense { font-size: 13px; line-height: 1.35; }
+table.dense th, table.dense td { padding: .25rem .45rem; min-width: 6rem; max-width: 22rem;
+                                 overflow-wrap: anywhere; }
+table.dense thead { position: sticky; top: 0; z-index: 1; background: #e9edf3; }
+table.dense thead th { white-space: nowrap; }
+table.dense tbody th { font-weight: 600; }
+table.dense tbody tr:hover { background: #f0f4fa; }
+table.dense .filters input, table.dense .filters select { width: 100%; min-width: 5.5rem;
+                                                          padding: .15rem .3rem; font-size: 12px; }
+tr.disabled { background: #eceef1; color: var(--muted); font-style: italic; }
+.remark { color: #78350f; font-style: normal; }
+.saved { list-style: none; padding: 0; }
+.saved li { display: flex; gap: 1rem; align-items: center; margin: .3rem 0; }
+.saved button { padding: .1rem .5rem; background: var(--danger); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible,
+.scroll:focus-visible { outline: 3px solid #e08a00; outline-offset: 1px; }
+table.dense .rank { min-width: 3rem; }

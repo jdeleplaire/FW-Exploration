@@ -140,11 +140,14 @@ jobs:
           mkdir ssi
           docker image inspect -f '{{.Id}}' fwaudit:0.0.0 > ssi/image-digest.txt
           ./grype db update && ./grype db status > ssi/base-vulnerabilites.txt
+          # HTMX est un simple fichier : invisible dans l'image, il a son propre SBOM.
+          cp deploy/sbom-embarque.json ssi/
+          ./grype sbom:deploy/sbom-embarque.json --fail-on high -o table -o json=ssi/scan-embarque.json
           ./grype fwaudit:0.0.0 --fail-on high -o table \
             -o json=ssi/scan-image.json -o cyclonedx-json=ssi/sbom-image.json
       - name: Liste des composants et licences
         if: always()
-        run: python3 scripts/component_list.py ssi/sbom-image.json > ssi/composants-image.md
+        run: python3 scripts/component_list.py ssi/sbom-image.json ssi/sbom-embarque.json > ssi/composants-image.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:

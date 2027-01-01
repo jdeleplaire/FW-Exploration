@@ -103,6 +103,7 @@ def list_page(
         ctx=ctx,
         project=project,
         imports=rows[:PAGE_SIZE],
+        ready=_service(web, ctx).latest_ready(project_id),
         has_next=len(rows) > PAGE_SIZE,
         page=page,
         can_import=ctx.can(Permission.CONFIG_IMPORT, project_id),
