@@ -8,8 +8,10 @@ from alembic import command
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
+from alembic.util import CommandError
 from sqlalchemy import make_url
 
+from fwaudit.core.errors import ConfigurationError
 from fwaudit.db.engine import make_engine
 
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"
@@ -38,9 +40,26 @@ def is_current(database_url: str) -> bool:
     return current == ScriptDirectory.from_config(alembic_config(database_url)).get_current_head()
 
 
+def known_revisions() -> set[str]:
+    """Révisions de schéma connues de cette version de l'application."""
+    scripts = ScriptDirectory.from_config(alembic_config("sqlite://"))
+    return {script.revision for script in scripts.walk_revisions()}
+
+
 def upgrade(database_url: str, revision: str = "head") -> None:
-    """Met le schéma à jour jusqu'à ``revision`` (par défaut la dernière)."""
-    command.upgrade(alembic_config(database_url), revision)
+    """Met le schéma à jour jusqu'à ``revision`` (par défaut la dernière).
+
+    Raises:
+        ConfigurationError: base créée par une version plus récente de l'application.
+    """
+    try:
+        command.upgrade(alembic_config(database_url), revision)
+    except CommandError as exc:
+        msg = (
+            "base créée par une version plus récente de fwaudit : réinstaller cette version, ou "
+            "restaurer une sauvegarde antérieure à la mise à jour"
+        )
+        raise ConfigurationError(msg) from exc
 
 
 def downgrade(database_url: str, revision: str) -> None:

@@ -38,6 +38,18 @@ def test_only_two_services_and_worker_is_isolated() -> None:
     assert worker["secrets"] == ["fwaudit_master_key"]
 
 
+def test_web_network_has_no_way_out() -> None:
+    options = COMPOSE["networks"]["default"]["driver_opts"]
+    assert options == {"com.docker.network.bridge.enable_ip_masquerade": "false"}
+
+
+def test_package_is_published_only_after_a_clean_scan() -> None:
+    steps = yaml.safe_load(SECURITY_CI)["jobs"]["container-scan"]["steps"]
+    upload = next(s for s in steps if s.get("with", {}).get("name") == "paquet")
+    assert "if" not in upload  # donc seulement si toutes les étapes, scan compris, ont réussi
+    assert all("continue-on-error" not in step for step in steps)
+
+
 def test_image_is_pinned_and_minimal() -> None:
     sources = [line.split()[1] for line in DOCKERFILE.splitlines() if line.startswith("FROM ")]
     assert "@sha256:" in sources[0]

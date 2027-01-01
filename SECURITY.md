@@ -12,5 +12,6 @@ Ne pas ouvrir d'issue publique. Utiliser **GitHub → Security → Report a vuln
 - Aucune donnée réelle dans le dépôt ; secrets détectés par gitleaks avant commit et en CI.
 
 ## Clé de signature des mises à jour
-La clé privée Ed25519 n'est **jamais** stockée dans le dépôt ni sur un poste de développement connecté
-de manière permanente. Sa gestion (génération, stockage, rotation, révocation) sera décrite avec le paquet hors ligne (phase 7).
+La clé privée (ECDSA P-384) n'est **jamais** stockée dans le dépôt ni sur un poste de développement connecté
+de manière permanente. Création, signature, perte ou vol :
+[`docs/guides/publication.md`](docs/guides/publication.md).

@@ -2,7 +2,7 @@
 # Les versions exactes sont figées par `uv lock` après vérification (pip-audit, maintenance, licence).
 [project]
 name = "fwaudit"
-version = "0.0.0"
+version = "1.0.0"
 description = "Audit de configurations firewall Palo Alto, hors ligne."
 readme = "README.md"
 requires-python = ">=3.15"

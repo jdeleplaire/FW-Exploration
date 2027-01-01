@@ -97,3 +97,7 @@ Thumbs.db
 
 # Outils agents
 .claude/settings.local.json
+
+# Sauvegardes chiffrées et paquets hors ligne
+*.fwbackup
+/paquet/

@@ -85,9 +85,14 @@ class Settings(BaseModel):
     log_level: str = "INFO"
 
     @property
+    def database_path(self) -> Path:
+        """Fichier de la base SQLite, dans le répertoire de données."""
+        return self.data_dir / "fwaudit.db"
+
+    @property
     def database_url(self) -> str:
-        """URL SQLAlchemy de la base SQLite, dans le répertoire de données."""
-        return f"sqlite:///{self.data_dir / 'fwaudit.db'}"
+        """URL SQLAlchemy de la base."""
+        return f"sqlite:///{self.database_path}"
 
     @field_validator("log_level")
     @classmethod
