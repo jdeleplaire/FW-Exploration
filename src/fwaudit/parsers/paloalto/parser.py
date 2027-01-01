@@ -1,9 +1,10 @@
 """Parseur PAN-OS : ``running-config.xml`` d'un pare-feu autonome vers le NIR.
 
 Étapes : lecture XML durcie, retrait des blancs, masquage des secrets, puis pour chaque
-équipement (``devices/entry``) et chaque vsys : objets partagés et locaux, zones, règles de
-sécurité et NAT ; ensuite interfaces, routes et administration, répartis entre les vsys ; enfin,
-tout ce qui n'a pas été compris devient des blocs conservés tels quels.
+équipement (``devices/entry``) et chaque vsys : objets partagés, poussés par Panorama et locaux,
+zones, règles de sécurité et NAT ; ensuite interfaces, routes, administration et système, répartis
+entre les vsys. Enfin, ce qui reste est rangé par sections si la partie de la configuration est
+connue, sinon en blocs non reconnus, signalés.
 """
 
 from __future__ import annotations
@@ -21,17 +22,22 @@ from pydantic import JsonValue
 from fwaudit.core import xml
 from fwaudit.core.errors import ValidationError
 from fwaudit.core.xml import Element
-from fwaudit.model.base import Vendor, make_id
+from fwaudit.model.base import Origin, Path, Setting, SourceRef, Vendor, make_id
 from fwaudit.model.document import NIR_VERSION, NirDocument
 from fwaudit.model.policy import AdminAccess, Device, ImportMeta, UnparsedBlock
 from fwaudit.model.report import ConversionIssue, ConversionReport, Severity
+from fwaudit.model.system import ConfigSection
 from fwaudit.parsers.base import ParseRequest, ParseResult
 from fwaudit.parsers.paloalto import network
 from fwaudit.parsers.paloalto.admin import parse_admin
 from fwaudit.parsers.paloalto.builder import ContextBuilder, ParseState
+from fwaudit.parsers.paloalto.capture import capture, section_of
 from fwaudit.parsers.paloalto.objects import add_predefined_services, parse_objects
 from fwaudit.parsers.paloalto.policy import parse_nat, parse_security
+from fwaudit.parsers.paloalto.provenance import read_metadata
+from fwaudit.parsers.paloalto.pushed import parse_pushed_objects, pushed_layers
 from fwaudit.parsers.paloalto.secrets import mask_secrets
+from fwaudit.parsers.paloalto.system import parse_system
 from fwaudit.parsers.paloalto.walker import PathStep, Walker, fragment, path_steps
 from fwaudit.vendors.paloalto import (
     EXT_CONFIG_ATTRIBUTES,
@@ -106,6 +112,7 @@ class PanosParser:
         xml.strip_whitespace(root)
         masked = mask_secrets(root, request.fingerprint_key)
         state = ParseState(Walker(root), request.filename, request.fingerprint_key)
+        load_metadata(state, root)
         drafts = [_device(state, root, entry) for entry in state.walker.entries(root, "devices")]
         if not drafts:
             msg = "configuration PAN-OS sans équipement (devices/entry)"
@@ -134,6 +141,18 @@ class PanosParser:
         return ParseResult(document=document, report=build_report(state.issues))
 
 
+def load_metadata(state: ParseState, root: Element) -> None:
+    """Met de côté les attributs de provenance et de suivi des modifications."""
+    state.declared, tracked = read_metadata(root)
+    if tracked:
+        state.issue(
+            Severity.INFO,
+            "metadata.tracking",
+            f"{tracked} élément(s) portent un suivi de modification (configuration candidate) : "
+            "informations d'édition ignorées.",
+        )
+
+
 def report_rejected(state: ParseState) -> None:
     """Signale les entrées sans nom ou en double, conservées sans analyse."""
     for element in state.walker.rejected:
@@ -158,12 +177,11 @@ def _device(state: ParseState, root: Element, entry: Element) -> DeviceDraft:
     walker = state.walker
     name = entry.get("name", "")
     draft = DeviceDraft(entry=name, device_id=make_id("device", "paloalto", name))
-    shared = walker.child(root, "shared")
     memberships: list[dict[str, str]] = []
     imports: list[list[str]] = []
     vsys_entries: list[Element | None] = [*walker.entries(entry, "vsys")] or [None]
     for vsys in vsys_entries:
-        ctx, membership, imported = _vsys(state, draft, shared, vsys)
+        ctx, membership, imported = _vsys(state, draft, root, vsys)
         draft.contexts.append(ctx)
         memberships.append(membership)
         imports.append(imported)
@@ -172,27 +190,31 @@ def _device(state: ParseState, root: Element, entry: Element) -> DeviceDraft:
     network.parse_routes(state, entry, model, draft.device_id)
     assign_network(state, draft, model, memberships, imports)
     assign_admin(state, root, entry, draft, network.read_management_profiles(entry))
+    parse_system(state, draft.contexts[0], entry)
     return draft
 
 
 def _vsys(
-    state: ParseState, draft: DeviceDraft, shared: Element | None, vsys: Element | None
+    state: ParseState, draft: DeviceDraft, root: Element, vsys: Element | None
 ) -> tuple[ContextBuilder, dict[str, str], list[str]]:
     """Un vsys : objets, zones et politique ; retourne aussi zones et interfaces importées."""
     walker = state.walker
     name = vsys.get("name", "vsys1") if vsys is not None else "vsys1"
     ctx = ContextBuilder(make_id("context", draft.device_id, name), name, state, draft.device_id)
     add_predefined_services(ctx)
+    shared = walker.child(root, "shared")
     if shared is not None:
         parse_objects(state, ctx, shared, shared=True)
+    pushed = pushed_layers(state, root, name)
+    parse_pushed_objects(state, ctx, pushed)
     if vsys is None:
         ctx.extensions[EXT_IMPLICIT] = True
-        parse_security(state, ctx, xml.new_element("vsys"))
+        parse_security(state, ctx, xml.new_element("vsys"), pushed)
         return ctx, {}, []
     parse_objects(state, ctx, vsys, shared=False)
     membership = network.parse_zones(state, ctx, vsys)
-    parse_security(state, ctx, vsys)
-    parse_nat(state, ctx, vsys)
+    parse_security(state, ctx, vsys, pushed)
+    parse_nat(state, ctx, vsys, pushed)
     imported_node = walker.path(vsys, "import", "network")
     imported = walker.members(imported_node, "interface") if imported_node is not None else None
     if imported is not None:
@@ -227,21 +249,31 @@ def assign_network(
         )
     for index, membership in enumerate(memberships):
         for name, zone_id in membership.items():
-            _ensure_interface(draft.contexts[index], name, zone_id)
+            _ensure_interface(state, draft.contexts[index], name, zone_id)
     for route, interface in model.routes:
         ctx = draft.contexts[owner.get(interface or "", 0)]
         if interface:
-            _ensure_interface(ctx, interface, None)
+            _ensure_interface(state, ctx, interface, None)
             interface_id = make_id("interface", ctx.context_id, interface)
             ctx.routes.append(route.model_copy(update={"interface_id": interface_id}))
         else:
             ctx.routes.append(route)
 
 
-def _ensure_interface(ctx: ContextBuilder, name: str, zone_id: str | None) -> None:
+def _ensure_interface(
+    state: ParseState, ctx: ContextBuilder, name: str, zone_id: str | None
+) -> None:
     """Ajoute une interface implicite si ``name`` n'existe pas encore dans le contexte."""
     if all(interface.name != name for interface in ctx.interfaces):
-        ctx.interfaces.append(network.implicit_interface(name, ctx.context_id, zone_id))
+        interface = network.implicit_interface(name, ctx.context_id, zone_id)
+        ctx.interfaces.append(interface)
+        state.issue(
+            Severity.INFO,
+            "interface.unresolved",
+            f"{ctx.name} : interface « {name} » citée par une zone ou une route, sans définition "
+            "dans ce vsys.",
+            interface.id,
+        )
 
 
 def assign_admin(
@@ -280,7 +312,7 @@ def _target(drafts: list[DeviceDraft], steps: tuple[tuple[str, str | None], ...]
 def attach_unparsed(
     state: ParseState, target: Callable[[tuple[PathStep, ...]], ContextBuilder]
 ) -> None:
-    """Crée un bloc conservé pour chaque élément non compris, avec un résumé au rapport.
+    """Range ce qui n'a pas été interprété : section connue, ou bloc non reconnu signalé.
 
     Args:
         state: état d'analyse (son parcours fournit les éléments non compris).
@@ -288,8 +320,11 @@ def attach_unparsed(
     """
     seen: Counter[str] = Counter()
     kinds: Counter[str] = Counter()
-    for parent, child in state.walker.leftovers():
+    sections = SectionCollector(state)
+    for parent, child in list(state.walker.leftovers()):
         steps = path_steps(state.origin(parent))
+        if sections.add(child, target(steps)):
+            continue
         text = fragment(child)
         path: list[JsonValue] = [[tag, name] for tag, name in steps]
         key = json.dumps(path) + "\x1f" + hashlib.sha256(text.encode()).hexdigest()
@@ -300,7 +335,7 @@ def attach_unparsed(
                 id=make_id("unparsed", ctx.context_id, f"{key}\x1f{seen[key]}"),
                 name=str(child.tag),
                 text=text,
-                reason=f"élément « {child.tag!s} » non pris en charge par le parseur PAN-OS",
+                reason=f"élément « {child.tag!s} » non reconnu par le parseur PAN-OS",
                 source_ref=state.source(child),
                 vendor_extensions=_block_extensions(path, child),
             )
@@ -310,7 +345,94 @@ def attach_unparsed(
         state.issue(
             Severity.INFO,
             "unparsed",
-            f"{count} bloc(s) « {kind} » conservé(s) tel(s) quel(s), non analysé(s).",
+            f"{count} bloc(s) « {kind} » non reconnu(s), conservé(s) tel(s) quel(s).",
+        )
+    sections.finish()
+
+
+@dataclass
+class SectionCollector:
+    """Regroupe par section les parties connues de la configuration, sans les interpréter.
+
+    Attributes:
+        state: état d'analyse.
+    """
+
+    state: ParseState
+    _drafts: dict[tuple[str, Path], SectionDraft] = field(default_factory=dict)
+
+    def add(self, element: Element, ctx: ContextBuilder) -> bool:
+        """Range ``element`` dans sa section ; faux s'il n'en a pas ou n'est pas restituable."""
+        # Le chemin dans l'arbre analysé situe la section ; celui du fichier la désigne.
+        found = section_of(path_steps(element))
+        if found is None:
+            return False
+        section, length = found
+        node = element
+        relative: list[PathStep] = []
+        while len(path_steps(node)) > length:
+            relative.insert(0, (str(node.tag), node.get("name")))
+            parent = node.getparent()
+            if parent is None:  # pragma: no cover - longueur bornée par le chemin
+                return False
+            node = parent
+        path = path_steps(self.state.origin(node))
+        origin = self.state.provenance(node)
+        settings = capture(self.state, element, tuple(relative), origin)
+        if settings is None:
+            return False
+        key = (ctx.context_id, path)
+        if key not in self._drafts:
+            source = self.state.source(node)
+            self._drafts[key] = SectionDraft(ctx, section, path, origin, source)
+        self._drafts[key].settings.extend(settings)
+        return True
+
+    def finish(self) -> None:
+        """Ajoute les sections aux contextes et en donne le décompte au rapport."""
+        counts: Counter[str] = Counter()
+        for draft in self._drafts.values():
+            counts[draft.section] += len(draft.settings)
+            draft.ctx.sections.append(draft.build())
+        for section, count in sorted(counts.items()):
+            self.state.issue(
+                Severity.INFO,
+                "section.raw",
+                f"Section « {section} » : {count} valeur(s) conservée(s) et affichables, sans "
+                "interprétation.",
+            )
+
+
+@dataclass
+class SectionDraft:
+    """Section en cours de lecture.
+
+    Attributes:
+        ctx: contexte porteur.
+        section: nature.
+        path: chemin dans le fichier importé.
+        origin: provenance.
+        source: emplacement dans le fichier importé.
+        settings: valeurs lues.
+    """
+
+    ctx: ContextBuilder
+    section: str
+    path: Path
+    origin: Origin
+    source: SourceRef
+    settings: list[Setting] = field(default_factory=list)
+
+    def build(self) -> ConfigSection:
+        """Section du modèle neutre."""
+        return ConfigSection(
+            id=make_id("section", self.ctx.context_id, json.dumps(self.path)),
+            name=self.section,
+            section=self.section,
+            source_ref=self.source,
+            origin=self.origin,
+            config_path=self.path,
+            settings=tuple(self.settings),
         )
 
 

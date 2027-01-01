@@ -10,7 +10,7 @@ from typing import Final
 from fwaudit.model.policy import Action
 
 PARSER_NAME: Final = "paloalto.panos"
-PARSER_VERSION: Final = "1.0.0"
+PARSER_VERSION: Final = "2.0.0"
 
 # --- Clés d'extension ---------------------------------------------------------------------------
 EXT_SCOPE: Final = "paloalto.scope"  # "shared" pour un objet défini dans <shared>
@@ -42,11 +42,16 @@ EXT_NAT_SOURCE: Final = "paloalto.source_translation"  # forme de traduction sou
 EXT_BIDIRECTIONAL: Final = "paloalto.bi_directional"
 EXT_RECURRENCE_XML: Final = "paloalto.schedule_xml"
 EXT_ROLE_PROFILE: Final = "paloalto.role_profile"
+EXT_OVERRIDDEN: Final = "paloalto.overridden"  # règle par défaut redéfinie
 EXT_SERVICES_ONLY: Final = "paloalto.services_only"  # accès d'admin réduit aux services
+
+# --- Archive tech-support ---------------------------------------------------------------
+TECHSUPPORT_PARSER_NAME: Final = "paloalto.techsupport"
+TECHSUPPORT_PARSER_VERSION: Final = "1.0.0"
 
 # --- Panorama --------------------------------------------------------------------------
 PANORAMA_PARSER_NAME: Final = "paloalto.panorama"
-PANORAMA_PARSER_VERSION: Final = "1.0.0"
+PANORAMA_PARSER_VERSION: Final = "2.0.0"
 EXT_PANORAMA: Final = "paloalto.panorama"  # objet ou règle poussé par Panorama
 EXT_DEVICE_GROUP: Final = "paloalto.device_group"  # device group d'origine
 EXT_RULEBASE_STAGE: Final = "paloalto.rulebase_stage"  # "pre" ou "post"
@@ -56,6 +61,20 @@ EXT_TEMPLATE_STACK: Final = "paloalto.template_stack"  # pile (ou template) appl
 ROLE_PANORAMA: Final = "panorama"
 ROLE_MANAGED: Final = "managed-firewall"
 DEVICE_GROUP: Final = "device-group"
+
+#: Espaces de noms des objets conservés avec leur contenu.
+SPACE_APPLICATION: Final = "application"
+SPACE_EXTERNAL: Final = "external"
+SPACE_LOG: Final = "log"
+SPACE_PROFILE: Final = "profile"
+SPACE_URL: Final = "url"
+PROFILE_GROUP: Final = "group"
+#: Listes externes livrées avec PAN-OS (préfixe de leur nom).
+PREDEFINED_LIST_PREFIX: Final = "panw-"
+#: Profils de sécurité livrés avec PAN-OS, absents de la configuration.
+PREDEFINED_PROFILES: Final = frozenset(
+    {"default", "strict", "basic file blocking", "strict file blocking"}
+)
 
 SHARED: Final = "shared"
 ANY: Final = "any"

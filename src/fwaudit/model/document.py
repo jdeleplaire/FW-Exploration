@@ -22,12 +22,14 @@ from fwaudit.model.base import NirElement, NirModel
 from fwaudit.model.index import ContextIndex
 from fwaudit.model.policy import Context, Device, ImportMeta
 
-NIR_VERSION: Final = "1.0.0"
+NIR_VERSION: Final = "1.1.0"
 """Version courante du schéma NIR (semver : MAJEUR rupture, MINEUR ajout rétrocompatible)."""
 
 Migration = Callable[[dict[str, Any]], dict[str, Any]]
-MIGRATIONS: dict[str, tuple[str, Migration]] = {}
-"""Migrations pures : version source → (version cible, fonction). Vide en 1.0.0."""
+MIGRATIONS: dict[str, tuple[str, Migration]] = {"1.0.0": ("1.1.0", dict)}
+"""Migrations pures : version source → (version cible, fonction).
+
+1.1.0 n'ajoute que des champs facultatifs : origines, catégories d'URL, système, sections."""
 
 
 class NirDocument(NirModel):
@@ -39,7 +41,7 @@ class NirDocument(NirModel):
         devices: équipements.
     """
 
-    nir_version: Literal["1.0.0"] = NIR_VERSION
+    nir_version: Literal["1.1.0"] = NIR_VERSION
     meta: ImportMeta
     devices: tuple[Device, ...] = ()
 

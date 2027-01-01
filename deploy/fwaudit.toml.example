@@ -11,6 +11,9 @@ session_absolute_hours = 8
 # Bornes des imports.
 max_config_mb = 64
 max_xml_elements = 3000000
+max_archive_mb = 2048
+max_archive_files = 50000
+max_archive_ratio = 200
 parse_timeout_seconds = 300
 # Packs de règles d'audit (un sous-répertoire par pack).
 rules_dir = "/opt/fwaudit/rules"

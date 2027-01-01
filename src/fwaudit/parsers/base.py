@@ -8,7 +8,7 @@ sans réseau.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
 
@@ -16,6 +16,7 @@ from fwaudit.core.xml import MAX_ELEMENTS
 from fwaudit.model.base import Vendor
 from fwaudit.model.document import NirDocument
 from fwaudit.model.report import ConversionReport
+from fwaudit.parsers.archive import ArchiveLimits
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,7 @@ class ParseRequest:
         imported_at: date d'import, avec fuseau.
         fingerprint_key: clé d'empreinte des secrets (dérivée de la clé maîtresse).
         max_elements: nombre maximal d'éléments XML acceptés.
+        archive_limits: bornes de lecture d'une archive.
     """
 
     data: bytes
@@ -35,6 +37,7 @@ class ParseRequest:
     imported_at: datetime
     fingerprint_key: bytes
     max_elements: int = MAX_ELEMENTS
+    archive_limits: ArchiveLimits = field(default_factory=ArchiveLimits)
 
 
 @dataclass(frozen=True)

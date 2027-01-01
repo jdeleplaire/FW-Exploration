@@ -3,6 +3,16 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnement sémantique.
 
 ## [Non publié]
+### Refonte, phase 2 : parseurs et modèle neutre (2027-01-01)
+- Import des archives tech-support (`.tgz`) : lecture en flux, bornée ; modèle, version et compteurs de règles.
+- Origine de chaque règle, objet et valeur ; objets surchargés ; politique poussée par Panorama lue dans une
+  configuration fusionnée ; règles par défaut affichées, redéfinitions comprises.
+- Nouveaux éléments : catégories et listes d'URL, listes externes, groupes et filtres d'applications, contenu des
+  profils de sécurité, profils de log, HA, IKE, IPsec, profils cryptographiques, routage dynamique.
+- Élément connu mais non interprété : conservé valeur par valeur ; élément inconnu : signalé.
+- Masquage étendu : valeurs chiffrées PAN-OS, clés PEM et mots de passe dans les URL, quelle que soit la balise.
+- Index SQLite du modèle (migration 0002) ; modèle neutre 1.1.0. Configurations à réimporter.
+
 ### Refonte, phase 1 : socle (2027-01-01)
 - Périmètre réduit à Palo Alto PAN-OS et Panorama ; autres constructeurs, conversion et ADR retirés.
 - **Rupture** : SQLite remplace PostgreSQL, sans reprise des données ; configurations à réimporter.

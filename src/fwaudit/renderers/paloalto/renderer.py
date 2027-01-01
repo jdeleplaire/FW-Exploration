@@ -16,9 +16,9 @@ from fwaudit.core import xml
 from fwaudit.core.errors import ValidationError
 from fwaudit.core.xml import Element
 from fwaudit.model import secrets
-from fwaudit.model.base import Vendor
-from fwaudit.model.document import NirDocument
-from fwaudit.model.policy import AdminAccess, Context, Device
+from fwaudit.model.base import ConfiguredElement, Vendor
+from fwaudit.model.document import NirDocument, iter_elements
+from fwaudit.model.policy import AdminAccess, Context, Device, Rulebase, Stage
 from fwaudit.model.report import ConversionReport, Severity
 from fwaudit.renderers.base import RenderResult
 from fwaudit.renderers.paloalto import admin, network, objects, policy
@@ -29,6 +29,7 @@ from fwaudit.vendors.paloalto import (
     EXT_HOSTNAME,
     EXT_IMPLICIT,
     EXT_IMPORT,
+    EXT_OVERRIDDEN,
     EXT_PATH,
     EXT_POSITION,
     PANORAMA_PARSER_NAME,
@@ -60,6 +61,12 @@ class PanosRenderer:
                 "permet pas de reconstituer les templates"
             )
             raise ValidationError(msg)
+        if any(element.origin and element.origin.pushed for element in iter_elements(document)):
+            msg = (
+                "export natif d'une configuration fusionnée non disponible : les éléments poussés "
+                "par Panorama deviendraient des éléments locaux"
+            )
+            raise ValidationError(msg)
         state = RenderState()
         root = _root(document.devices[0])
         main_admin = _main_admin(document.devices[0])
@@ -68,6 +75,7 @@ class PanosRenderer:
         _render_shared(root, document, state)
         for device in document.devices:
             _render_device(root, device, state)
+        _render_configured(root, document)
         for device in document.devices:
             _reinsert_unparsed(root, device, state)
         body = xml.to_text(root)
@@ -114,7 +122,8 @@ def _render_device(root: Element, device: Device, state: RenderState) -> None:
     for ctx in device.contexts:
         names = Names(ctx)
         for route in ctx.routes:
-            network.render_route(node, route, names)
+            if not route.vendor_extensions.get(EXT_IMPLICIT):  # routeur logique : par section
+                network.render_route(node, route, names)
     main_admin = _main_admin(device)
     hostname = device.name if device.vendor_extensions.get(EXT_HOSTNAME, True) else None
     if main_admin is not None or hostname is not None:
@@ -132,7 +141,7 @@ def _empty_admin() -> AdminAccess:
 def _only_shared(ctx: Context) -> bool:
     """Vrai si le contexte implicite ne porte que des objets partagés et aucune règle."""
     local = [e for e in objects._objects(ctx) if objects.renderable(e) and not objects.is_shared(e)]
-    return not local and not any(rb.rules for rb in ctx.rulebases)
+    return not local and not any(rb.rules for rb in ctx.rulebases if rb.stage is not Stage.DEFAULT)
 
 
 def _render_vsys(container: Element, ctx: Context, state: RenderState) -> None:
@@ -150,14 +159,25 @@ def _render_vsys(container: Element, ctx: Context, state: RenderState) -> None:
     objects.render_objects(vsys, ctx, names, state, shared=False)
     profile_types = {p.id: p.profile_type for p in ctx.security_profiles}
     for rulebase in ctx.rulebases:
-        rules = path(vsys, "rulebase", "security", "rules") if rulebase.rules else None
-        for rule in rulebase.rules:
-            policy.render_security_rule(rules, rule, names, profile_types)  # type: ignore[arg-type]
+        _render_rulebase(vsys, rulebase, names, profile_types)
     for nat_rulebase in ctx.nat_rulebases:
         if nat_rulebase.rules:
             rules = path(vsys, "rulebase", "nat", "rules")
             for nat_rule in nat_rulebase.rules:
                 policy.render_nat_rule(rules, nat_rule, names)
+
+
+def _render_rulebase(
+    vsys: Element, rulebase: Rulebase, names: Names, profile_types: dict[str, str]
+) -> None:
+    """Règles de sécurité ; parmi les règles par défaut, seulement celles redéfinies."""
+    for rule in rulebase.rules:
+        if rulebase.stage is not Stage.DEFAULT:
+            rules = path(vsys, "rulebase", "security", "rules")
+            policy.render_security_rule(rules, rule, names, profile_types)
+        elif rule.vendor_extensions.get(EXT_OVERRIDDEN):
+            rules = path(vsys, "rulebase", "default-security-rules", "rules")
+            policy.render_default_rule(rules, rule, names, profile_types)
 
 
 def _reinsert_unparsed(root: Element, device: Device, state: RenderState) -> None:
@@ -175,6 +195,22 @@ def _reinsert_unparsed(root: Element, device: Device, state: RenderState) -> Non
                 )
                 continue
             _insert(parent, xml.parse_bytes(block.text.encode()), block.vendor_extensions)
+
+
+def _render_configured(root: Element, document: NirDocument) -> None:
+    """Réécrit les éléments conservés valeur par valeur (sections, profils, listes d'URL…)."""
+    for element in iter_elements(document):
+        if not isinstance(element, ConfiguredElement) or not element.config_path:
+            continue
+        for setting in element.settings:
+            node = ensure_steps(root, [list(s) for s in (*element.config_path, *setting.path)])
+            if node is None or len(node) or node.text:
+                continue  # objet partagé, déjà écrit pour un autre vsys
+            if setting.is_list:
+                for value in setting.values:
+                    xml.sub_element(node, "member", value)
+            elif setting.values:
+                node.text = setting.values[0]
 
 
 def _insert(parent: Element, node: Element, extensions: dict[str, JsonValue]) -> None:

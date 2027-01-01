@@ -6,8 +6,8 @@ Règles permanentes : `CLAUDE.md`. Menaces : `docs/securite/modele-menaces.md`.
 | Phase | Contenu | État |
 |---|---|---|
 | 0 | État du dépôt, architecture, menaces, dépendances | validée (2027-01-01) |
-| 1 | Socle : nettoyage, conteneur, authentification, rôles, projets, CI de sécurité | **à valider** (2027-01-01) |
-| 2 | Parseurs et modèle neutre | à faire |
+| 1 | Socle : nettoyage, conteneur, authentification, rôles, projets, CI de sécurité | validée (2027-01-01) |
+| 2 | Parseurs et modèle neutre | validée (2027-01-01) |
 | 3 | Onglets Sécurité et Système, recherche, filtres | à faire |
 | 4 | Moteur d'audit, score, suivi des constats | à faire |
 | 5 | Édition et commandes set | à faire |
@@ -78,6 +78,11 @@ Import : fichier ► chiffrement et dépôt ► tâche ► parseur constructeur 
 | D8 | Seuil bloquant : toute CVE haute ou critique, sans exception possible. Moyennes et basses : publiées dans le rapport SSI, non bloquantes | applique la mission ; aujourd'hui tout niveau bloque, mais avec 29 exceptions |
 | D9 | Grype reste le scanner de la CI, `pip-audit` celui des bibliothèques | déjà en place, empreinte vérifiée |
 | D10 | Interface de parseur et modèle neutre conservés, seul Palo Alto enregistré | interface prête, sans code pour d'autres constructeurs |
+| D11 | Chaque élément porte son origine (`Origin` : prédéfini, partagé, device group, template, équipement, vsys) ; une valeur d'origine différente porte la sienne | affichage de l'origine demandé ; une seule notion pour pare-feu et Panorama |
+| D12 | Ce qui est connu mais non typé est gardé valeur par valeur en « section » (point d'information) ; le reste est un bloc « non reconnu » (avertissement) | rien n'est ignoré, et l'inconnu se distingue du simplement non interprété |
+| D13 | Un critère de règle non interprété est listé dans la règle (`unmodeled`) ; sa couverture devient indéterminée | pas de faux « masquée » |
+| D14 | L'index SQLite (migration 0002) dérive du document JSON, seule source de vérité | reconstructible ; filtres, recherche et pagination côté serveur |
+| D15 | Archive lue en flux par le worker ; l'interface n'en vérifie que la signature | aucune décompression côté web |
 
 ## 3. Dépendances proposées
 Versions résolues le 2027-01-01 avec empreintes, roues précompilées uniquement (Python 3.15, musl).
@@ -138,7 +143,26 @@ Choix faits en phase 1 :
 - Lecteur : consultation et rapports ; l'export de la configuration est réservé à l'auditeur.
 - Score des cartes : « non calculé » jusqu'à la phase 4.
 
+Choix faits en phase 2 :
+- Ordre d'évaluation : pré-règles partagées puis device groups, règles locales, post-règles dans l'ordre inverse,
+  règles par défaut. Ces dernières sont affichées mais exclues des contrôles actuels (à revoir en phase 4).
+- Tech-support : configuration fusionnée (`.merged-running-config.xml`) si elle est présente, sinon
+  `running-config.xml` ; compteurs lus dans `show rule-hit-count`, sinon « usage indéterminé ». Liens jamais suivis.
+- Limites d'archive configurables : `max_archive_mb`, `max_archive_files`, `max_archive_ratio`.
+- Configuration fusionnée ou archive : pas d'export natif, il mélangerait règles locales et poussées.
+- Les imports antérieurs à la phase 2 n'ont ni origines ni index : à réimporter.
+- Mesure : 10 000 règles et 20 000 objets analysés en 3,4 s, 360 Mo de mémoire, requêtes sous 5 ms.
+
 ## 6. Points ouverts
+- À confirmer sur des fichiers réels, la documentation publique ne le précisant pas : emplacement des règles
+  poussées dans la configuration fusionnée, disposition du tableau `show rule-hit-count`, chemin des sorties de
+  commandes dans l'archive, chemin des règles par défaut redéfinies. Lecture tolérante ; tout écart est signalé.
+- Taille des tech-support : l'import est limité à 64 Mo (`max_config_mb`, 1 024 au plus) ; une archive réelle peut
+  être plus grosse. À ajuster selon vos fichiers, avec la mémoire des conteneurs.
+- Option Panorama « les objets des ancêtres l'emportent » non gérée : le niveau le plus proche l'emporte toujours.
+- Applications, catégories d'URL et profils prédéfinis : le catalogue Palo Alto n'étant pas embarqué, un nom absent
+  de la configuration est supposé du catalogue, et signalé comme tel.
+- HA, VPN et routage concernent l'équipement entier ; ils sont rattachés au premier vsys.
 - Base SQLite : sans secret, mais adresses et règles en clair, car la recherche côté serveur l'exige. Seuls
   les fichiers sources sont chiffrés. Recommandation : volume sur disque chiffré.
 - Sortie réseau : le worker n'a aucun réseau ; Docker ne sait pas publier un port et couper simplement la sortie
@@ -152,4 +176,3 @@ Choix faits en phase 1 :
   rappel de vérification qui accepte toutes les erreurs de certificat, ce que l'application n'utilise pas.
   La roue `cryptography` 51.0.1 embarque aussi OpenSSL (4.1.1, 1er décembre 2026), invisible pour Grype :
   à suivre à la main à chaque avis OpenSSL.
-- Échantillon synthétique de tech-support : structure à confirmer par l'utilisateur, sans fichier réel.

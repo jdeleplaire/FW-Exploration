@@ -1,0 +1,231 @@
+<?xml version="1.0"?>
+<!-- Pare-feu SYNTHÉTIQUE : objets conservés avec leur contenu, règles par défaut redéfinies, haute
+     disponibilité, VPN, routage dynamique, routeur logique. -->
+<config version="11.1.0">
+  <shared>
+    <external-list>
+      <entry name="edl-ip">
+        <type><ip><url>https://lecteur:motdepasse-synthetique@listes.example.com/ip.txt</url></ip></type>
+      </entry>
+      <entry name="edl-url">
+        <type><url><url>https://listes.example.com/url.txt</url></url></type>
+      </entry>
+    </external-list>
+    <profiles>
+      <custom-url-category>
+        <entry name="urls-bloquees">
+          <list><member>interdit.example.com/</member><member>*.example.net/</member></list>
+          <type>URL List</type>
+          <description>Liste commune</description>
+        </entry>
+      </custom-url-category>
+      <virus>
+        <entry name="av-strict">
+          <decoder>
+            <entry name="http"><action>reset-both</action></entry>
+            <entry name="smtp"><action>alert</action></entry>
+          </decoder>
+        </entry>
+      </virus>
+    </profiles>
+    <log-settings>
+      <profiles>
+        <entry name="vers-siem">
+          <match-list>
+            <entry name="trafic"><log-type>traffic</log-type></entry>
+          </match-list>
+        </entry>
+      </profiles>
+    </log-settings>
+  </shared>
+  <devices>
+    <entry name="localhost.localdomain">
+      <deviceconfig>
+        <system><hostname>fw-systeme</hostname><timezone>Europe/Paris</timezone></system>
+        <high-availability>
+          <enabled>yes</enabled>
+          <group>
+            <group-id>1</group-id>
+            <mode><active-passive><passive-link-state>auto</passive-link-state></active-passive></mode>
+            <peer-ip>192.0.2.252</peer-ip>
+          </group>
+          <interface><ha1><encryption><enabled>no</enabled></encryption></ha1></interface>
+        </high-availability>
+      </deviceconfig>
+      <network>
+        <interface>
+          <ethernet>
+            <entry name="ethernet1/1"><layer3><ip><entry name="192.0.2.1/24"/></ip><mtu>1500</mtu></layer3></entry>
+          </ethernet>
+          <tunnel><units><entry name="tunnel.1"/></units></tunnel>
+        </interface>
+        <ike>
+          <crypto-profiles>
+            <ike-crypto-profiles>
+              <entry name="ike-faible">
+                <encryption><member>3des</member></encryption>
+                <hash><member>md5</member></hash>
+                <dh-group><member>group2</member></dh-group>
+                <lifetime><hours>8</hours></lifetime>
+              </entry>
+            </ike-crypto-profiles>
+            <ipsec-crypto-profiles>
+              <entry name="ipsec-fort">
+                <esp>
+                  <encryption><member>aes-256-gcm</member></encryption>
+                  <authentication><member>none</member></authentication>
+                </esp>
+                <dh-group>group20</dh-group>
+                <lifetime><seconds>3600</seconds></lifetime>
+              </entry>
+              <entry name="ipsec-ah">
+                <ah><authentication><member>sha256</member></authentication></ah>
+              </entry>
+            </ipsec-crypto-profiles>
+          </crypto-profiles>
+          <gateway>
+            <entry name="gw-site">
+              <authentication><pre-shared-key><key>psk-synthetique</key></pre-shared-key></authentication>
+              <protocol>
+                <version>ikev2</version>
+                <ikev1><ike-crypto-profile>default</ike-crypto-profile></ikev1>
+                <ikev2><ike-crypto-profile>ike-faible</ike-crypto-profile></ikev2>
+              </protocol>
+              <peer-address><ip>203.0.113.9</ip></peer-address>
+              <local-address><interface>ethernet1/1</interface></local-address>
+            </entry>
+            <entry name="gw-dynamique">
+              <peer-address><dynamic/></peer-address>
+              <disabled>yes</disabled>
+            </entry>
+          </gateway>
+        </ike>
+        <tunnel>
+          <ipsec>
+            <entry name="vpn-site">
+              <auto-key>
+                <ike-gateway><entry name="gw-site"/><entry name="gw-absente"/></ike-gateway>
+                <ipsec-crypto-profile>ipsec-absent</ipsec-crypto-profile>
+              </auto-key>
+              <tunnel-interface>tunnel.1</tunnel-interface>
+            </entry>
+          </ipsec>
+        </tunnel>
+        <virtual-router>
+          <entry name="vr-principal">
+            <protocol>
+              <bgp><enable>yes</enable><router-id>192.0.2.1</router-id></bgp>
+              <ospf><enable>no</enable></ospf>
+            </protocol>
+            <routing-table><ip><static-route>
+              <entry name="defaut">
+                <destination>0.0.0.0/0</destination>
+                <nexthop><ip-address>192.0.2.254</ip-address></nexthop>
+                <interface>ethernet1/1</interface>
+              </entry>
+            </static-route></ip></routing-table>
+          </entry>
+        </virtual-router>
+        <logical-router>
+          <entry name="lr-lab">
+            <vrf><entry name="default">
+              <ospf><enable>yes</enable></ospf>
+              <routing-table><ip><static-route>
+                <entry name="lab">
+                  <destination>198.51.100.0/24</destination>
+                  <nexthop><ip-address>192.0.2.253</ip-address></nexthop>
+                </entry>
+              </static-route></ip></routing-table>
+            </entry></vrf>
+          </entry>
+        </logical-router>
+      </network>
+      <vsys>
+        <entry name="vsys1">
+          <zone>
+            <entry name="interne"><network><layer3><member>ethernet1/1</member></layer3></network></entry>
+          </zone>
+          <application>
+            <entry name="appli-maison"><category>business-systems</category><risk>3</risk></entry>
+          </application>
+          <application-filter>
+            <entry name="risque-eleve"><risk><member>5</member></risk></entry>
+          </application-filter>
+          <application-group>
+            <entry name="applis-metier"><members><member>appli-maison</member><member>ssl</member></members></entry>
+          </application-group>
+          <profiles>
+            <custom-url-category>
+              <entry name="urls-bloquees">
+                <list><member>local.example.org/</member></list>
+                <type>URL List</type>
+              </entry>
+              <entry name="combinee"><list><member>gambling</member></list><type>Category Match</type></entry>
+              <entry name="type-inconnu"><list><member>x.example.com/</member></list><type>Autre</type></entry>
+            </custom-url-category>
+            <url-filtering>
+              <entry name="filtrage-web"><block><member>urls-bloquees</member></block></entry>
+            </url-filtering>
+            <spyware>
+              <entry name="illisible"><rules repere="x"/></entry>
+            </spyware>
+          </profiles>
+          <profile-group>
+            <entry name="profils-sortie">
+              <virus><member>av-strict</member></virus>
+              <url-filtering><member>filtrage-web</member></url-filtering>
+              <spyware><member>strict</member></spyware>
+            </entry>
+          </profile-group>
+          <rulebase>
+            <security>
+              <rules>
+                <entry name="sortie-web">
+                  <from><member>interne</member></from>
+                  <to><member>any</member></to>
+                  <source><member>edl-ip</member><member>FR</member><member>panw-known-ip-list</member></source>
+                  <destination><member>any</member></destination>
+                  <source-hip><member>poste-conforme</member></source-hip>
+                  <destination-hip><member>any</member></destination-hip>
+                  <application><member>applis-metier</member><member>dns</member></application>
+                  <service><member>any</member></service>
+                  <category><member>urls-bloquees</member><member>edl-url</member><member>gambling</member></category>
+                  <action>allow</action>
+                  <log-setting>vers-siem</log-setting>
+                  <profile-setting><group><member>profils-sortie</member></group></profile-setting>
+                  <critere-futur>oui</critere-futur>
+                </entry>
+                <entry name="profil-absent">
+                  <from><member>interne</member></from>
+                  <to><member>any</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>any</member></destination>
+                  <application><member>any</member></application>
+                  <service><member>any</member></service>
+                  <action>deny</action>
+                  <log-setting>profil-log-absent</log-setting>
+                  <profile-setting><profiles>
+                    <virus><member>default</member></virus>
+                    <spyware><member>inconnu</member></spyware>
+                  </profiles></profile-setting>
+                </entry>
+              </rules>
+            </security>
+            <default-security-rules>
+              <rules>
+                <entry name="interzone-default">
+                  <action>drop</action>
+                  <log-end>yes</log-end>
+                  <log-setting>vers-siem</log-setting>
+                </entry>
+              </rules>
+            </default-security-rules>
+            <decryption>
+              <rules><entry name="dechiffrer"><action>decrypt</action></entry></rules>
+            </decryption>
+          </rulebase>
+        </entry>
+      </vsys>
+    </entry>
+  </devices>
+</config>

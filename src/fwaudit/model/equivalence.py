@@ -18,7 +18,7 @@ from typing import Any
 from fwaudit.model.document import NirDocument, iter_elements
 from fwaudit.model.objects import AddressObject, ServiceObject
 
-ORDERED_KEYS = frozenset({"rules"})
+ORDERED_KEYS = frozenset({"rules", "path", "config_path"})
 CANONICALIZED_FIELDS = (
     "kind",
     "value",

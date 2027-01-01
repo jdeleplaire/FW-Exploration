@@ -1,0 +1,82 @@
+<?xml version="1.0"?>
+<!-- Configuration fusionnée SYNTHÉTIQUE d'un pare-feu géré : règles locales, politique poussée par
+     Panorama, valeurs de template, suivi de modification. Forme à confirmer sur un fichier réel. -->
+<config version="11.1.0">
+  <panorama>
+    <address>
+      <entry name="srv" loc="site-a"><ip-netmask>192.0.2.10</ip-netmask></entry>
+      <entry name="commun" loc="shared"><ip-netmask>192.0.2.11</ip-netmask></entry>
+    </address>
+    <pre-rulebase><security><rules>
+      <entry name="pre-commune" loc="shared">
+        <from><member>any</member></from><to><member>any</member></to>
+        <source><member>commun</member></source><destination><member>any</member></destination>
+        <application><member>any</member></application><service><member>any</member></service>
+        <action>deny</action>
+      </entry>
+    </rules></security></pre-rulebase>
+    <post-rulebase>
+      <security><rules>
+        <entry name="post-commune" loc="shared">
+          <from><member>any</member></from><to><member>any</member></to>
+          <source><member>any</member></source><destination><member>any</member></destination>
+          <application><member>any</member></application><service><member>any</member></service>
+          <action>deny</action>
+        </entry>
+      </rules></security>
+      <default-security-rules><rules>
+        <entry name="intrazone-default" loc="site-a"><action>deny</action><log-end>yes</log-end></entry>
+      </rules></default-security-rules>
+    </post-rulebase>
+    <vsys>
+      <entry name="vsys1">
+        <pre-rulebase><security><rules>
+          <entry name="pre-vsys" loc="site-a">
+            <from><member>any</member></from><to><member>any</member></to>
+            <source><member>any</member></source><destination><member>srv</member></destination>
+            <application><member>any</member></application><service><member>any</member></service>
+            <action>allow</action>
+          </entry>
+        </rules></security></pre-rulebase>
+        <post-rulebase><security><rules>
+          <entry name="post-vsys">
+            <from><member>any</member></from><to><member>any</member></to>
+            <source><member>any</member></source><destination><member>srv</member></destination>
+            <application><member>any</member></application><service><member>any</member></service>
+            <action>allow</action>
+          </entry>
+        </rules></security></post-rulebase>
+      </entry>
+    </vsys>
+  </panorama>
+  <devices>
+    <entry name="localhost.localdomain">
+      <deviceconfig><system>
+        <hostname>fw-gere</hostname>
+        <login-banner ptpl="tpl-base" src="tpl">Acces reserve</login-banner>
+        <timezone ptpl="tpl-base" src="tpl">UTC</timezone>
+        <domain>example.com</domain>
+      </system></deviceconfig>
+      <network><interface><ethernet>
+        <entry name="ethernet1/1" ptpl="tpl-reseau" src="tpl">
+          <layer3><ip><entry name="192.0.2.1/24"/></ip></layer3>
+        </entry>
+      </ethernet></interface></network>
+      <vsys>
+        <entry name="vsys1">
+          <address>
+            <entry name="srv" dirtyId="4" admin="operateur" time="2026/12/01 10:00:00"><ip-netmask>192.0.2.99</ip-netmask></entry>
+          </address>
+          <rulebase><security><rules>
+            <entry name="locale">
+              <from><member>any</member></from><to><member>any</member></to>
+              <source><member>any</member></source><destination><member>srv</member></destination>
+              <application><member>any</member></application><service><member>any</member></service>
+              <action>allow</action>
+            </entry>
+          </rules></security></rulebase>
+        </entry>
+      </vsys>
+    </entry>
+  </devices>
+</config>

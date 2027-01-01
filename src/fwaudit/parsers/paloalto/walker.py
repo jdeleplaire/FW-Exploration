@@ -157,6 +157,16 @@ class Walker:
             seen.add(name)
             yield self.visit(entry)
 
+    def unread(self, parent: Element, ignored: frozenset[str] = frozenset()) -> list[Element]:
+        """Enfants de ``parent`` que rien n'a lus, hors balises ``ignored``."""
+        return [
+            child
+            for child in parent
+            if child not in self._visited
+            and child not in self._consumed
+            and str(child.tag) not in ignored
+        ]
+
     def leftovers(self) -> Iterator[tuple[Element, Element]]:
         """Couples (parent, enfant) non compris, en ordre de document."""
         stack: list[Element] = [self.root]

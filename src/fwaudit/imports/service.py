@@ -28,16 +28,17 @@ from fwaudit.db import audit_log, jobs
 from fwaudit.db.models import ConfigImportRow, Project
 from fwaudit.model import from_json
 from fwaudit.model.document import NirDocument
+from fwaudit.model.policy import Stage
 from fwaudit.model.report import ConversionReport, Severity
 from fwaudit.parsers.registry import detect_parser
 from fwaudit.renderers.base import RenderResult
 from fwaudit.renderers.registry import get_renderer
-from fwaudit.vendors.paloalto import PANORAMA_PARSER_NAME
+from fwaudit.vendors.paloalto import PANORAMA_PARSER_NAME, TECHSUPPORT_PARSER_NAME
 
 IMPORT_JOB = "config.import"
 #: Parseurs dont le NIR ne permet pas de régénérer le fichier natif (console centrale : la
 #: politique est recomposée par pare-feu).
-NO_NATIVE_EXPORT = frozenset({PANORAMA_PARSER_NAME})
+NO_NATIVE_EXPORT = frozenset({PANORAMA_PARSER_NAME, TECHSUPPORT_PARSER_NAME})
 FILENAME_MAX = 255
 DEFAULT_FILENAME = "configuration"
 
@@ -69,7 +70,9 @@ def document_stats(document: NirDocument, report: ConversionReport) -> dict[str,
     return {
         "devices": len(document.devices),
         "contexts": len(contexts),
-        "security_rules": sum(len(rb.rules) for c in contexts for rb in c.rulebases),
+        "security_rules": sum(
+            len(rb.rules) for c in contexts for rb in c.rulebases if rb.stage is not Stage.DEFAULT
+        ),
         "nat_rules": sum(len(rb.rules) for c in contexts for rb in c.nat_rulebases),
         "addresses": sum(len(c.addresses) + len(c.address_groups) for c in contexts),
         "services": sum(len(c.services) + len(c.service_groups) for c in contexts),

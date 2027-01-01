@@ -27,6 +27,7 @@ from fwaudit.parsers.paloalto.parser import (
     attach_unparsed,
     report_rejected,
 )
+from fwaudit.parsers.paloalto.system import parse_system
 from fwaudit.parsers.paloalto.walker import Walker
 from fwaudit.parsers.panorama.layout import Layout, TemplateBinding, binding, chain
 from fwaudit.parsers.panorama.policy import EffectivePolicy, Layer, RuleTracker, layers
@@ -85,8 +86,15 @@ def _template_view(state: ParseState, layout: Layout, serial: str) -> TemplateVi
             f"Pare-feu « {serial} » : variable « {name} » sans valeur, conservée telle quelle.",
         )
     tstate = ParseState(
-        Walker(overlay.root), state.filename, state.fingerprint_key, state.issues, overlay.origins
+        Walker(overlay.root),
+        state.filename,
+        state.fingerprint_key,
+        state.issues,
+        overlay.origins,
+        state.declared,
+        managed=True,
     )
+    tstate.walker.child(overlay.root, "shared")  # objets de template : lus par sections
     device = next(iter(tstate.walker.entries(overlay.root, "devices")), None)
     return TemplateView(bound, tstate, overlay.root, device)
 
@@ -182,6 +190,7 @@ class FirewallBuilder:
             assign_network(tstate, draft, model, memberships, imports)
             profiles = network.read_management_profiles(view.device)
             assign_admin(tstate, view.root, view.device, draft, profiles)
+            parse_system(tstate, draft.contexts[0], view.device)
             if (draft.hostname or "").startswith(VARIABLE_PREFIX):
                 draft.hostname = (
                     None  # variable sans valeur : le numéro de série nomme l'équipement

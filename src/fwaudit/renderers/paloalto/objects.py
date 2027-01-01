@@ -21,6 +21,7 @@ from fwaudit.model.policy import Context
 from fwaudit.model.report import Severity
 from fwaudit.renderers.paloalto.tree import Names, RenderState, child, entry, members, text
 from fwaudit.vendors.paloalto import (
+    EXT_IMPLICIT,
     EXT_LITERAL,
     EXT_PREDEFINED,
     EXT_RECURRENCE_XML,
@@ -32,7 +33,7 @@ from fwaudit.vendors.paloalto import (
 )
 
 PROTOCOL_TAGS = {number: tag for tag, number in SERVICE_PROTOCOLS.items()}
-_NOT_RENDERED = (EXT_LITERAL, EXT_PREDEFINED, EXT_UNRESOLVED)
+_NOT_RENDERED = (EXT_IMPLICIT, EXT_LITERAL, EXT_PREDEFINED, EXT_UNRESOLVED)
 
 
 def is_shared(element: NirElement) -> bool:

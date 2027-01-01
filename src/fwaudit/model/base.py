@@ -51,6 +51,33 @@ class SourceRef(NirModel):
     fragment_sha256: Sha256 | None = None
 
 
+class OriginLevel(StrEnum):
+    """Niveau de configuration qui définit un élément ou une valeur."""
+
+    DEVICE = "device"
+    VSYS = "vsys"
+    SHARED = "shared"
+    DEVICE_GROUP = "device_group"
+    TEMPLATE = "template"
+    TEMPLATE_STACK = "template_stack"
+    PANORAMA = "panorama"
+    PREDEFINED = "predefined"
+
+
+class Origin(NirModel):
+    """Provenance d'un élément ou d'une valeur.
+
+    Attributes:
+        level: niveau de configuration.
+        name: nom du vsys, du device group, du template ou de la pile, le cas échéant.
+        pushed: élément poussé par Panorama.
+    """
+
+    level: OriginLevel
+    name: str | None = None
+    pushed: bool = False
+
+
 class NirElement(NirModel):
     """Élément identifiable du NIR.
 
@@ -61,6 +88,9 @@ class NirElement(NirModel):
         vendor_extensions: attributs non modélisés, clés préfixées par le constructeur.
         comment: commentaire d'origine.
         tags: étiquettes d'origine.
+        origin: niveau qui définit l'élément.
+        overridden_by: niveau dont un élément de même nom remplace celui-ci.
+        value_origins: origine des champs définis à un autre niveau que l'élément.
     """
 
     id: ElementId
@@ -69,6 +99,9 @@ class NirElement(NirModel):
     vendor_extensions: dict[VendorKey, JsonValue] = Field(default_factory=dict)
     comment: str | None = None
     tags: tuple[str, ...] = ()
+    origin: Origin | None = None
+    overridden_by: Origin | None = None
+    value_origins: dict[str, Origin] = Field(default_factory=dict)
 
 
 def make_id(kind: str, scope: str, name: str) -> str:
@@ -92,3 +125,35 @@ def make_id(kind: str, scope: str, name: str) -> str:
         raise ValueError(f"type d'élément invalide : {kind!r}")
     digest = hashlib.sha256("\x1f".join((kind, scope, name)).encode()).hexdigest()
     return f"{kind}-{digest[:ID_HEX_LENGTH]}"
+
+
+Path = tuple[tuple[str, str | None], ...]
+"""Chemin structuré : suite de (balise, nom de l'entrée ou ``None``)."""
+
+
+class Setting(NirModel):
+    """Valeur de configuration conservée avec son chemin, sans interprétation.
+
+    Attributes:
+        path: chemin relatif à l'élément porteur.
+        values: valeur unique, ou membres d'une liste (vide : élément présent sans valeur).
+        is_list: la valeur est une liste de membres.
+        origin: niveau qui définit la valeur, s'il diffère de celui de l'élément porteur.
+    """
+
+    path: Path
+    values: tuple[str, ...] = ()
+    is_list: bool = False
+    origin: Origin | None = None
+
+
+class ConfiguredElement(NirElement):
+    """Élément dont toutes les valeurs de configuration sont conservées.
+
+    Attributes:
+        config_path: chemin de l'élément dans le fichier importé.
+        settings: valeurs, dans l'ordre du document.
+    """
+
+    config_path: Path = ()
+    settings: tuple[Setting, ...] = ()

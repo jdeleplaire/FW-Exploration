@@ -4,7 +4,8 @@ Sémantique retenue :
 
 * une base de règles de sécurité globale par vsys, premier correspondant ; l'action implicite de
   fin de base (``interzone-default``) est un refus, le trafic intra-zone étant autorisé par
-  défaut (``intrazone-default``), ce que signale le rapport ;
+  défaut (``intrazone-default``). Ces deux règles figurent dans une base d'étape ``default``,
+  évaluée en dernier, avec l'origine de leur éventuelle redéfinition ;
 * les adresses des règles de sécurité sont exprimées **avant NAT** ;
 * le NAT est évalué **avant** la politique de sécurité.
 """
@@ -16,19 +17,23 @@ from collections.abc import Callable
 from pydantic import JsonValue
 
 from fwaudit.core.xml import Element
-from fwaudit.model.base import make_id
+from fwaudit.model.base import Origin, OriginLevel, make_id
 from fwaudit.model.objects import AnyRef, RefList
 from fwaudit.model.policy import (
+    Action,
     LogSetting,
     NatEvaluation,
     NatRule,
     NatRulebase,
     NatType,
     Rulebase,
+    RuleType,
     SecurityRule,
+    Stage,
 )
 from fwaudit.model.report import Severity
 from fwaudit.parsers.paloalto.builder import ContextBuilder, ParseState
+from fwaudit.parsers.paloalto.capture import unique
 from fwaudit.parsers.paloalto.objects import common_fields
 from fwaudit.parsers.paloalto.walker import Walker
 from fwaudit.vendors.paloalto import (
@@ -39,6 +44,8 @@ from fwaudit.vendors.paloalto import (
     EXT_BIDIRECTIONAL,
     EXT_LOG_END_DEFAULT,
     EXT_NAT_SOURCE,
+    EXT_OVERRIDDEN,
+    EXT_PREDEFINED,
     EXT_SERVICE,
 )
 
@@ -50,17 +57,22 @@ EXT_NO_TRANSLATION = "paloalto.no_translation"
 REQUIRED_SECURITY = ("from", "to", "source", "destination", "application", "service")
 REQUIRED_NAT = ("from", "to", "source", "destination")
 #: Critères facultatifs (absents : « any ») qui, présents, doivent être lisibles.
-OPTIONAL_SECURITY = ("source-user",)
+OPTIONAL_SECURITY = ("source-user", "category", "source-hip", "destination-hip")
 #: Valeurs texte facultatives (absentes : « any ») qui, présentes, doivent être lisibles.
 OPTIONAL_NAT_TEXT = ("service",)
 
-#: Critères de règle non modélisés dans le NIR mais qui restreignent la correspondance.
-PARTIAL_CRITERIA = {
-    "category": ANY,
-    "source-hip": ANY,
-    "destination-hip": ANY,
-    "rule-type": "universal",
-}
+#: Éléments d'une règle sans effet sur le trafic qu'elle couvre : conservés sans signalement.
+NEUTRAL_RULE_TAGS = frozenset(
+    {"target", "group-tag", "option", "qos", "icmp-unreachable", "audit-comment"}
+)
+#: Critères d'une règle NAT, lus par :func:`parse_nat_rule`.
+NAT_TAGS = frozenset(REQUIRED_NAT)
+#: Règles par défaut de PAN-OS : nom, portée, action.
+DEFAULT_RULES = (
+    ("intrazone-default", RuleType.INTRAZONE, Action.ALLOW),
+    ("interzone-default", RuleType.INTERZONE, Action.DENY),
+)
+DEFAULT_ORDER = 100
 
 
 def refs(values: list[str] | None, resolve: Callable[[str], str]) -> RefList:
@@ -124,23 +136,43 @@ def _schedule(state: ParseState, ctx: ContextBuilder, entry: Element) -> str | N
     return found
 
 
-def _report_partial(state: ParseState, entry: Element, rule_id: str) -> None:
-    """Signale les critères de correspondance conservés mais non modélisés."""
-    for tag, neutral in PARTIAL_CRITERIA.items():
-        node = entry.find(tag)
-        if node is None:
-            continue
-        values = [(m.text or "").strip() for m in node.findall("member")] or [
-            (node.text or "").strip()
-        ]
-        if values != [neutral]:
-            state.issue(
-                Severity.WARNING,
-                f"rule.{tag}",
-                f"Critère « {tag} » ({', '.join(values)}) conservé tel quel mais non modélisé : "
-                "l'analyse de la règle est approximative.",
-                rule_id,
-            )
+def _rule_type(state: ParseState, entry: Element) -> RuleType:
+    """Portée de la règle ; une valeur inconnue reste un élément non interprété."""
+    node = Walker.single(entry, "rule-type")
+    raw = (node.text or "").strip() if node is not None and not node.attrib else ""
+    if raw not in RuleType:
+        return RuleType.UNIVERSAL
+    state.walker.text(entry, "rule-type")
+    return RuleType(raw)
+
+
+def _hip(state: ParseState, entry: Element, tag: str) -> tuple[str, ...]:
+    """Profils d'état du poste ; « any » et l'absence valent « tous »."""
+    values = state.walker.members(entry, tag) or []
+    return () if values == [ANY] else tuple(values)
+
+
+def _log_profile(state: ParseState, ctx: ContextBuilder, entry: Element) -> str | None:
+    """Profil de transfert des logs de la règle."""
+    name = state.walker.text(entry, "log-setting")
+    return ctx.log_profile_ref(name) if name else None
+
+
+def unmodeled(state: ParseState, entry: Element, rule_id: str) -> tuple[str, ...]:
+    """Éléments de la règle que rien n'a lus, et signalement.
+
+    Ils peuvent restreindre le trafic couvert : toute conclusion sur ce trafic est douteuse.
+    """
+    found = sorted({str(c.tag) for c in state.walker.unread(entry)} - NEUTRAL_RULE_TAGS)
+    if found:
+        state.issue(
+            Severity.WARNING,
+            "rule.unmodeled",
+            f"Règle « {entry.get('name')} » : {', '.join(found)} conservé(s) tel(s) quel(s), non "
+            "interprété(s) ; le trafic couvert est indéterminé.",
+            rule_id,
+        )
+    return tuple(found)
 
 
 def _readable_text(entry: Element, tag: str) -> bool:
@@ -219,7 +251,6 @@ def parse_security_rule(
             "pas modélisés ; la règle est analysée comme « any » port.",
             rule_id,
         )
-    _report_partial(state, entry, rule_id)
     return SecurityRule(
         id=rule_id,
         enabled=not walker.flag(entry, "disabled"),
@@ -236,20 +267,66 @@ def parse_security_rule(
         schedule_id=schedule_id,
         profile_ids=_profiles(state, ctx, entry),
         log=log,
+        rule_type=_rule_type(state, entry),
+        application_default=extensions.get(EXT_SERVICE) == APPLICATION_DEFAULT,
+        url_categories=refs(walker.members(entry, "category"), ctx.url_ref),
+        source_hip=_hip(state, entry, "source-hip"),
+        destination_hip=_hip(state, entry, "destination-hip"),
+        log_profile_id=_log_profile(state, ctx, entry),
+        unmodeled=unmodeled(state, entry, rule_id),  # en dernier : ce que rien n'a lu
         **fields,
     )
 
 
-def parse_security(state: ParseState, ctx: ContextBuilder, vsys: Element) -> None:
-    """Base de règles de sécurité du vsys."""
+def _staged[R: (SecurityRule, NatRule)](
+    state: ParseState,
+    ctx: ContextBuilder,
+    sections: list[tuple[Element, str, Stage]],
+    section: str,
+    parse: Callable[[ParseState, ContextBuilder, Element, str], R | None],
+) -> list[R]:
+    """Règles de plusieurs bases dans l'ordre d'évaluation, avec leur étape."""
     walker = state.walker
+    kind = "rulebase" if section == "security" else "nat_rulebase"
+    rulebase_id = make_id(kind, ctx.context_id, section)
+    rules: list[R] = []
+    for index, (container, tag, stage) in enumerate(sections):
+        base = walker.path(container, tag, section)
+        seed = rulebase_id if stage is Stage.MAIN else f"{rulebase_id}/{index}/{stage.value}"
+        for entry in walker.entries(base, "rules", attributes=True):
+            rule = parse(state, ctx, entry, seed)
+            if rule is not None:
+                rules.append(rule.model_copy(update={"stage": stage}))
+    return rules
+
+
+def evaluation_order(vsys: Element, pushed: list[Element]) -> list[tuple[Element, str, Stage]]:
+    """Bases de règles d'un pare-feu : pré-règles poussées, règles locales, post-règles poussées.
+
+    ``pushed`` va du niveau commun au niveau propre au vsys ; les post-règles suivent l'ordre
+    inverse.
+    """
+    return [
+        *((layer, "pre-rulebase", Stage.PRE) for layer in pushed),
+        (vsys, "rulebase", Stage.MAIN),
+        *((layer, "post-rulebase", Stage.POST) for layer in reversed(pushed)),
+    ]
+
+
+def parse_security(
+    state: ParseState, ctx: ContextBuilder, vsys: Element, pushed: list[Element]
+) -> None:
+    """Politique de sécurité du vsys : règles poussées, locales, et règles par défaut."""
+    sections = evaluation_order(vsys, pushed)
+    add_security_rulebase(ctx, _staged(state, ctx, sections, "security", parse_security_rule))
+    parse_default_rules(
+        state, ctx, [(vsys, "rulebase"), *((layer, "post-rulebase") for layer in reversed(pushed))]
+    )
+
+
+def add_security_rulebase(ctx: ContextBuilder, rules: list[SecurityRule]) -> str:
+    """Ajoute au contexte la base de sécurité effective et retourne son identifiant."""
     rulebase_id = make_id("rulebase", ctx.context_id, "security")
-    security = walker.path(vsys, "rulebase", "security")
-    rules = []
-    for entry in walker.entries(security, "rules", attributes=True):
-        rule = parse_security_rule(state, ctx, entry, rulebase_id)
-        if rule is not None:
-            rules.append(rule)
     ctx.rulebases.append(
         Rulebase(
             id=rulebase_id,
@@ -258,12 +335,98 @@ def parse_security(state: ParseState, ctx: ContextBuilder, vsys: Element) -> Non
             vendor_extensions={EXT_INTRAZONE_KEY: EXT_INTRAZONE},
         )
     )
+    return rulebase_id
+
+
+def parse_default_rules(
+    state: ParseState, ctx: ContextBuilder, containers: list[tuple[Element, str]]
+) -> None:
+    """Règles par défaut du contexte, redéfinies par le premier conteneur qui les cite.
+
+    Args:
+        state: état d'analyse.
+        ctx: contexte en construction.
+        containers: conteneurs et balise de leur base de règles, du plus au moins prioritaire.
+    """
+    overrides: dict[str, Element] = {}
+    for container, tag in containers:
+        rules = container.find(f"{tag}/default-security-rules/rules")
+        for entry in rules.findall("entry") if rules is not None else ():
+            overrides.setdefault(entry.get("name", ""), entry)
+    rulebase_id = make_id("rulebase", ctx.context_id, "default")
+    ctx.rulebases.append(
+        Rulebase(
+            id=rulebase_id,
+            name="default",
+            stage=Stage.DEFAULT,
+            order=DEFAULT_ORDER,
+            rules=tuple(
+                _default_rule(state, ctx, rulebase_id, default, overrides.get(default[0]))
+                for default in DEFAULT_RULES
+            ),
+        )
+    )
     state.issue(
         Severity.INFO,
         "rulebase.intrazone-default",
-        f"vsys « {ctx.name} » : le trafic intra-zone est autorisé par défaut "
-        "(règle implicite « intrazone-default »), le trafic inter-zones refusé.",
+        f"vsys « {ctx.name} » : sans règle applicable, le trafic suit les règles par défaut "
+        "« intrazone-default » puis « interzone-default ».",
         rulebase_id,
+    )
+
+
+def _default_rule(
+    state: ParseState,
+    ctx: ContextBuilder,
+    rulebase_id: str,
+    default: tuple[str, RuleType, Action],
+    entry: Element | None,
+) -> SecurityRule:
+    """Règle par défaut : celle de PAN-OS, ou sa redéfinition.
+
+    Une redéfinition illisible reste un bloc conservé ; la règle est alors marquée non interprétée.
+    """
+    name, rule_type, action = default
+    rule = SecurityRule(
+        id=make_id("rule", rulebase_id, name),
+        name=name,
+        rule_type=rule_type,
+        stage=Stage.DEFAULT,
+        action=action,
+        origin=Origin(level=OriginLevel.PREDEFINED),
+        vendor_extensions={EXT_PREDEFINED: True},
+    )
+    if entry is None:
+        return rule
+    raw_action = (entry.findtext("action") or action.value).strip()
+    readable = raw_action in ACTIONS and len(entry.findall("action")) <= 1
+    if not readable or not unique(entry) or set(entry.attrib) - {"name", "uuid"}:
+        state.issue(
+            Severity.BLOCKING,
+            "rule.default",
+            f"Règle par défaut « {name} » : redéfinition illisible, effet inconnu.",
+            rule.id,
+        )
+        return rule.model_copy(update={"unmodeled": ("default-security-rules",)})
+    walker = state.walker
+    for node in reversed([entry, *entry.iterancestors()]):
+        walker.visit(node)
+    walker.text(entry, "action")
+    extensions: dict[str, JsonValue] = {EXT_OVERRIDDEN: True, EXT_ACTION: raw_action}
+    fields = common_fields(state, entry, extensions)
+    return SecurityRule(
+        id=rule.id,
+        rule_type=rule_type,
+        stage=Stage.DEFAULT,
+        action=ACTIONS[raw_action],
+        log=LogSetting(
+            at_start=bool(walker.flag(entry, "log-start")),
+            at_end=bool(walker.flag(entry, "log-end")),  # non journalisées par défaut
+        ),
+        profile_ids=_profiles(state, ctx, entry),
+        log_profile_id=_log_profile(state, ctx, entry),
+        unmodeled=unmodeled(state, entry, rule.id),
+        **fields,
     )
 
 
@@ -339,10 +502,14 @@ def parse_nat_rule(
     service = walker.text(entry, "service")
     fields = common_fields(state, entry, extensions)
     rule_id = make_id("nat_rule", rulebase_id, fields["name"])
+    disabled = bool(walker.flag(entry, "disabled"))
     _report_nat_leftovers(state, entry, rule_id, source)
     return NatRule(
         id=rule_id,
-        enabled=not walker.flag(entry, "disabled"),
+        enabled=not disabled,
+        unmodeled=tuple(
+            sorted({str(c.tag) for c in walker.unread(entry, NAT_TAGS)} - NEUTRAL_RULE_TAGS)
+        ),
         nat_type=nat_type,
         source_zones=refs(walker.members(entry, "from"), ctx.zone_ref),
         destination_zones=refs(walker.members(entry, "to"), ctx.zone_ref),
@@ -377,16 +544,19 @@ def _report_nat_leftovers(
             )
 
 
-def parse_nat(state: ParseState, ctx: ContextBuilder, vsys: Element) -> None:
-    """Base de règles NAT du vsys (évaluée avant la politique de sécurité)."""
-    walker = state.walker
-    rulebase_id = make_id("nat_rulebase", ctx.context_id, "nat")
-    nat = walker.path(vsys, "rulebase", "nat")
-    parsed = (
-        parse_nat_rule(state, ctx, e, rulebase_id)
-        for e in walker.entries(nat, "rules", attributes=True)
-    )
-    rules = tuple(rule for rule in parsed if rule is not None)
+def parse_nat(state: ParseState, ctx: ContextBuilder, vsys: Element, pushed: list[Element]) -> None:
+    """Politique NAT du vsys (évaluée avant la politique de sécurité)."""
+    rules = _staged(state, ctx, evaluation_order(vsys, pushed), "nat", parse_nat_rule)
+    add_nat_rulebase(ctx, rules)
+
+
+def add_nat_rulebase(ctx: ContextBuilder, rules: list[NatRule]) -> None:
+    """Ajoute au contexte la base NAT effective."""
     ctx.nat_rulebases.append(
-        NatRulebase(id=rulebase_id, name="nat", evaluation=NatEvaluation.BEFORE_POLICY, rules=rules)
+        NatRulebase(
+            id=make_id("nat_rulebase", ctx.context_id, "nat"),
+            name="nat",
+            evaluation=NatEvaluation.BEFORE_POLICY,
+            rules=tuple(rules),
+        )
     )

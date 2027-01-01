@@ -19,16 +19,27 @@ from fwaudit.model.objects import (
     AddressGroup,
     AddressObject,
     Application,
+    ExternalList,
     Interface,
+    LogProfile,
     RefList,
     Schedule,
     SecretRef,
     SecurityProfileRef,
     ServiceGroup,
     ServiceObject,
+    UrlCategory,
     UserGroup,
     Zone,
     check_ref_list,
+)
+from fwaudit.model.system import (
+    ConfigSection,
+    CryptoProfile,
+    HighAvailability,
+    IkeGateway,
+    RoutingProtocol,
+    VpnTunnel,
 )
 
 
@@ -59,6 +70,35 @@ class LogSetting(NirModel):
     at_end: bool = False
 
 
+class RuleType(StrEnum):
+    """Portée d'une règle selon que les zones source et destination sont les mêmes."""
+
+    UNIVERSAL = "universal"
+    INTRAZONE = "intrazone"
+    INTERZONE = "interzone"
+
+
+class Stage(StrEnum):
+    """Étape d'évaluation : pré-règles, règles locales, post-règles, règles par défaut."""
+
+    PRE = "pre"
+    MAIN = "main"
+    POST = "post"
+    DEFAULT = "default"
+
+
+class RuleHits(NirModel):
+    """Compteur d'utilisation d'une règle, lu dans une archive de support.
+
+    Attributes:
+        count: nombre de correspondances.
+        last_hit: dernière correspondance, telle qu'affichée par l'équipement.
+    """
+
+    count: int = Field(ge=0)
+    last_hit: str | None = None
+
+
 class SecurityRule(NirElement):
     """Règle de sécurité (filtrage).
 
@@ -80,6 +120,17 @@ class SecurityRule(NirElement):
         profile_ids: profils de sécurité appliqués.
         log: journalisation.
         address_space: adresses exprimées avant ou après NAT.
+        rule_type: trafic intra-zone, inter-zones ou les deux.
+        stage: étape d'évaluation.
+        application_default: services limités aux ports par défaut des applications, non
+            modélisés ; ``services`` vaut alors « any » et l'analyse doit en tenir compte.
+        url_categories: catégories d'URL.
+        source_hip: profils d'état du poste source (vide : tous).
+        destination_hip: profils d'état du poste destination (vide : tous).
+        log_profile_id: profil de transfert des logs.
+        unmodeled: éléments de la règle conservés mais non interprétés ; s'il y en a, toute
+            conclusion sur le trafic couvert est « indéterminée ».
+        hits: compteur d'utilisation, seulement s'il figure dans l'import.
     """
 
     enabled: bool = True
@@ -97,6 +148,15 @@ class SecurityRule(NirElement):
     profile_ids: tuple[ElementId, ...] = ()
     log: LogSetting = LogSetting()
     address_space: AddressSpace = AddressSpace.PRE_NAT
+    rule_type: RuleType = RuleType.UNIVERSAL
+    stage: Stage = Stage.MAIN
+    application_default: bool = False
+    url_categories: RefList = "any"
+    source_hip: tuple[str, ...] = ()
+    destination_hip: tuple[str, ...] = ()
+    log_profile_id: ElementId | None = None
+    unmodeled: tuple[str, ...] = ()
+    hits: RuleHits | None = None
 
     @model_validator(mode="after")
     def _check_refs(self) -> Self:
@@ -108,6 +168,7 @@ class SecurityRule(NirElement):
             "services",
             "applications",
             "users",
+            "url_categories",
         ):
             check_ref_list(getattr(self, label), label)
         return self
@@ -120,15 +181,6 @@ class MatchScope(StrEnum):
     ZONE_PAIR = "zone_pair"
     INTERFACE_IN = "interface_in"
     INTERFACE_OUT = "interface_out"
-
-
-class Stage(StrEnum):
-    """Étape d'une base de règles dans la chaîne d'évaluation."""
-
-    PRE = "pre"
-    MAIN = "main"
-    POST = "post"
-    DEFAULT = "default"
 
 
 class Rulebase(NirElement):
@@ -174,6 +226,8 @@ class NatRule(NirElement):
     """Règle de traduction d'adresses.
 
     Attributes:
+        stage: étape d'évaluation.
+        unmodeled: éléments conservés mais non interprétés.
         enabled: règle active.
         nat_type: nature de la traduction.
         source_zones: zones source.
@@ -187,6 +241,8 @@ class NatRule(NirElement):
     """
 
     enabled: bool = True
+    stage: Stage = Stage.MAIN
+    unmodeled: tuple[str, ...] = ()
     nat_type: NatType
     source_zones: RefList = "any"
     destination_zones: RefList = "any"
@@ -343,9 +399,18 @@ class Context(NirElement):
     schedules: tuple[Schedule, ...] = ()
     user_groups: tuple[UserGroup, ...] = ()
     security_profiles: tuple[SecurityProfileRef, ...] = ()
+    url_categories: tuple[UrlCategory, ...] = ()
+    external_lists: tuple[ExternalList, ...] = ()
+    log_profiles: tuple[LogProfile, ...] = ()
     rulebases: tuple[Rulebase, ...] = ()
     nat_rulebases: tuple[NatRulebase, ...] = ()
     admin_access: AdminAccess | None = None
+    high_availability: HighAvailability | None = None
+    crypto_profiles: tuple[CryptoProfile, ...] = ()
+    ike_gateways: tuple[IkeGateway, ...] = ()
+    vpn_tunnels: tuple[VpnTunnel, ...] = ()
+    routing_protocols: tuple[RoutingProtocol, ...] = ()
+    sections: tuple[ConfigSection, ...] = ()
     unparsed: tuple[UnparsedBlock, ...] = ()
 
 

@@ -10,7 +10,7 @@ from typing import Literal, Self
 from pydantic import Field, model_validator
 
 from fwaudit.model import addresses, services
-from fwaudit.model.base import ElementId, NirElement, NirModel
+from fwaudit.model.base import ConfiguredElement, ElementId, NirElement, NirModel
 from fwaudit.model.intervals import Interval
 
 AnyRef = Literal["any"]
@@ -204,16 +204,66 @@ class ServiceGroup(NirElement):
     member_ids: tuple[ElementId, ...] = ()
 
 
-class Application(NirElement):
+class ApplicationKind(StrEnum):
+    """Nature d'une application."""
+
+    CATALOG = "catalog"
+    CUSTOM = "custom"
+    GROUP = "group"
+    FILTER = "filter"
+
+
+class Application(ConfiguredElement):
     """Application reconnue par le constructeur (identification applicative).
 
     Attributes:
         vendor_app_id: identifiant de l'application chez le constructeur.
+        kind: ``catalog`` : supposée du catalogue du constructeur, absente de la configuration.
+        member_ids: membres d'un groupe d'applications.
         service_ids: services par défaut **déclarés** par la configuration ; jamais inventés.
     """
 
     vendor_app_id: str
+    kind: ApplicationKind = ApplicationKind.CATALOG
+    member_ids: tuple[ElementId, ...] = ()
     service_ids: tuple[ElementId, ...] = ()
+
+
+class UrlCategoryKind(StrEnum):
+    """Nature d'une catégorie d'URL."""
+
+    CATALOG = "catalog"
+    URL_LIST = "url_list"
+    CATEGORY_MATCH = "category_match"
+    EXTERNAL_LIST = "external_list"
+
+
+class UrlCategory(ConfiguredElement):
+    """Catégorie d'URL : liste définie dans la configuration, ou catégorie du constructeur.
+
+    Attributes:
+        kind: nature ; ``catalog`` : supposée du catalogue du constructeur.
+        entries: URL d'une liste, ou catégories combinées.
+    """
+
+    kind: UrlCategoryKind = UrlCategoryKind.CATALOG
+    entries: tuple[str, ...] = ()
+
+
+class ExternalList(ConfiguredElement):
+    """Liste externe téléchargée par l'équipement (contenu absent de la configuration).
+
+    Attributes:
+        list_type: nature des éléments (``ip``, ``domain``, ``url``…).
+        source: adresse de téléchargement.
+    """
+
+    list_type: str
+    source: str | None = None
+
+
+class LogProfile(ConfiguredElement):
+    """Profil de transfert des logs cité par les règles."""
 
 
 class Schedule(NirElement):
@@ -242,14 +292,18 @@ class UserGroup(NirElement):
     members: tuple[str, ...] = ()
 
 
-class SecurityProfileRef(NirElement):
-    """Référence opaque vers un profil de sécurité (antivirus, IPS, filtrage…).
+class SecurityProfileRef(ConfiguredElement):
+    """Profil de sécurité (antivirus, IPS, filtrage…) ou groupe de profils.
 
     Attributes:
-        profile_type: type de profil chez le constructeur.
+        profile_type: type de profil chez le constructeur ; ``group`` pour un groupe.
+        defined: le contenu figure dans la configuration.
+        member_ids: profils d'un groupe.
     """
 
     profile_type: str
+    defined: bool = False
+    member_ids: tuple[ElementId, ...] = ()
 
 
 class SecretRef(NirModel):

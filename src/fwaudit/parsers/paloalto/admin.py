@@ -97,6 +97,22 @@ def _snmp(state: ParseState, system: Element) -> tuple[tuple[str, ...], tuple[Se
     return tuple(versions), tuple(communities)
 
 
+def _value_paths(device: Element) -> dict[str, str]:
+    """Chemin des valeurs d'administration depuis la racine, pour en donner la provenance."""
+    # Un nom contenant un guillemet simple n'est pas exprimable ici : premier équipement alors.
+    name = device.get("name", "")
+    entry = "devices/entry" if "'" in name else f"devices/entry[@name='{name}']"
+    config = f"{entry}/deviceconfig"
+    return {
+        "local_accounts": "mgt-config/users",
+        "hostname": f"{config}/system/hostname",
+        "banner": f"{config}/system/login-banner",
+        "ntp_servers": f"{config}/system/ntp-servers",
+        "snmp_versions": f"{config}/system/snmp-setting",
+        "session_timeout_minutes": f"{config}/setting/management/idle-timeout",
+    }
+
+
 def parse_admin(
     state: ParseState,
     root: Element,
@@ -136,4 +152,9 @@ def parse_admin(
         local_accounts=accounts,
         session_timeout_minutes=int(timeout) if timeout else None,
     )
-    return admin, hostname
+    origins = {
+        name: origin
+        for name, origin in state.value_origins(root, _value_paths(device), None).items()
+        if (hostname if name == "hostname" else getattr(admin, name))
+    }
+    return admin.model_copy(update={"value_origins": origins}), hostname

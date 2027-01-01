@@ -231,6 +231,77 @@ class ConfigImportRow(Base):
     project: Mapped[Project] = relationship(lazy="joined")
 
 
+class ElementRow(Base):
+    """Élément du modèle neutre, en ligne, pour filtrer, chercher et paginer côté serveur.
+
+    ``data`` porte l'élément complet ; les autres colonnes n'en sont que l'index. ``search`` réunit
+    en minuscules nom, commentaire, étiquettes et valeurs. ``seq`` est l'ordre du document, donc
+    l'ordre d'évaluation pour les règles.
+    """
+
+    __tablename__ = "model_elements"
+    __table_args__ = (
+        UniqueConstraint("import_id", "element_id", name="uq_model_elements_element"),
+        Index("ix_model_elements_kind", "import_id", "kind", "seq"),
+        Index("ix_model_elements_name", "import_id", "name_key"),
+        NO_REUSE,
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    import_id: Mapped[int] = mapped_column(ForeignKey("config_imports.id", ondelete="CASCADE"))
+    seq: Mapped[int]
+    element_id: Mapped[str] = mapped_column(String(64))
+    kind: Mapped[str] = mapped_column(String(32))
+    device: Mapped[str] = mapped_column(Text)
+    context: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    name_key: Mapped[str] = mapped_column(Text)
+    stage: Mapped[str | None] = mapped_column(String(16))
+    origin_level: Mapped[str | None] = mapped_column(String(32))
+    origin_name: Mapped[str | None] = mapped_column(Text)
+    enabled: Mapped[bool | None]
+    action: Mapped[str | None] = mapped_column(String(16))
+    search: Mapped[str] = mapped_column(Text)
+    data: Mapped[dict[str, Any]]
+
+
+class ReferenceRow(Base):
+    """Référence d'un élément à un autre : répond à « où est utilisé cet objet ? »."""
+
+    __tablename__ = "model_references"
+    __table_args__ = (
+        Index("ix_model_references_target", "import_id", "target_id"),
+        Index("ix_model_references_source", "import_id", "source_id"),
+        NO_REUSE,
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    import_id: Mapped[int] = mapped_column(ForeignKey("config_imports.id", ondelete="CASCADE"))
+    source_id: Mapped[str] = mapped_column(String(64))
+    target_id: Mapped[str] = mapped_column(String(64))
+    kind: Mapped[str] = mapped_column(String(32))
+
+
+class AddressRangeRow(Base):
+    """Plage d'adresses couverte par un objet, pour chercher une adresse IP.
+
+    Les bornes sont écrites en 32 chiffres hexadécimaux : l'ordre du texte est celui des adresses.
+    """
+
+    __tablename__ = "model_ranges"
+    __table_args__ = (
+        Index("ix_model_ranges_bounds", "import_id", "family", "first", "last"),
+        NO_REUSE,
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    import_id: Mapped[int] = mapped_column(ForeignKey("config_imports.id", ondelete="CASCADE"))
+    element_id: Mapped[str] = mapped_column(String(64))
+    family: Mapped[int]
+    first: Mapped[str] = mapped_column(String(32))
+    last: Mapped[str] = mapped_column(String(32))
+
+
 class AuditRunRow(Base):
     """Audit d'un import par des packs de règles : résultat complet en JSON (phase 4).
 

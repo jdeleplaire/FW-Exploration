@@ -15,8 +15,10 @@ from fwaudit.db import audit_log
 from fwaudit.db.jobs import JobContext
 from fwaudit.db.models import ConfigImportRow
 from fwaudit.imports.analysis import analyse
+from fwaudit.imports.index import ModelIndex
 from fwaudit.imports.service import IMPORT_JOB, blob_context, document_stats
 from fwaudit.model import to_json
+from fwaudit.parsers.archive import ArchiveLimits
 from fwaudit.parsers.base import ParseRequest, ParseResult
 
 __all__ = ["IMPORT_JOB", "run_import_job"]
@@ -31,6 +33,11 @@ def _analyse(context: JobContext, row: ConfigImportRow) -> ParseResult:
         imported_at=row.created_at,
         fingerprint_key=context.keys.fingerprint_key,
         max_elements=context.settings.max_xml_elements,
+        archive_limits=ArchiveLimits(
+            max_bytes=context.settings.max_archive_mb * 1024 * 1024,
+            max_files=context.settings.max_archive_files,
+            max_ratio=context.settings.max_archive_ratio,
+        ),
     )
     context.release()
     return analyse(row.parser, request, timeout_seconds=context.settings.parse_timeout_seconds)
@@ -38,13 +45,16 @@ def _analyse(context: JobContext, row: ConfigImportRow) -> ParseResult:
 
 def run_import_job(context: JobContext) -> dict[str, Any]:
     """Exécute l'analyse de l'import désigné par la tâche et enregistre le résultat."""
-    row = context.session.get(ConfigImportRow, int(context.params["import_id"]))
+    import_id = int(context.params["import_id"])
+    row = context.session.get(ConfigImportRow, import_id)
     if row is None:  # supprimé avant traitement
         return {"status": "skipped"}
     result: ParseResult | None = None
+    index: ModelIndex | None = None
     error: str | None = None
     try:
         result = _analyse(context, row)
+        index = ModelIndex.of(import_id, result.document)
     except ValidationError as exc:
         error = str(exc)[:2000]
     context.release()
@@ -52,7 +62,7 @@ def run_import_job(context: JobContext) -> dict[str, Any]:
     if row is None:  # supprimé pendant l'analyse
         return {"status": "skipped"}
     details: dict[str, Any]
-    if result is None:
+    if result is None or index is None:
         row.status, row.error = "failed", error
         details = {"error": error}
     else:
@@ -63,6 +73,7 @@ def run_import_job(context: JobContext) -> dict[str, Any]:
         row.parser_version = result.document.meta.parser_version
         row.vendor = result.document.meta.detected_vendor.value
         details = {"issues": row.stats["issues"]}
+        index.store(context.session)
     row.updated_at = context.clock.now()
     audit_log.append_event(
         context.session,

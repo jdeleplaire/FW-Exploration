@@ -24,7 +24,7 @@ F5 hôte → conteneurs.
 | M3 | Accès au projet d'un autre, élévation de rôle | contrôle serveur sur chaque route, projet invisible = introuvable, matrice rôles × routes testée | 1 |
 | M4 | XSS par un nom d'objet importé | échappement Jinja2, CSP sans source en ligne, HTMX sans `eval` ni `hx-on`, réponses HTMX échappées | 1, 3 |
 | M5 | XXE, expansion d'entités, XML géant | DTD refusée, entités non résolues, bornes de taille, profondeur et nombre | 2 |
-| M6 | Archive piégée : traversée, lien, bombe | lecture en mémoire sans extraction, noms et types filtrés, bornes de taille, nombre et taux | 2 |
+| M6 | Archive piégée : traversée, lien, bombe | lecture en mémoire sans extraction, noms et types filtrés, bornes de taille, nombre et taux, en-têtes d'extension bornés ; rien n'est décompressé côté web | 2 |
 | M7 | Fichier hostile qui épuise ou fait tomber l'analyseur | worker séparé, sans réseau, limites du conteneur, délai coopératif, échec sans nouvel essai | 1, 2 |
 | M8 | Faille d'une bibliothèque native (lxml) exploitée par un import | même isolement, lecture seule, aucune capacité, CVE suivies. Le worker a accès à la base et à la clé : voir les risques résiduels | 1, 2 |
 | M9 | Fuite de secret dans l'interface, les logs, un export ou une preuve | remplacement dès la lecture, modèle sans secret, test de fuite sur toutes les sorties avec secrets témoins | 2, 6 |

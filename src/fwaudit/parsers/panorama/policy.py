@@ -2,7 +2,8 @@
 
 Ordre d'évaluation sur le pare-feu : pré-règles de ``shared``, pré-règles des device groups de la
 racine vers la feuille, (règles locales, absentes de l'export), post-règles des device groups de
-la feuille vers la racine, post-règles de ``shared``. Les règles sont rassemblées dans **une**
+la feuille vers la racine, post-règles de ``shared``, puis
+règles par défaut. Les règles sont rassemblées dans **une**
 base, pour que l'audit puisse voir une pré-règle masquer une post-règle.
 """
 
@@ -15,13 +16,14 @@ from typing import Final
 from pydantic import JsonValue
 
 from fwaudit.core.xml import Element
-from fwaudit.model.base import NirElement, make_id
-from fwaudit.model.policy import NatEvaluation, NatRulebase, Rulebase
+from fwaudit.model.base import make_id
+from fwaudit.model.policy import NatRule, SecurityRule, Stage
 from fwaudit.model.report import Severity
 from fwaudit.parsers.paloalto.builder import ContextBuilder, ParseState
 from fwaudit.parsers.paloalto.policy import (
-    EXT_INTRAZONE,
-    EXT_INTRAZONE_KEY,
+    add_nat_rulebase,
+    add_security_rulebase,
+    parse_default_rules,
     parse_nat_rule,
     parse_security_rule,
 )
@@ -162,7 +164,7 @@ class EffectivePolicy:
     serial: str
     tracker: RuleTracker
 
-    def _collect[R: NirElement](
+    def _collect[R: (SecurityRule, NatRule)](
         self,
         kind: str,
         section: str,
@@ -182,31 +184,19 @@ class EffectivePolicy:
                 self.tracker.applied.add(entry)
                 if rule is not None:
                     extensions = {**rule.vendor_extensions, **layer.extensions()}
-                    rules.append(rule.model_copy(update={"vendor_extensions": extensions}))
+                    update = {"vendor_extensions": extensions, "stage": Stage(layer.stage)}
+                    rules.append(rule.model_copy(update=update))
         return rules
 
     def build(self) -> None:
-        """Ajoute au contexte ses bases de sécurité et NAT effectives."""
+        """Ajoute au contexte ses bases de sécurité, par défaut et NAT effectives."""
         ctx = self.ctx
-        rulebase_id = make_id("rulebase", ctx.context_id, "security")
-        security = self._collect("rulebase", "security", parse_security_rule)
-        ctx.rulebases.append(
-            Rulebase(
-                id=rulebase_id,
-                name="security",
-                rules=tuple(security),
-                vendor_extensions={EXT_INTRAZONE_KEY: EXT_INTRAZONE},
-            )
+        rulebase_id = add_security_rulebase(
+            ctx, self._collect("rulebase", "security", parse_security_rule)
         )
-        nat = self._collect("nat_rulebase", "nat", parse_nat_rule)
-        ctx.nat_rulebases.append(
-            NatRulebase(
-                id=make_id("nat_rulebase", ctx.context_id, "nat"),
-                name="nat",
-                evaluation=NatEvaluation.BEFORE_POLICY,
-                rules=tuple(nat),
-            )
-        )
+        post = [(layer.element, f"{POST}-rulebase") for layer in self.chain if layer.stage == POST]
+        parse_default_rules(self.state, ctx, post)
+        add_nat_rulebase(ctx, self._collect("nat_rulebase", "nat", parse_nat_rule))
         self.state.issue(
             Severity.INFO,
             "panorama.local-rules",
