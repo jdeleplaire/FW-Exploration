@@ -32,7 +32,7 @@ from fwaudit.core.errors import ValidationError
 from fwaudit.db.models import AuditRunRow, ConfigImportRow, JobRow
 from fwaudit.editing.service import WorkingCopyService
 from fwaudit.imports.service import ImportService
-from fwaudit.reports.formats import ReportFormat
+from fwaudit.reports.formats import ReportFormat, render_report
 from fwaudit.web.deps import Ctx, Web
 from fwaudit.web.render import CsrfForm, check_csrf, redirect
 from fwaudit.web.routes_imports import download
@@ -259,11 +259,21 @@ def fix_finding(
     return redirect("/imports/" + str(int(copy.id)) + "/changes")
 
 
+def report_response(
+    web: Web, ctx: AuthContext, audit_id: int, report_format: ReportFormat
+) -> Response:
+    """Rapport d'une analyse, mis en forme une fois la transaction terminée."""
+    weighting = weights(web.state.settings)
+    data = _service(web, ctx).report(audit_id, report_format, weighting)
+    web.db.commit()
+    report = render_report(data, report_format)
+    filename = f"audit-{int(audit_id)}.{report.extension}"
+    return download(report.content, filename, report.media_type)
+
+
 @router.get("/audits/{audit_id}/report")
 def audit_report(
     web: Web, ctx: Ctx, audit_id: int, report_format: Annotated[ReportFormat, Query(alias="format")]
 ) -> Response:
-    """Téléchargement du rapport d'une analyse (HTML, PDF, CSV ou JSON)."""
-    report = _service(web, ctx).report(audit_id, report_format)
-    web.db.commit()
-    return download(report.content, report.filename, report.media_type)
+    """Téléchargement d'un rapport : PDF, Word, Excel, CSV, HTML ou JSON."""
+    return report_response(web, ctx, audit_id, report_format)

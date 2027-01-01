@@ -526,10 +526,12 @@ dependencies = [
     { name = "jinja2" },
     { name = "lxml" },
     { name = "pydantic" },
+    { name = "python-docx" },
     { name = "python-multipart" },
     { name = "pyyaml" },
     { name = "sqlalchemy" },
     { name = "uvicorn" },
+    { name = "xlsxwriter" },
 ]
 
 [package.dev-dependencies]
@@ -559,10 +561,12 @@ requires-dist = [
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "lxml", specifier = ">=6.2.1" },
     { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "python-docx", specifier = ">=1.2.0" },
     { name = "python-multipart", specifier = ">=0.0.37" },
     { name = "pyyaml", specifier = ">=6.0.5" },
     { name = "sqlalchemy", specifier = ">=2.1.10" },
     { name = "uvicorn", specifier = ">=0.58.0" },
+    { name = "xlsxwriter", specifier = ">=3.3.8" },
 ]
 
 [package.metadata.requires-dev]
@@ -1325,6 +1329,19 @@ wheels = [
 ]
 
 [[package]]
+name = "python-docx"
+version = "1.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "lxml" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a9/f7/eddfe33871520adab45aaa1a71f0402a2252050c14c7e3009446c8f4701c/python_docx-1.2.0.tar.gz", hash = "sha256:7bc9d7b7d8a69c9c02ca09216118c86552704edc23bac179283f2e38f86220ce", size = 5723256, upload-time = "2025-06-16T20:46:27.921Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d0/00/1e03a4989fa5795da308cd774f05b704ace555a70f9bf9d3be057b680bcf/python_docx-1.2.0-py3-none-any.whl", hash = "sha256:3fd478f3250fbbbfd3b94fe1e985955737c145627498896a8a6bf81f4baf66c7", size = 252987, upload-time = "2025-06-16T20:46:22.506Z" },
+]
+
+[[package]]
 name = "python-multipart"
 version = "0.0.37"
 source = { registry = "https://pypi.org/simple" }
@@ -1767,4 +1784,13 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/1d/7a/eb316761ec35664ea5174709a68bbd3389de60d4a1ebab8808bfc264ed67/webcolors-25.10.0.tar.gz", hash = "sha256:62abae86504f66d0f6364c2a8520de4a0c47b80c03fc3a5f1815fedbef7c19bf", size = 53491, upload-time = "2025-10-31T07:51:03.977Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e2/cc/e097523dd85c9cf5d354f78310927f1656c422bd7b2613b2db3e3f9a0f2c/webcolors-25.10.0-py3-none-any.whl", hash = "sha256:032c727334856fc0b968f63daa252a1ac93d33db2f5267756623c210e57a4f1d", size = 14905, upload-time = "2025-10-31T07:51:01.778Z" },
+]
+
+[[package]]
+name = "xlsxwriter"
+version = "3.3.8"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/07/ae/b824c978b69d55dc28590677064a1e61c120dd977810647da6f4acd95c50/xlsxwriter-3.3.8.tar.gz", hash = "sha256:a34a7924a26d8c302d3a05f6324e18c76ff65f7b47efd7d0af585b786b79c007", size = 245156, upload-time = "2026-12-31T11:56:49.712Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d9/b8/7ae87685d9c3844617878747bff363874b2ab695baebd4ec3cc8c89c8e74/xlsxwriter-3.3.8-py3-none-any.whl", hash = "sha256:a7c8cf88c9037346e01d669fafed2af75b9def42d562b51cefa58eff39921475", size = 196671, upload-time = "2026-12-31T11:56:48.493Z" },
 ]

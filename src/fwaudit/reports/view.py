@@ -1,17 +1,19 @@
-"""Vue d'un résultat d'audit commune à tous les formats : libellés français, regroupements.
+"""Vue d'une analyse commune à tous les rapports : suivi, score et libellés français.
 
-Chaque format (HTML, PDF, CSV) lit cette vue plutôt que le résultat brut : les libellés, l'ordre
-des sections et les avertissements (références à vérifier, couverture, erreurs) sont ainsi
-identiques d'un format à l'autre.
+Chaque format lit cette vue plutôt que le résultat brut : chiffres, ordre des sections et réserves
+sont ainsi identiques d'un format à l'autre.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime
+from collections import Counter
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import date, datetime
 
 from fwaudit.audit.result import AuditResult, Control, Finding, Status
 from fwaudit.audit.rules import Reference, Severity
+from fwaudit.audit.score import ControlState, Score, compute
 
 SEVERITY_LABELS: dict[Severity, str] = {
     Severity.CRITICAL: "Critique",
@@ -30,31 +32,107 @@ STATUS_LABELS: dict[Status, str] = {
 
 
 @dataclass(frozen=True, slots=True)
+class FollowUp:
+    """Suivi d'un constat par l'équipe, à la date du rapport.
+
+    Attributes:
+        label: suivi en vigueur.
+        comment: commentaire.
+        justification: raison de l'exception.
+        until: dernier jour de l'exception.
+        excepted: une exception est en cours de validité.
+        expired: l'exception est échue.
+    """
+
+    label: str
+    comment: str = ""
+    justification: str = ""
+    until: date | None = None
+    excepted: bool = False
+    expired: bool = False
+
+
+TO_DO = FollowUp("À traiter")
+
+
+@dataclass(frozen=True, slots=True)
 class ReportInfo:
     """Informations d'en-tête fournies par l'appelant (hors résultat d'audit).
 
     Attributes:
         title: titre du rapport.
+        project: nom du projet.
         source_name: nom du fichier audité (déjà réduit à un nom simple par l'import).
         generated_at: date de génération du rapport (avec fuseau).
         generated_by: identifiant de la personne qui l'a demandé.
+        reference: numéros de configuration et d'analyse.
+        working_copy: l'analyse porte sur une copie de travail.
+        stale: la copie a été modifiée depuis l'analyse.
     """
 
     title: str
+    project: str
     source_name: str
     generated_at: datetime
     generated_by: str
+    reference: str = ""
+    working_copy: bool = False
+    stale: bool = False
 
 
 @dataclass(frozen=True, slots=True)
-class OutcomeCounts:
-    """Bilan chiffré des contrôles."""
+class ReportData:
+    """Tout ce qu'un rapport utilise, sans lien avec la base.
 
-    total: int
-    applicable: int
-    with_findings: int
-    undetermined: int
-    errors: int
+    Attributes:
+        info: en-tête.
+        result: résultat d'audit.
+        weights: poids des sévérités dans le score.
+        follow_ups: suivi, par contrôle et élément ; absent : à traiter.
+    """
+
+    info: ReportInfo
+    result: AuditResult
+    weights: Mapping[Severity, int]
+    follow_ups: Mapping[tuple[str, str], FollowUp] = field(default_factory=dict)
+
+    def follow_up(self, finding: Finding) -> FollowUp:
+        """Suivi d'un constat."""
+        return self.follow_ups.get((finding.rule_id, finding.element_id), TO_DO)
+
+
+@dataclass(frozen=True, slots=True)
+class ControlView:
+    """Contrôle et ses constats.
+
+    Attributes:
+        control: bilan du contrôle.
+        failed: constats non conformes.
+        doubtful: constats indéterminés.
+        excepted: constats non conformes sous exception valide.
+    """
+
+    control: Control
+    failed: tuple[Finding, ...]
+    doubtful: tuple[Finding, ...]
+    excepted: int
+
+    @property
+    def covered(self) -> bool:
+        """Vrai si tous les constats sont sous exception."""
+        return self.state.is_exception
+
+    @property
+    def state(self) -> ControlState:
+        """Données utiles au score."""
+        c = self.control
+        return ControlState(c.rule_id, c.severity, c.status, c.findings, self.excepted)
+
+    @property
+    def status_label(self) -> str:
+        """Résultat, exception comprise."""
+        label = STATUS_LABELS[self.control.status]
+        return f"{label} (sous exception)" if self.covered else label
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,51 +140,45 @@ class ReportView:
     """Contenu d'un rapport, prêt à être mis en forme.
 
     Attributes:
-        info: en-tête.
-        result: résultat d'audit d'origine.
-        findings: constats non conformes, avec leur contrôle.
-        undetermined: nombre d'éléments pour lesquels un contrôle ne conclut pas.
-        summary: constats par sévérité, avec leur libellé, de la plus grave à la plus faible.
-        counts: bilan des contrôles.
-        to_verify: règles appliquées dont la référence doit être vérifiée (identifiant, titre).
-        errors: règles en erreur.
+        data: données d'origine.
+        controls: contrôles, du plus grave au moins grave.
+        score: score à la date du rapport.
     """
 
-    info: ReportInfo
-    result: AuditResult
-    findings: tuple[tuple[Finding, Control], ...]
-    undetermined: int
-    summary: tuple[tuple[Severity, str, int], ...]
-    counts: OutcomeCounts
-    to_verify: tuple[tuple[str, str], ...]
-    errors: tuple[Control, ...]
+    data: ReportData
+    controls: tuple[ControlView, ...]
+    score: Score
+
+    @property
+    def failed(self) -> tuple[ControlView, ...]:
+        """Contrôles non conformes, exceptions comprises."""
+        return tuple(c for c in self.controls if c.failed)
+
+    @property
+    def doubtful(self) -> tuple[ControlView, ...]:
+        """Contrôles qui ne concluent pas pour au moins un élément."""
+        return tuple(c for c in self.controls if c.doubtful)
 
 
-def build_view(result: AuditResult, info: ReportInfo) -> ReportView:
-    """Construit la vue d'un résultat."""
-    counts = result.summary()
-    controls = result.controls
-    by_id = {c.rule_id: c for c in controls}
-    return ReportView(
-        info=info,
-        result=result,
-        findings=tuple((f, by_id[f.rule_id]) for f in result.of_status(Status.NON_COMPLIANT)),
-        undetermined=len(result.of_status(Status.UNDETERMINED)),
-        summary=tuple((s, SEVERITY_LABELS[s], counts[s.value]) for s in reversed(Severity)),
-        counts=OutcomeCounts(
-            total=len(controls),
-            applicable=sum(c.status is not Status.NOT_APPLICABLE for c in controls),
-            with_findings=sum(c.findings > 0 for c in controls),
-            undetermined=sum(c.status is Status.UNDETERMINED for c in controls),
-            errors=sum(c.error is not None for c in controls),
-        ),
-        to_verify=tuple(
-            (c.rule_id, c.title)
-            for c in controls
-            if c.status is not Status.NOT_APPLICABLE and c.reference_a_verifier
-        ),
-        errors=tuple(c for c in controls if c.error is not None),
+def build_view(data: ReportData) -> ReportView:
+    """Construit la vue d'une analyse."""
+    grouped: dict[tuple[str, Status], list[Finding]] = {}
+    excepted: Counter[str] = Counter()
+    for finding in data.result.findings:
+        grouped.setdefault((finding.rule_id, finding.status), []).append(finding)
+        if finding.status is Status.NON_COMPLIANT and data.follow_up(finding).excepted:
+            excepted[finding.rule_id] += 1
+    ranks = {severity: rank for rank, severity in enumerate(reversed(Severity))}
+    controls = tuple(
+        ControlView(
+            c,
+            tuple(grouped.get((c.rule_id, Status.NON_COMPLIANT), ())),
+            tuple(grouped.get((c.rule_id, Status.UNDETERMINED), ())),
+            excepted[c.rule_id],
+        )
+        for c in sorted(data.result.controls, key=lambda c: (ranks[c.severity], c.rule_id))
     )
+    return ReportView(data, controls, compute((c.state for c in controls), data.weights))
 
 
 def reference_text(reference: Reference) -> str:
@@ -119,11 +191,37 @@ def reference_text(reference: Reference) -> str:
     return ", ".join(parts)
 
 
-def location(finding: Finding) -> str:
-    """Emplacement de l'élément : équipement / contexte / élément."""
-    return f"{finding.device} / {finding.context} / {finding.element_name}"
+def control_reference(control: Control) -> str:
+    """Référence d'un contrôle, avec la réserve éventuelle."""
+    text = reference_text(control.reference)
+    return f"{text} ({TO_VERIFY})" if control.reference_a_verifier else text
+
+
+def follow_up_text(follow_up: FollowUp) -> str:
+    """Suivi sur une ligne."""
+    if follow_up.excepted and follow_up.until:
+        return f"{follow_up.label} jusqu'au {follow_up.until.isoformat()}"
+    return f"{follow_up.label} (exception échue)" if follow_up.expired else follow_up.label
+
+
+def evidence_text(finding: Finding) -> str:
+    """Preuve sur une ligne."""
+    return " ; ".join(f"{e.label} : {e.value}" for e in finding.evidence)
+
+
+def source_text(finding: Finding) -> str:
+    """Emplacement dans le fichier importé."""
+    source = finding.source
+    if source is None:
+        return ""
+    return f"{source.file}, ligne {source.line_start}" if source.line_start else source.file
 
 
 def timestamp(value: datetime) -> str:
     """Date lisible et non ambiguë (ISO 8601, à la minute, avec décalage)."""
     return value.isoformat(timespec="minutes")
+
+
+def clean(text: str) -> str:
+    """Texte sans caractère de contrôle ni invisible, refusés par Word et Excel."""
+    return "".join(c if c.isprintable() or c == "\n" else " " for c in text.replace("\r\n", "\n"))

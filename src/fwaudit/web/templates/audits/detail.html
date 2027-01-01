@@ -27,7 +27,11 @@
   <p><small>{{ _("analysis.score.help") }} {% for sev, weight in weights.items() if weight %}{{ _("audit_severity." ~ sev.value) | lower }} {{ weight }}{% if not loop.last %}, {% endif %}{% endfor %}.</small></p>
 </section>
 {% if can_export %}
-<p>{{ _("analysis.downloads") }} : {% for f in formats %}<a href="/audits/{{ run.id }}/report?format={{ f.value }}">{{ f.value | upper }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+<section class="card" aria-labelledby="titre-rapports">
+  <h2 id="titre-rapports">{{ _("analysis.downloads") }}</h2>
+  <ul>{% for f in formats %}<li><a href="/audits/{{ run.id }}/report?format={{ f.value }}">{{ _("report." ~ f.value) }}</a> — {{ _("report." ~ f.value ~ ".help") }}</li>{% endfor %}</ul>
+  <p><small>{{ _("report.help") }}</small></p>
+</section>
 {% endif %}
 {% set errors = overview.controls | selectattr("error") | list %}
 {% if errors %}

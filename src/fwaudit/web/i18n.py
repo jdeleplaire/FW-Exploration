@@ -188,6 +188,22 @@ CATALOG: dict[str, dict[str, str]] = {
         "analysis.page": "page",
         "analysis.empty": "Aucun constat ne correspond.",
         "analysis.downloads": "Rapports",
+        "report.pdf": "PDF",
+        "report.pdf.help": "synthèse pour la direction, détail technique, méthode et limites",
+        "report.docx": "Word",
+        "report.docx.help": "même contenu, modifiable",
+        "report.xlsx": "Excel",
+        "report.xlsx.help": "plan d'action complet, avec colonnes responsable et échéance",
+        "report.csv": "CSV",
+        "report.csv.help": "plan d'action complet",
+        "report.html": "HTML",
+        "report.html.help": "même contenu que le PDF, dans un seul fichier",
+        "report.json": "JSON",
+        "report.json.help": "résultat brut, sans le suivi",
+        "report.help": (
+            "Suivi du jour compris ; les filtres de la page ne s'appliquent pas. PDF, Word et HTML "
+            "montrent 50 constats au plus par contrôle, et comptent les autres."
+        ),
         "analysis.history": "Analyses de cette configuration",
         "analysis.when": "Demandée le (UTC)",
         "analysis.state": "État",

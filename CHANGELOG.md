@@ -3,6 +3,14 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnement sémantique.
 
 ## [Non publié]
+### Refonte, phase 6 : rapports et exports (2027-01-01)
+- Rapport PDF refait et nouveau rapport Word : synthèse pour la direction, détail technique, méthode et limites ; même
+  contenu en HTML.
+- Nouveau plan d'action Excel : synthèse, constats filtrables avec responsable et échéance à remplir, contrôles.
+- CSV : même plan d'action, colonnes revues (**rupture** pour un script qui lirait l'ancien CSV).
+- Suivi, commentaires, exceptions et score du jour dans les rapports ; copie de travail signalée.
+- Dépendances ajoutées, prévues au plan : `python-docx` 1.2.0 et `xlsxwriter` 3.3.8.
+
 ### Refonte, phase 5 : édition et commandes set (2027-01-01)
 - Copie de travail par configuration, l'original restant intact : modifier, renommer, activer, désactiver, déplacer, créer
   et supprimer une règle ; historique, annulation, différences, nouvelle analyse et comparaison des scores.

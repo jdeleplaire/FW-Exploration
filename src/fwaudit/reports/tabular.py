@@ -1,4 +1,4 @@
-"""Rapports CSV (un constat par ligne) et JSON (résultat complet, revalidable).
+"""Plan d'action CSV (un constat par ligne) et résultat JSON (complet, revalidable).
 
 CSV : séparateur ``;`` et UTF-8 avec BOM, pour une ouverture directe dans un tableur configuré
 en français. Toute cellule qui commence par ``=``, ``+``, ``-``, ``@``, une tabulation ou un
@@ -11,59 +11,30 @@ from __future__ import annotations
 import csv
 import io
 
-from fwaudit.audit.result import AuditResult
-from fwaudit.reports.view import SEVERITY_LABELS, STATUS_LABELS, reference_text
+from fwaudit.reports.plan import COLUMNS, plan_rows
+from fwaudit.reports.view import ReportData
 
-FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
-CSV_COLUMNS = (
-    "statut",
-    "severite",
-    "regle",
-    "titre",
-    "referentiel",
-    "reference",
-    "reference_a_verifier",
-    "equipement",
-    "contexte",
-    "type_element",
-    "element",
-    "constat",
-    "remediation",
-)
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
+#: Variantes pleine chasse, que certains tableurs lisent comme les signes ordinaires.
+WIDE_PREFIXES = ("\uff1d", "\uff0b", "\uff0d", "\uff20")
 
 
 def neutralize(value: str) -> str:
     """Neutralise une cellule qui serait interprétée comme une formule par un tableur."""
-    return "'" + value if value.startswith(FORMULA_PREFIXES) else value
+    start = value.lstrip(" ")
+    risky = value.startswith(FORMULA_PREFIXES) or start.startswith(FORMULA_PREFIXES + WIDE_PREFIXES)
+    return "'" + value if risky else value
 
 
-def csv_report(result: AuditResult) -> bytes:
-    """Constats au format CSV (``;``, UTF-8 avec BOM, fins de ligne CRLF)."""
+def csv_report(data: ReportData) -> bytes:
+    """Plan d'action au format CSV (``;``, UTF-8 avec BOM, fins de ligne CRLF)."""
     buffer = io.StringIO()
     writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n", quoting=csv.QUOTE_MINIMAL)
-    writer.writerow(CSV_COLUMNS)
-    controls = {c.rule_id: c for c in result.controls}
-    for finding in result.findings:
-        control = controls[finding.rule_id]
-        row = (
-            STATUS_LABELS[finding.status],
-            SEVERITY_LABELS[finding.severity],
-            finding.rule_id,
-            control.title,
-            control.referential.value,
-            reference_text(control.reference),
-            "oui" if control.reference_a_verifier else "non",
-            finding.device,
-            finding.context,
-            control.subject.value,
-            finding.element_name,
-            finding.message,
-            control.remediation,
-        )
-        writer.writerow([neutralize(cell) for cell in row])
+    writer.writerow([name for name, _width in COLUMNS])
+    writer.writerows([neutralize(cell) for cell in row] for row in plan_rows(data))
     return buffer.getvalue().encode("utf-8-sig")
 
 
-def json_report(result: AuditResult) -> bytes:
+def json_report(data: ReportData) -> bytes:
     """Résultat complet en JSON indenté (relisible par ``AuditResult.model_validate_json``)."""
-    return result.model_dump_json(indent=2).encode("utf-8")
+    return data.result.model_dump_json(indent=2).encode("utf-8")
