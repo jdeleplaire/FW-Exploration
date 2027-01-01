@@ -8,6 +8,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 - Commandes `fwaudit backup` et `fwaudit restore` (`--check` pour vérifier) : sauvegarde chiffrée, service en marche.
 - Guides : installation et désinstallation, mise à jour et retour arrière, sauvegarde, dossier SSI, publication signée.
 - La CI exécute les guides sans réseau et ne publie le paquet que si le scan est conforme.
+- Essai du paquet en CI : environnement vierge, indépendant du serveur qui l'exécute.
 - Le conteneur web ne peut plus joindre internet. Réglages facultatifs dans `fwaudit.env`.
 
 ### Refonte, phase 6 : rapports et exports (2027-01-01)
