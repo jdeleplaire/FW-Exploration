@@ -15,6 +15,11 @@ on:
 permissions:
   contents: read
 
+env:
+  FWAUDIT_VERSION: "1.0.0"  # même version que pyproject.toml (vérifié par un test)
+  GRYPE_VERSION: "0.124.0"
+  GRYPE_SHA256: eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe
+
 jobs:
   dependencies:
     runs-on: ubuntu-latest
@@ -71,10 +76,6 @@ jobs:
   # Scanner : Grype, version épinglée et empreinte vérifiée ; base de vulnérabilités du jour.
   container-scan:
     runs-on: ubuntu-latest
-    env:
-      FWAUDIT_VERSION: "1.0.0"  # même version que pyproject.toml (vérifié par un test)
-      GRYPE_VERSION: "0.124.0"
-      GRYPE_SHA256: eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -194,3 +195,39 @@ jobs:
             paquet/*.tar
             paquet/*.sha256
           retention-days: 14
+
+  # Le guide « depuis GitHub » sans Docker : construire, scanner et déployer avec Podman seul.
+  podman-seul:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Construire l'image sans privilège
+        run: |
+          podman build --format docker -t "docker.io/library/fwaudit:${FWAUDIT_VERSION}" -f deploy/docker/Dockerfile .
+          podman run --rm --network none "fwaudit:${FWAUDIT_VERSION}" --version
+      - name: Installer Grype (empreinte vérifiée)
+        run: |
+          curl -sSfL -o grype.tar.gz \
+            "https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/grype_${GRYPE_VERSION}_linux_amd64.tar.gz"
+          echo "${GRYPE_SHA256}  grype.tar.gz" | sha256sum --check --strict
+          tar -xzf grype.tar.gz grype
+      # Le seuil bloquant est dans container-scan, sur l'image publiée. Ici : le scan voit-il tout ?
+      - name: Scanner l'archive de Podman
+        run: |
+          mkdir ssi
+          podman save -o image.tar "docker.io/library/fwaudit:${FWAUDIT_VERSION}"
+          ./grype db update
+          ./grype docker-archive:image.tar -o table -o json=ssi/scan-image.json -o cyclonedx-json=ssi/sbom-image.json
+          ./grype sbom:deploy/sbom-embarque.json -o json=ssi/scan-embarque.json
+          cp deploy/sbom-embarque.json ssi/
+          python3 scripts/component_list.py ssi/sbom-image.json ssi/sbom-embarque.json > ssi/composants-image.md
+          python3 scripts/scan_report.py ssi/scan-image.json ssi/scan-embarque.json > ssi/rapport-scan.md
+          for component in libcrypto3 sqlite-libs fastapi lxml; do grep -i "$component" ssi/composants-image.md; done
+      - name: Assembler, puis déployer
+        run: |
+          scripts/build_package.sh "$FWAUDIT_VERSION" ssi paquet | tee assemblage.txt
+          grep "prise dans podman" assemblage.txt
+          sudo sed -i '/^XDG_/d' /etc/environment  # même raison que dans container-scan
+          sudo scripts/test_deployer.sh paquet "$FWAUDIT_VERSION"

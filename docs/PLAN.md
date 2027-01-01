@@ -96,6 +96,7 @@ Import : fichier ► chiffrement et dépôt ► tâche ► parseur constructeur 
 | D26 | Réseau de `web` sans traduction d'adresse | coupe la sortie vers internet sans fermer le port publié |
 | D27 | Podman rootless à côté de Docker, par services Quadlet, sans Compose | aucun démon ni droit root ; `podman-compose` refuse notre fichier, et Podman ignore l'option de D26 : réseau `Internal` à la place |
 | D28 | Script de déploiement Podman en bash, livré dans le paquet signé | relançable, sauvegarde d'abord, signature exigée sauf option d'essai ; pas de retour arrière automatique, qui effacerait des données |
+| D29 | Image constructible avec Podman seul ; Docker devient facultatif | un poste ou serveur sans Docker ne doit pas en installer un pour construire ; la publication par la CI reste faite avec Docker |
 
 ## 3. Dépendances proposées
 Versions résolues le 2027-01-01 avec empreintes, roues précompilées uniquement (Python 3.15, musl).

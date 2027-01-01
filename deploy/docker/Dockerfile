@@ -2,7 +2,7 @@
 # Étape 1 : installation verrouillée par empreintes, puis assemblage d'une racine minimale.
 # Étape 2 : FROM scratch. Ni shell, ni BusyBox, ni pip, ni gestionnaire de paquets, ni compilateur.
 # La base de paquets Alpine est conservée : elle permet aux scanners d'identifier les bibliothèques.
-FROM python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b AS build
+FROM docker.io/library/python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b AS build
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_NO_CACHE=1
 WORKDIR /src
 COPY deploy/docker/uv.txt /tmp/uv.txt

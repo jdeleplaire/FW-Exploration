@@ -5,7 +5,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnem
 ## [Non publié]
 ### Guide complet depuis GitHub (2027-01-01)
 - `docs/guides/depuis-github.md` : obtenir ou construire le paquet, le scanner, le signer, le déployer, puis faire un premier audit.
-- Ce guide indique comment installer les outils du poste connecté (`curl`, Docker, etc.).
+- Docker n'est plus nécessaire : construction, scan, assemblage et déploiement se font avec Podman seul, sans privilège.
+- Ce guide indique comment installer les outils du poste connecté.
 
 ### Podman sans privilège (2027-01-01)
 - Installation possible avec Podman rootless, sans Docker ni démon : services systemd (Quadlet) dans `podman/`, durcis comme

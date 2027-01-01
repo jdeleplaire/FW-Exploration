@@ -14,7 +14,7 @@ Sans Docker ni droits root : [`docs/guides/podman.md`](docs/guides/podman.md).
 
 Construire l'image depuis les sources, sur un poste connecté :
 ```bash
-docker build -t fwaudit:1.0.0 -f deploy/docker/Dockerfile .
+podman build --format docker -t docker.io/library/fwaudit:1.0.0 -f deploy/docker/Dockerfile .
 ```
 
 ## Documentation

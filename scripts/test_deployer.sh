@@ -70,4 +70,8 @@ user podman unshare ls /home/fwaudit/fwaudit/sauvegardes | grep 'fwbackup$'
 echo "=== refus d'une version plus ancienne que celle installée"
 user sed -i "s/:$version\$/:99.0.0/" /home/fwaudit/.config/containers/systemd/fwaudit-web.container
 refuse deploy --cle-publique "$work/editeur.pub"
+loginctl disable-linger fwaudit
+loginctl terminate-user fwaudit || true
+for _ in $(seq 20); do pgrep -u "$first" > /dev/null || break; sleep 1; done
+userdel --remove fwaudit
 echo "Déploiement automatique essayé avec succès."

@@ -49,7 +49,13 @@ def test_guide_uses_the_scanner_of_the_ci() -> None:
     assert digest is not None
     assert f"GRYPE={version[1]}\n" in guide
     assert digest[1] in guide
-    assert f"docker build -t fwaudit:{VERSION} -f deploy/docker/Dockerfile ." in guide
+    for image in (
+        f"docker build -t fwaudit:{VERSION}",
+        "podman build --format docker -t docker.io",
+    ):
+        assert image in guide
+    for command in re.findall(r"^podman build .*$", guide, flags=re.M):
+        assert command.replace(VERSION, "${FWAUDIT_VERSION}") in workflow.replace('"', "")
     assert f"scripts/build_package.sh {VERSION} ssi paquet" in guide
 
 
@@ -106,17 +112,19 @@ def test_scan_report(tmp_path: Path, severity: str) -> None:
     assert "**NON CONFORME : 1 haute(s) ou critique(s)**" in render([good, bad])
 
 
-def test_image_digests(tmp_path: Path) -> None:
+@pytest.mark.parametrize("engine", ["docker", "podman"])
+def test_image_digests(tmp_path: Path, engine: str) -> None:
     path = tmp_path / "image.tar"
-    files = {
-        "index.json": {"manifests": [{"digest": "sha256:aa"}]},
-        "manifest.json": [{"RepoTags": ["fwaudit:1"], "Config": "blobs/sha256/bb"}],
-    }
+    expected = {"image": "fwaudit:1", "configuration": "sha256:bb"}
+    files: dict[str, Any] = {"manifest.json": [{"RepoTags": ["fwaudit:1"], "Config": "bb.json"}]}
+    if engine == "docker":
+        files["manifest.json"][0]["Config"] = "blobs/sha256/bb"
+        files["index.json"] = {"manifests": [{"digest": "sha256:aa"}]}
+        expected["manifeste"] = "sha256:aa"
     with tarfile.open(path, "w") as archive:
         for name, content in files.items():
             data = json.dumps(content).encode()
             member = tarfile.TarInfo(name)
             member.size = len(data)
             archive.addfile(member, io.BytesIO(data))
-    expected = {"image": "fwaudit:1", "manifeste": "sha256:aa", "configuration": "sha256:bb"}
     assert function("image_digests.py", "digests")(path) == expected
