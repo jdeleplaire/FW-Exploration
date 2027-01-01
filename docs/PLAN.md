@@ -246,6 +246,9 @@ Podman (ajouté le 2027-01-01) :
   par le noyau ; sous Podman 4.9.3 sans ces deux points, faute de cgroups v2. Non essayé : SELinux (RHEL).
 - `deploy/podman/deployer.sh` (à valider) : installation et mise à jour en une commande. Essayé par `scripts/test_deployer.sh` :
   refus sans signature, port déjà pris puis relance, certificat remplacé, données et clé conservées, version plus ancienne.
+- `docs/guides/depuis-github.md` (à valider) : du dépôt au premier audit. Commandes exécutées une fois sur un clone neuf et un
+  serveur vierge, sauf la base de Grype, les paquets système et le pare-feu. La CI exécute les mêmes constructions et scans ; un test
+  compare la version et l'empreinte de Grype.
 
 ## 6. Points ouverts
 - Commandes `set` : mots et chemins d'une règle vérifiés dans la hiérarchie officielle de PAN-OS 11.1. **À confirmer sur

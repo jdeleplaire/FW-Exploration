@@ -3,6 +3,9 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnement sémantique.
 
 ## [Non publié]
+### Guide complet depuis GitHub (2027-01-01)
+- `docs/guides/depuis-github.md` : obtenir ou construire le paquet, le scanner, le signer, le déployer, puis faire un premier audit.
+
 ### Podman sans privilège (2027-01-01)
 - Installation possible avec Podman rootless, sans Docker ni démon : services systemd (Quadlet) dans `podman/`, durcis comme
   sous Docker, réseau sans sortie, sauvegarde chaque nuit. Guide `docs/guides/podman.md`, essayé par la CI sous Podman 5.7.
