@@ -14,7 +14,7 @@ Règles permanentes : `CLAUDE.md`. Menaces : `docs/securite/modele-menaces.md`.
 | 6 | Rapports et exports | validée (2027-01-01) |
 | 7 | Paquet hors ligne et guides | validée (2027-01-01) ; livraison bloquée par CVE-2026-120664 et CVE-2026-159452 (§ 6) |
 | 8 | Panorama et tous ses pare-feu : export groupé, arborescence, audit par héritage, scores par niveau | validée (2027-01-02) ; à confirmer sur un export réel (§ 6) |
-| 9 | Traitement des constats sur un seul écran : liste, correction de la règle, suivi, constat suivant | terminée (2027-01-02), à valider |
+| 9 | Traitement des constats sur un seul écran : liste, correction de la règle, suivi, constat suivant | validée (2027-01-02) |
 
 ## 1. État du dépôt avant la refonte
 37 500 lignes de code et 13 400 de tests. Base saine : typage strict, 99 % de couverture, parseurs PAN-OS et
