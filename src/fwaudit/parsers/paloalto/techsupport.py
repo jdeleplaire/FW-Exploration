@@ -1,4 +1,4 @@
-"""Archive tech-support (``.tgz``) d'un pare-feu ou d'un Panorama.
+"""Archive tech-support (``.tgz``) d'un pare-feu ou d'un Panorama, ou export groupé de Panorama.
 
 L'archive est lue en flux et en mémoire. Un seul fichier de configuration est analysé, par le
 parseur PAN-OS ou Panorama : la configuration fusionnée (locale et poussée par Panorama) si elle
@@ -8,6 +8,9 @@ version et, si elles y figurent, les compteurs d'utilisation des règles.
 L'emplacement ``saved-configs`` est documenté par Palo Alto ; la disposition du tableau des
 compteurs ne l'est pas : les colonnes sont repérées par leur titre (à confirmer, voir
 ``docs/PLAN.md``).
+
+Sans sortie de commandes, une archive qui contient la configuration d'un Panorama et celle de ses
+pare-feu est lue par :mod:`fwaudit.parsers.panorama.bundle`.
 """
 
 from __future__ import annotations
@@ -28,7 +31,8 @@ from fwaudit.model.report import ConversionIssue, ConversionReport, Severity
 from fwaudit.parsers.archive import Selection, is_archive, select
 from fwaudit.parsers.base import ParseRequest, ParseResult
 from fwaudit.parsers.paloalto.parser import PanosParser, is_panos_config
-from fwaudit.parsers.panorama.parser import PanoramaParser
+from fwaudit.parsers.panorama.bundle import console_file
+from fwaudit.parsers.panorama.parser import PanoramaParser, parse_bundle
 from fwaudit.vendors.paloalto import (
     PANORAMA_PARSER_NAME,
     TECHSUPPORT_PARSER_NAME,
@@ -160,12 +164,12 @@ def _read_hit(line: str, vsys: str, columns: Columns, facts: CommandFacts) -> No
 
 
 class TechSupportParser:
-    """Parseur des archives tech-support PAN-OS et Panorama."""
+    """Parseur des archives PAN-OS et Panorama : tech-support et export groupé."""
 
     name = TECHSUPPORT_PARSER_NAME
     version = TECHSUPPORT_PARSER_VERSION
     vendor = Vendor.PALOALTO
-    label = "Palo Alto, archive tech-support (.tgz)"
+    label = "Palo Alto, archive (tech-support ou export groupé de Panorama)"
 
     def detect(self, data: bytes) -> bool:
         """Reconnaît une archive ; son contenu n'est lu que par le worker."""
@@ -179,6 +183,9 @@ class TechSupportParser:
         """
         selection = select(request.data, _wanted, request.archive_limits)
         found = _configurations(selection)
+        bundle = _bundle(request, selection, known=bool(found))
+        if bundle is not None:
+            return parse_bundle(request, *bundle)
         if not found:
             msg = f"archive sans configuration PAN-OS ({', '.join(CONFIGURATIONS[1:])})"
             raise ValidationError(msg)
@@ -201,6 +208,23 @@ class TechSupportParser:
             document=document.model_copy(update={"meta": meta}),
             report=ConversionReport(issues=tuple(issues)),
         )
+
+
+def _bundle(
+    request: ParseRequest, selection: Selection, *, known: bool
+) -> tuple[Selection, str] | None:
+    """Contenu d'un export groupé et fichier de Panorama, ou ``None`` si ce n'en est pas un.
+
+    Un tech-support se reconnaît à ses sorties de commandes. ``known`` : une configuration porte
+    un nom connu ; une archive d'un seul Panorama se lit alors comme un tech-support.
+    """
+    if any(PurePosixPath(name).suffix in _TEXT_SUFFIXES for name in selection.files):
+        return None
+    full = select(request.data, lambda _name: True, request.archive_limits, is_panos_config)
+    console = console_file(full.files)
+    if console is None or (known and len(full.files) == 1):
+        return None
+    return full, console
 
 
 def _enrich(

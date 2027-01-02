@@ -11,13 +11,14 @@ import hashlib
 
 from pydantic import JsonValue
 
-from fwaudit.core import xml
 from fwaudit.core.errors import ValidationError
 from fwaudit.core.xml import Element
 from fwaudit.model.base import Vendor, make_id
 from fwaudit.model.document import NIR_VERSION, NirDocument
 from fwaudit.model.policy import Device, ImportMeta
-from fwaudit.model.report import Severity
+from fwaudit.model.report import ConversionReport, Severity
+from fwaudit.model.scope import ConfigScope
+from fwaudit.parsers.archive import Selection
 from fwaudit.parsers.base import ParseRequest, ParseResult
 from fwaudit.parsers.paloalto.admin import parse_admin
 from fwaudit.parsers.paloalto.builder import ContextBuilder, ParseState
@@ -29,17 +30,22 @@ from fwaudit.parsers.paloalto.parser import (
     build_report,
     is_panos_config,
     load_metadata,
+    report_masked,
     report_rejected,
 )
 from fwaudit.parsers.paloalto.secrets import mask_secrets
 from fwaudit.parsers.paloalto.system import parse_system
 from fwaudit.parsers.paloalto.walker import Walker
+from fwaudit.parsers.panorama.bundle import FirewallFiles, selection_issues
 from fwaudit.parsers.panorama.firewall import FirewallBuilder
-from fwaudit.parsers.panorama.layout import Layout, mark_used, memberships, read_layout
+from fwaudit.parsers.panorama.layout import Layout, attached, mark_used, memberships, read_layout
+from fwaudit.parsers.panorama.local import LocalConfig, read_root
 from fwaudit.parsers.panorama.policy import RuleTracker
+from fwaudit.parsers.panorama.scopes import build_scopes
 from fwaudit.vendors.paloalto import (
     EXT_CONFIG_ATTRIBUTES,
     EXT_DEVICE_GROUP,
+    EXT_LOCAL_CONFIG,
     EXT_ROLE,
     EXT_SERIAL,
     EXT_TEMPLATE_STACK,
@@ -71,42 +77,74 @@ class PanoramaParser:
         Raises:
             ValidationError: document invalide, hostile ou sans section ``devices/entry``.
         """
-        root = xml.parse_bytes(request.data, max_elements=request.max_elements)
-        if root.tag != "config":
-            msg = "racine <config> attendue pour un export Panorama"
-            raise ValidationError(msg)
-        xml.strip_whitespace(root)
-        masked = mask_secrets(root, request.fingerprint_key)
-        state = ParseState(Walker(root), request.filename, request.fingerprint_key, managed=True)
-        load_metadata(state, root)
-        panorama = next(iter(state.walker.entries(root, "devices")), None)
-        if panorama is None:
-            msg = "export Panorama sans section devices/entry"
-            raise ValidationError(msg)
-        console = _console(state, root, panorama)
-        firewalls = _firewalls(state, read_layout(state, root, panorama))
+        digest = hashlib.sha256(request.data).hexdigest()
+        return build(request, request.data, request.filename, FirewallFiles(request, {}), digest)
+
+
+def parse_bundle(request: ParseRequest, selection: Selection, console: str) -> ParseResult:
+    """Analyse une archive « Panorama and devices config bundle ».
+
+    Args:
+        request: demande d'analyse de l'archive.
+        selection: configurations PAN-OS de l'archive.
+        console: chemin de celle de Panorama.
+
+    Raises:
+        ValidationError: configuration de Panorama invalide ou hostile.
+    """
+    data = selection.files.pop(console)
+    issues = tuple(selection_issues(selection, console))
+    digest = hashlib.sha256(request.data).hexdigest()
+    files = FirewallFiles(request, selection.files)
+    result = build(request, data, f"{request.filename}!{console}"[:1024], files, digest)
+    report = ConversionReport(issues=(*result.report.issues, *issues))
+    return ParseResult(document=result.document, report=report)
+
+
+def build(
+    request: ParseRequest, data: bytes, filename: str, files: FirewallFiles, digest: str
+) -> ParseResult:
+    """Document d'un export Panorama, complété par les fichiers de ses pare-feu.
+
+    Args:
+        request: demande d'analyse.
+        data: configuration de Panorama.
+        filename: son nom.
+        files: configurations des pare-feu, s'il y en a.
+        digest: empreinte du fichier importé.
+
+    Raises:
+        ValidationError: document invalide, hostile ou sans section ``devices/entry``.
+    """
+    root = read_root(data, request.max_elements)
+    masked = mask_secrets(root, request.fingerprint_key)
+    state = ParseState(Walker(root), filename, request.fingerprint_key, managed=True)
+    load_metadata(state, root)
+    panorama = next(iter(state.walker.entries(root, "devices")), None)
+    if panorama is None:
+        msg = "export Panorama sans section devices/entry"
+        raise ValidationError(msg)
+    console = _console(state, root, panorama)
+    layout = read_layout(state, root, panorama)
+    try:
+        firewalls, scopes = _firewalls(state, layout, files)
+        others = tuple(files.others(state))
         report_rejected(state)
         attach_unparsed(state, lambda _steps: console.contexts[0])
-        if masked:
-            state.issue(
-                Severity.INFO,
-                "secrets.masked",
-                f"{masked} secret(s) remplacé(s) par une empreinte non réversible.",
-            )
+        report_masked(state, masked + files.masked)
         meta = ImportMeta(
-            file_sha256=hashlib.sha256(request.data).hexdigest(),
+            file_sha256=digest,
             imported_at=request.imported_at,
-            parser=self.name,
-            parser_version=self.version,
-            detected_vendor=self.vendor,
+            parser=PANORAMA_PARSER_NAME,
+            parser_version=PANORAMA_PARSER_VERSION,
+            detected_vendor=Vendor.PALOALTO,
         )
-        try:
-            devices = (_device(root, console), *(_device(root, *item) for item in firewalls))
-            document = NirDocument(nir_version=NIR_VERSION, meta=meta, devices=devices)
-        except ValueError as error:  # filet de sécurité : jamais de NIR incohérent
-            msg = f"{INCOHERENT} : {error}"
-            raise ValidationError(msg) from None
-        return ParseResult(document=document, report=build_report(state.issues))
+        devices = (_device(root, console), *firewalls, *others)
+        document = NirDocument(nir_version=NIR_VERSION, meta=meta, devices=devices, scopes=scopes)
+    except ValueError as error:  # filet de sécurité : jamais de NIR incohérent
+        msg = f"{INCOHERENT} : {error}"
+        raise ValidationError(msg) from None
+    return ParseResult(document=document, report=build_report(state.issues))
 
 
 def _console(state: ParseState, root: Element, panorama: Element) -> DeviceDraft:
@@ -128,15 +166,30 @@ def _console(state: ParseState, root: Element, panorama: Element) -> DeviceDraft
     return draft
 
 
-def _firewalls(state: ParseState, layout: Layout) -> list[tuple[DeviceDraft, dict[str, JsonValue]]]:
-    """Pare-feu gérés, avec les extensions qui décrivent leur rattachement."""
+def _firewalls(
+    state: ParseState, layout: Layout, files: FirewallFiles
+) -> tuple[list[Device], tuple[ConfigScope, ...]]:
+    """Pare-feu gérés et arborescence des niveaux de configuration."""
     tracker = RuleTracker()
     builder = FirewallBuilder(state, layout, tracker)
     used: set[str] = set()
-    result: list[tuple[DeviceDraft, dict[str, JsonValue]]] = []
+    devices: list[Device] = []
     members = memberships(state, layout)
-    for serial, assignments in members.items():
-        draft, stack = builder.build(serial, assignments)
+    serials = list(dict.fromkeys((*members, *attached(layout))))
+    if files.files:
+        files.assign(state, layout, serials)
+    for serial in serials:
+        local = files.take(state, serial)
+        if serial not in members and local is None:
+            state.issue(
+                Severity.INFO,
+                "panorama.unassigned",
+                f"Pare-feu « {serial} » : dans une pile de templates mais aucun device group, et "
+                "configuration non fournie : non audité.",
+            )
+            continue
+        assignments = members.get(serial, {})
+        draft, stack = builder.build(serial, assignments, local)
         extensions: dict[str, JsonValue] = {
             EXT_ROLE: ROLE_MANAGED,
             EXT_SERIAL: serial,
@@ -145,32 +198,39 @@ def _firewalls(state: ParseState, layout: Layout) -> list[tuple[DeviceDraft, dic
         if stack is not None:
             used.add(stack)
             extensions[EXT_TEMPLATE_STACK] = stack
-        result.append((draft, extensions))
+        if local is not None:
+            extensions[EXT_LOCAL_CONFIG] = True
+        devices.append(_device(state.walker.root, draft, extensions, local))
     tracker.release_unapplied(state)
     mark_used(state, layout, used)
+    groups_used = {name for placement in builder.placements for name in placement.groups}
     for group in layout.groups:
-        if group not in builder.groups_used:
+        if group not in groups_used:
             state.issue(
                 Severity.INFO,
                 "panorama.empty-group",
                 f"Device group « {group} » sans pare-feu géré dans l'export : non audité, "
                 "conservé tel quel.",
             )
-    return result
+    return devices, build_scopes(state, layout, builder.placements)
 
 
 def _device(
-    root: Element, draft: DeviceDraft, extensions: dict[str, JsonValue] | None = None
+    root: Element,
+    draft: DeviceDraft,
+    extensions: dict[str, JsonValue] | None = None,
+    local: LocalConfig | None = None,
 ) -> Device:
     """Équipement NIR validé (Panorama si ``extensions`` est absent)."""
     attributes: dict[str, JsonValue] = {str(k): str(v) for k, v in root.attrib.items()}
     base: dict[str, JsonValue] = extensions or {EXT_ROLE: ROLE_PANORAMA}
     default_name = draft.entry if extensions else DEFAULT_PANORAMA_NAME
+    version = local.version if local is not None else None  # sinon inconnue pour un pare-feu
     return Device(
         id=draft.device_id,
         name=draft.hostname or default_name,
         vendor=Vendor.PALOALTO,
-        os_version=None if extensions else root.get("version"),  # version des pare-feu inconnue
+        os_version=version if extensions else root.get("version"),
         vendor_extensions={**base, EXT_CONFIG_ATTRIBUTES: attributes},
         contexts=tuple(ctx.build() for ctx in draft.contexts),
     )

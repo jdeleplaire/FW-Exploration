@@ -141,9 +141,12 @@ def test_panorama_export_is_audited_per_firewall(packs: list[RulePack]) -> None:
     """Pare-feu gérés et Panorama sont audités ; un objet hérité n'est jamais « inutilisé »."""
     document = parse_file(SYNTHETIC / "parsers" / "panorama" / "panorama.xml")
     result = evaluate(document, packs, now=NOW)
-    found = {(f.rule_id, f.device, f.element_name) for f in result.of_status(Status.NON_COMPLIANT)}
-    assert ("ANSSI-ADM-001", "fw-site-a-01", "ethernet1/2") in found  # telnet via template
-    assert ("ANSSI-ADM-001", "SN-LAB-0002", "ethernet1/2") in found
+    failed = result.of_status(Status.NON_COMPLIANT)
+    found = {(f.rule_id, f.device, f.element_name) for f in failed}
+    (telnet,) = [
+        f for f in failed if f.rule_id == "ANSSI-ADM-001"
+    ]  # via un template, compté une fois
+    assert telnet.element_name == "ethernet1/2" and len(telnet.affected) == 2
     assert any(device == "panorama-lab" for _, device, _ in found)
     assert not [
         f

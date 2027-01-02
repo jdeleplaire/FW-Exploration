@@ -21,15 +21,21 @@ from pydantic import model_validator
 from fwaudit.model.base import NirElement, NirModel
 from fwaudit.model.index import ContextIndex
 from fwaudit.model.policy import Context, Device, ImportMeta
+from fwaudit.model.scope import ConfigScope
 
-NIR_VERSION: Final = "1.1.0"
+NIR_VERSION: Final = "1.2.0"
 """Version courante du schéma NIR (semver : MAJEUR rupture, MINEUR ajout rétrocompatible)."""
 
 Migration = Callable[[dict[str, Any]], dict[str, Any]]
-MIGRATIONS: dict[str, tuple[str, Migration]] = {"1.0.0": ("1.1.0", dict)}
+MIGRATIONS: dict[str, tuple[str, Migration]] = {
+    "1.0.0": ("1.1.0", dict),
+    "1.1.0": ("1.2.0", dict),
+}
 """Migrations pures : version source → (version cible, fonction).
 
-1.1.0 n'ajoute que des champs facultatifs : origines, catégories d'URL, système, sections."""
+1.1.0 n'ajoute que des champs facultatifs : origines, catégories d'URL, système, sections. 1.2.0 :
+niveaux de configuration d'une console centrale, provenance des comptes et services
+d'administration."""
 
 
 class NirDocument(NirModel):
@@ -39,11 +45,14 @@ class NirDocument(NirModel):
         nir_version: version du schéma.
         meta: métadonnées d'import.
         devices: équipements.
+        scopes: niveaux d'une console centrale, parents avant enfants ; vide sans console, ou pour
+            un import antérieur à la version 1.2.0.
     """
 
-    nir_version: Literal["1.1.0"] = NIR_VERSION
+    nir_version: Literal["1.2.0"] = NIR_VERSION
     meta: ImportMeta
     devices: tuple[Device, ...] = ()
+    scopes: tuple[ConfigScope, ...] = ()
 
     @model_validator(mode="after")
     def _check_integrity(self) -> Self:
@@ -76,6 +85,19 @@ def integrity_problems(document: NirDocument) -> list[str]:
     problems = [f"identifiant dupliqué : {ident}" for ident, count in counts.items() if count > 1]
     for context in document.contexts():
         problems.extend(ContextIndex(context).problems())
+    problems.extend(_scope_problems(document))
+    return problems
+
+
+def _scope_problems(document: NirDocument) -> list[str]:
+    """Niveaux en double, hérités sans être décrits, ou citant un contexte inconnu."""
+    refs = Counter(scope.ref for scope in document.scopes)
+    known = {context.id for context in document.contexts()}
+    problems = [f"niveau dupliqué : {ref.name}" for ref, count in refs.items() if count > 1]
+    for scope in document.scopes:
+        problems.extend(f"niveau inconnu : {ref.name}" for ref in scope.inherits if ref not in refs)
+        unknown = {*scope.contexts, *scope.assigned} - known
+        problems.extend(f"contexte inconnu : {ident}" for ident in sorted(unknown))
     return problems
 
 

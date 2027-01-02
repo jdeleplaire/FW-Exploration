@@ -18,7 +18,7 @@ from fwaudit.audit.shadowing import MAX_NAMED, MAX_RULES, Verdict, shadowing
 from fwaudit.audit.space import ApplicationSide, RuleSpace, SpaceBuilder
 from fwaudit.audit.usage import DeviceUsage, Duplicate, duplicates, is_referenced, referenced_ids
 from fwaudit.model.addresses import IPV4_UNIVERSE, AddressSet
-from fwaudit.model.base import NirElement, SourceRef
+from fwaudit.model.base import NirElement, Origin, SourceRef
 from fwaudit.model.document import NirDocument
 from fwaudit.model.index import ContextIndex
 from fwaudit.model.objects import AddressGroup, AddressObject, ServiceGroup, ServiceObject
@@ -53,6 +53,10 @@ class SubjectView:
         vendor: constructeur de l'équipement.
         facts: valeurs des faits du catalogue.
         source: emplacement dans le fichier importé.
+        context_id: identifiant du contexte.
+        origin: niveau qui définit l'élément.
+        value_origins: niveau qui définit chaque valeur, s'il est connu.
+        variant: distingue deux éléments de même nom à un même niveau (étape, protocole).
     """
 
     kind: Subject
@@ -63,6 +67,27 @@ class SubjectView:
     vendor: str
     facts: Mapping[str, FactValue]
     source: SourceRef | None = None
+    context_id: str = ""
+    origin: Origin | None = None
+    value_origins: Mapping[str, Origin] = field(default_factory=dict)
+    variant: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class Named:
+    """Désignation d'un élément examiné.
+
+    Attributes:
+        ident: identifiant, unique dans le document.
+        name: nom.
+        origin: niveau qui le définit.
+        variant: voir :attr:`SubjectView.variant`.
+    """
+
+    ident: str
+    name: str
+    origin: Origin | None
+    variant: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,26 +100,29 @@ class Place:
 
     def view(self, kind: Subject, element: NirElement, facts: dict[str, FactValue]) -> SubjectView:
         """Construit la vue d'un élément situé ici."""
-        return self.part(kind, element, element.id, element.name, facts)
+        return self.part(kind, element, Named(element.id, element.name, element.origin), facts)
 
     def part(
         self,
         kind: Subject,
         element: NirElement,
-        ident: str,
-        name: str,
+        named: Named,
         facts: dict[str, FactValue],
     ) -> SubjectView:
         """Construit la vue d'une partie d'élément (compte local, service d'interface)."""
         return SubjectView(
             kind,
-            ident,
-            name,
+            named.ident,
+            named.name,
             self.device.name,
             self.context.name,
             self.device.vendor.value,
             facts,
             element.source_ref,
+            self.context.id,
+            named.origin,
+            element.value_origins,
+            named.variant,
         )
 
 
@@ -328,7 +356,8 @@ def _security_rules(collector: SubjectCollector, place: Place) -> Iterator[Subje
             facts["position"] = position
             facts["rulebase"] = rulebase.name
             facts["expired"] = is_expired(rule, place.index, collector.imported_at)
-            yield place.view(Subject.SECURITY_RULE, rule, facts)
+            named = Named(rule.id, rule.name, rule.origin, rule.stage.value)
+            yield place.part(Subject.SECURITY_RULE, rule, named, facts)
 
 
 def _rulebases(collector: SubjectCollector, place: Place) -> Iterator[SubjectView]:
@@ -381,9 +410,8 @@ def _admin_services(_collector: SubjectCollector, place: Place) -> Iterator[Subj
             "zone": zone,
             "protocols": tuple(p.lower() for p in service.protocols),
         }
-        yield place.part(
-            Subject.ADMIN_SERVICE, interface or admin, service.interface_id, name, facts
-        )
+        named = Named(service.interface_id, name, service.origin)
+        yield place.part(Subject.ADMIN_SERVICE, interface or admin, named, facts)
 
 
 def _local_accounts(_collector: SubjectCollector, place: Place) -> Iterator[SubjectView]:
@@ -397,7 +425,8 @@ def _local_accounts(_collector: SubjectCollector, place: Place) -> Iterator[Subj
             "has_password": account.password is not None,
         }
         ident = f"{admin.id}/{account.name}"
-        yield place.part(Subject.LOCAL_ACCOUNT, admin, ident, account.name, facts)
+        named = Named(ident, account.name, account.origin)
+        yield place.part(Subject.LOCAL_ACCOUNT, admin, named, facts)
 
 
 @dataclass
@@ -471,7 +500,8 @@ def _crypto_profiles(_collector: SubjectCollector, place: Place) -> Iterator[Sub
             "authentication": profile.authentication if known else None,
             "dh_groups": profile.dh_groups or None,
         }
-        yield place.view(Subject.CRYPTO_PROFILE, profile, facts)
+        named = Named(profile.id, profile.name, profile.origin, profile.protocol.value)
+        yield place.part(Subject.CRYPTO_PROFILE, profile, named, facts)
 
 
 _BUILDERS = {

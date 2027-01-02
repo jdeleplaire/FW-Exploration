@@ -3,6 +3,16 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnement sémantique.
 
 ## [Non publié]
+### Phase 8 : Panorama et tous ses pare-feu (2027-01-02)
+- Import de l'archive « Panorama and devices config bundle » : chaque pare-feu est audité sur sa configuration complète,
+  règles et réglages de Panorama compris, dans l'ordre réel ; remplacements locaux signalés.
+- Onglet « Arborescence » : device groups, templates et piles avec leur héritage, et pare-feu.
+- Audit par héritage : un constat hérité est compté une seule fois, au niveau à corriger ; filtres par niveau et par pare-feu.
+- Scores par device group, template, pile et pare-feu, et score moyen des pare-feu ; repris dans les rapports.
+- Une règle partagée masquée pour une partie des pare-feu n'est plus désactivée partout par le correctif automatique.
+- Plan d'action Excel et CSV : colonnes « Niveau à corriger » et « Concerne » (**rupture** pour un script qui lit le CSV).
+- Réglage `max_archive_kept_mb`. Migration 0006, appliquée au démarrage ; exports Panorama à réimporter.
+
 ### Guide complet depuis GitHub (2027-01-01)
 - `docs/guides/depuis-github.md` : obtenir ou construire le paquet, le scanner, le signer, le déployer, puis faire un premier audit.
 - Docker n'est plus nécessaire : construction, scan, assemblage et déploiement se font avec Podman seul, sans privilège.

@@ -95,8 +95,9 @@ CATALOG: dict[str, dict[str, str]] = {
         "imports.max": "maximum",
         "imports.help": (
             "Format détecté d'après le contenu : configuration PAN-OS (XML), export Panorama "
-            "(XML). Le fichier est chiffré, puis analysé hors du serveur web ; "
-            "l'original n'est jamais restitué."
+            "(XML), archive tech-support, ou archive « Panorama and devices config bundle » qui "
+            "réunit Panorama et tous ses pare-feu (.tgz). Le fichier est chiffré, puis analysé "
+            "hors du serveur web ; l'original n'est jamais restitué."
         ),
         "imports.submit": "Importer",
         "imports.when": "Date (UTC)",
@@ -250,6 +251,47 @@ CATALOG: dict[str, dict[str, str]] = {
         "explore.tab.security": "Sécurité",
         "explore.tab.system": "Système",
         "explore.tab.analysis": "Analyse",
+        "explore.tab.levels": "Arborescence",
+        "levels.title": "Arborescence Panorama",
+        "levels.none": (
+            "Aucun niveau connu pour cette configuration. Si elle a été importée avec une version "
+            "antérieure de l'application, importez-la à nouveau."
+        ),
+        "levels.reimport": (
+            "Pour l'audit par device group et par template, importez à nouveau cette configuration "
+            "puis relancez l'analyse."
+        ),
+        "levels.unscored": "Scores par niveau : disponibles après une nouvelle analyse.",
+        "levels.average": "Score moyen des pare-feu",
+        "levels.averaged": "Pare-feu comptés :",
+        "levels.help": (
+            "Moyenne simple : chaque pare-feu compte autant, sur sa configuration complète. Score "
+            "propre : ce que le niveau définit. Score avec héritage : en ajoutant ce que ses "
+            "parents lui transmettent, sur ses seuls pare-feu. Un constat hérité est compté une "
+            "fois, là où il se corrige."
+        ),
+        "levels.groups": "Device groups",
+        "levels.templates": "Templates et piles de templates",
+        "levels.firewalls": "Pare-feu",
+        "levels.level": "Niveau",
+        "levels.inherits": "Hérite de",
+        "levels.own": "Score propre",
+        "levels.total": "Score avec héritage",
+        "levels.own.findings": "Constats propres",
+        "levels.inherited.findings": "Constats hérités",
+        "levels.unused": "Aucun pare-feu : non audité",
+        "levels.firewall": "Pare-feu",
+        "levels.contexts": "Vsys et rattachement",
+        "levels.contexts.count": "vsys concernés :",
+        "levels.score": "Score",
+        "levels.findings": "Constats",
+        "levels.console": "console, hors moyenne",
+        "levels.link": "détail par niveau et par pare-feu",
+        "levels.defined": "Niveau à corriger",
+        "levels.with": "avec l'héritage",
+        "levels.fix": "Une seule correction suffit.",
+        "levels.concerned": "Pare-feu concernés",
+        "levels.sample": "exemple",
         "explore.tabs": "Onglets de la configuration",
         "explore.views": "Vues",
         "explore.latest": "Onglets ouverts sur la dernière configuration analysée :",

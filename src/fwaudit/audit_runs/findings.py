@@ -6,16 +6,28 @@ L'autorisation sur le projet est vérifiée par l'appelant
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 from itertools import batched
 from typing import Any, Final
 
-from sqlalchemy import ColumnElement, and_, case, func, insert, or_, select
+from sqlalchemy import (
+    ColumnElement,
+    and_,
+    case,
+    exists,
+    false,
+    func,
+    insert,
+    or_,
+    select,
+    tuple_,
+)
 from sqlalchemy.orm import Session
 
+from fwaudit.audit.levels import Excepted, LevelScores, level_scores
 from fwaudit.audit.result import AuditResult, Control, Finding, Status
 from fwaudit.audit.rules import Severity
 from fwaudit.audit.score import ControlState, Score, compute
@@ -28,11 +40,18 @@ from fwaudit.db.models import (
     FindingTrackingRow,
 )
 from fwaudit.editing.layers import REMOVED
+from fwaudit.model.base import OriginLevel
+from fwaudit.model.scope import ConfigScope, ScopeRef
 
 PAGE_SIZE: Final = 100
 MAX_PAGE: Final = 100_000
 VALUE_MAX: Final = 200
 _BATCH: Final = 1000
+#: Champs d'un constat enregistrés tels quels.
+_COLUMNS: Final = (
+    *("rule_id", "severity", "status", "element_id", "element_name", "device", "context"),
+    *("message", "tracking_id", "affected"),
+)
 
 
 class Tracking(StrEnum):
@@ -48,12 +67,15 @@ class Tracking(StrEnum):
 
 
 def _row(run_id: int, seq: int, finding: Finding) -> dict[str, Any]:
-    data = finding.model_dump(mode="json")
+    data = finding.model_dump(mode="json", exclude={"definer"})
+    definer = finding.definer
     return {
         "run_id": run_id,
         "seq": seq,
         "search": f"{finding.element_name}\n{finding.message}\n{finding.rule_id}".lower(),
-        "detail": {"evidence": data.pop("evidence"), "source": data.pop("source")},
+        "detail": {name: data.pop(name) for name in ("evidence", "source", "partial")},
+        "scope_level": definer.level.value if definer is not None else "",
+        "scope_name": (definer.name or "") if definer is not None else "",
         **data,
     }
 
@@ -78,14 +100,20 @@ def store(session: Session, run: AuditRunRow, result: AuditResult) -> None:
         session.execute(insert(FindingRow), [_row(run.id, seq, f) for seq, f in batch])
 
 
+def finding_level(row: FindingRow) -> ScopeRef | None:
+    """Niveau de Panorama qui définit l'élément, ou ``None``."""
+    if not row.scope_level:
+        return None
+    return ScopeRef(level=OriginLevel(row.scope_level), name=row.scope_name or None)
+
+
 def load(session: Session, run: AuditRunRow) -> dict[str, Any]:
     """Résultat complet, tel que l'audit l'a produit, constats compris."""
     rows = session.scalars(
         select(FindingRow).where(FindingRow.run_id == run.id).order_by(FindingRow.seq)
     )
-    names = ("rule_id", "severity", "status", "element_id", "element_name", "device", "context")
     findings = [
-        {**{n: getattr(row, n) for n in names}, "message": row.message, **row.detail}
+        {**{n: getattr(row, n) for n in _COLUMNS}, **row.detail, "definer": finding_level(row)}
         for row in rows
     ]
     return {**(run.result or {}), "findings": findings}
@@ -104,6 +132,9 @@ class FindingCriteria:
         tracking: suivi.
         rule: identifiant du contrôle.
         search: texte du constat ou nom de l'élément.
+        level: niveau de Panorama, tel que l'écrit :func:`scope_key`.
+        inherited: avec ``level``, compter aussi ce dont il hérite, sur ses pare-feu.
+        firewall: identifiant d'un équipement.
         page: page demandée.
     """
 
@@ -112,6 +143,9 @@ class FindingCriteria:
     tracking: str = ""
     rule: str = ""
     search: str = ""
+    level: str = ""
+    inherited: bool = False
+    firewall: str = ""
     page: int = 1
 
     @classmethod
@@ -125,6 +159,9 @@ class FindingCriteria:
             _known(params.get("tracking", ""), Tracking),
             params.get("rule", "").strip()[:64],
             params.get("q", "").strip()[:VALUE_MAX],
+            params.get("level", "")[:VALUE_MAX],
+            params.get("inherited", "") == "1",
+            params.get("firewall", "")[:VALUE_MAX],
             min(max(page, 1), MAX_PAGE),
         )
 
@@ -136,9 +173,17 @@ class FindingCriteria:
             "tracking": self.tracking,
             "rule": self.rule,
             "q": self.search,
+            "level": self.level,
+            "inherited": "1" if self.level and self.inherited else "",
+            "firewall": self.firewall,
             "page": str(page) if page > 1 else "",
         }
         return {key: value for key, value in found.items() if value}
+
+
+def scope_key(ref: ScopeRef) -> str:
+    """Écriture d'un niveau dans une URL."""
+    return f"{ref.level.value}:{ref.name or ''}"
 
 
 def _known(value: str, choices: Iterable[StrEnum]) -> str:
@@ -209,7 +254,7 @@ class FindingStore:
         self._joined = and_(
             FindingTrackingRow.project_id == run.config_import.project_id,
             FindingTrackingRow.rule_id == FindingRow.rule_id,
-            FindingTrackingRow.element_id == FindingRow.element_id,
+            FindingTrackingRow.element_id == FindingRow.tracking_id,
         )
 
     def _effective(self) -> ColumnElement[str]:
@@ -230,7 +275,32 @@ class FindingStore:
             clauses.append(FindingRow.search.contains(criteria.search.lower(), autoescape=True))
         if criteria.tracking:
             clauses.append(self._effective() == criteria.tracking)
+        clauses.extend(self._place(criteria))
         return and_(*clauses)
+
+    def _place(self, criteria: FindingCriteria) -> Iterator[ColumnElement[bool]]:
+        """Filtres par niveau et par équipement ; une valeur inconnue ne retient rien."""
+        result = self._run.result or {}
+        if criteria.level:
+            scopes = [ConfigScope.model_validate(v["scope"]) for v in result.get("levels", ())]
+            scope = next((s for s in scopes if scope_key(s.ref) == criteria.level), None)
+            if scope is None:
+                yield false()
+                return
+            definers = (scope.ref, *(scope.inherits if criteria.inherited else ()))
+            yield tuple_(FindingRow.scope_level, FindingRow.scope_name).in_(
+                [(ref.level.value, ref.name or "") for ref in definers]
+            )
+            if criteria.inherited:
+                yield self._concerns(scope.contexts)
+        if criteria.firewall:
+            found = (f for f in result.get("firewalls", ()) if f["id"] == criteria.firewall)
+            yield self._concerns([c["id"] for f in found for c in f["contexts"]])
+
+    def _concerns(self, contexts: Sequence[str]) -> ColumnElement[bool]:
+        """Vrai si le constat concerne l'un de ces contextes."""
+        affected = func.json_each(FindingRow.affected).table_valued("value")
+        return exists(select(1).select_from(affected).where(affected.c.value.in_(contexts)))
 
     def page(self, criteria: FindingCriteria) -> FindingPage:
         """Page de constats, du plus grave au moins grave, non conformes d'abord."""
@@ -316,7 +386,7 @@ def excepted(session: Session, run_ids: Sequence[int], today: date) -> dict[tupl
             FindingRow,
             and_(
                 FindingRow.rule_id == FindingTrackingRow.rule_id,
-                FindingRow.element_id == FindingTrackingRow.element_id,
+                FindingRow.tracking_id == FindingTrackingRow.element_id,
             ),
         )
         .join(AuditRunRow, AuditRunRow.id == FindingRow.run_id)
@@ -337,6 +407,34 @@ def excepted(session: Session, run_ids: Sequence[int], today: date) -> dict[tupl
     return {(run, rule): count for run, rule, count in session.execute(stmt)}
 
 
+def scores_by_level(
+    session: Session, run: AuditRunRow, today: date, weighting: Mapping[Severity, int]
+) -> LevelScores | None:
+    """Scores par niveau et par pare-feu, ou ``None`` si l'analyse ne connaît pas les niveaux."""
+    data = run.result or {}
+    if not data.get("levels"):
+        return None
+    covered = session.scalars(
+        select(FindingRow)
+        .join(
+            FindingTrackingRow,
+            and_(
+                FindingTrackingRow.project_id == run.config_import.project_id,
+                FindingTrackingRow.rule_id == FindingRow.rule_id,
+                FindingTrackingRow.element_id == FindingRow.tracking_id,
+            ),
+        )
+        .where(
+            FindingRow.run_id == run.id,
+            FindingRow.status == Status.NON_COMPLIANT.value,
+            _valid_exception(today),
+        )
+    )
+    exceptions = [Excepted(r.rule_id, finding_level(r), tuple(r.affected)) for r in covered]
+    result = AuditResult.model_validate({**data, "findings": []})
+    return level_scores(result, exceptions, weighting)
+
+
 def fixable(session: Session, run: AuditRunRow, rule_id: str, today: date) -> list[str]:
     """Éléments non conformes à un contrôle, hors exception valide, dans l'ordre des constats."""
     accepted = select(FindingTrackingRow.element_id).where(
@@ -350,7 +448,8 @@ def fixable(session: Session, run: AuditRunRow, rule_id: str, today: date) -> li
             FindingRow.run_id == run.id,
             FindingRow.rule_id == rule_id,
             FindingRow.status == Status.NON_COMPLIANT.value,
-            FindingRow.element_id.not_in(accepted),
+            FindingRow.tracking_id.not_in(accepted),
+            func.coalesce(func.json_extract(FindingRow.detail, "$.partial"), 0) == 0,
         )
         .order_by(FindingRow.id)
     )

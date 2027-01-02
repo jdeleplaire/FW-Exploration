@@ -40,6 +40,7 @@ def _account(state: ParseState, entry: Element) -> LocalAccount:
         name=entry.get("name", ""),
         role=role,
         password=_secret(state, phash) if phash is not None else None,
+        origin=state.provenance(entry),
     )
 
 

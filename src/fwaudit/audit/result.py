@@ -9,6 +9,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from fwaudit.audit.rules import Fix, Reference, Referential, Severity, Subject
 from fwaudit.model.base import SourceRef
+from fwaudit.model.scope import ConfigScope, ScopeRef
 
 
 class ResultModel(BaseModel):
@@ -52,6 +53,11 @@ class Finding(ResultModel):
         message: texte du constat.
         evidence: faits sur lesquels le constat repose.
         source: emplacement dans le fichier importé.
+        tracking_id: identifiant du suivi : l'élément, ou sa définition s'il est hérité.
+        definer: niveau de Panorama qui définit l'élément ; ``None`` s'il est propre à l'équipement.
+        affected: contextes concernés, si l'analyse connaît les niveaux.
+        partial: élément défini plus haut, où le constat ne vaut pas pour tous les pare-feu : il ne
+            se corrige pas automatiquement.
     """
 
     rule_id: str
@@ -64,6 +70,10 @@ class Finding(ResultModel):
     message: str
     evidence: tuple[Evidence, ...] = ()
     source: SourceRef | None = None
+    tracking_id: str = ""
+    definer: ScopeRef | None = None
+    affected: tuple[str, ...] = ()
+    partial: bool = False
 
 
 class Control(ResultModel):
@@ -108,6 +118,57 @@ class Control(ResultModel):
     error: str | None = None
 
 
+class Tally(ResultModel):
+    """Bilan d'un contrôle pour un niveau ou un équipement.
+
+    Attributes:
+        status: résultat.
+        findings: éléments non conformes.
+    """
+
+    status: Status
+    findings: int = 0
+
+
+class LevelResult(ResultModel):
+    """Bilan d'un niveau de configuration ; un contrôle absent n'est pas applicable.
+
+    Attributes:
+        scope: niveau.
+        own: contrôles sur ce qu'il définit.
+        total: contrôles avec ce dont il hérite, sur ses seuls pare-feu.
+    """
+
+    scope: ConfigScope
+    own: dict[str, Tally]
+    total: dict[str, Tally]
+
+
+class NamedContext(ResultModel):
+    """Contexte d'un équipement."""
+
+    id: str
+    name: str
+
+
+class FirewallResult(ResultModel):
+    """Bilan d'un équipement sur sa configuration complète.
+
+    Attributes:
+        id: identifiant.
+        name: nom.
+        console: console centrale, et non pare-feu.
+        contexts: contextes.
+        controls: bilan par contrôle ; absent : non applicable.
+    """
+
+    id: str
+    name: str
+    console: bool
+    contexts: tuple[NamedContext, ...]
+    controls: dict[str, Tally]
+
+
 class PackInfo(ResultModel):
     """Pack utilisé pour l'audit."""
 
@@ -139,6 +200,8 @@ class AuditResult(ResultModel):
         controls: bilan par contrôle.
         findings: constats non conformes puis indéterminés, du plus grave au moins grave.
         notes: remarques de couverture (analyses non effectuées).
+        levels: bilan par niveau d'une console centrale, parents avant enfants.
+        firewalls: bilan par équipement, si l'analyse connaît les niveaux.
     """
 
     engine_version: str
@@ -148,6 +211,8 @@ class AuditResult(ResultModel):
     controls: tuple[Control, ...]
     findings: tuple[Finding, ...]
     notes: tuple[str, ...] = ()
+    levels: tuple[LevelResult, ...] = ()
+    firewalls: tuple[FirewallResult, ...] = ()
 
     def of_status(self, status: Status) -> tuple[Finding, ...]:
         """Constats d'un statut."""

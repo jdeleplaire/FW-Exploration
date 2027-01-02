@@ -10,7 +10,9 @@ from fwaudit.reports.view import (
     STATUS_LABELS,
     ReportData,
     clean,
+    concerned,
     control_reference,
+    defined_in,
     evidence_text,
     follow_up_text,
     source_text,
@@ -23,6 +25,8 @@ COLUMNS: Final = (
     ("Contrôle", 16),
     ("Équipement", 18),
     ("Contexte", 16),
+    ("Niveau à corriger", 24),
+    ("Concerne", 30),
     ("Élément", 26),
     ("Constat", 48),
     ("Preuve", 48),
@@ -35,7 +39,7 @@ COLUMNS: Final = (
     ("Responsable", 18),
     ("Échéance", 14),
 )
-FINDING: Final = 6
+FINDING: Final = 8
 
 
 def plan_rows(data: ReportData) -> Iterator[tuple[str, ...]]:
@@ -51,6 +55,8 @@ def plan_rows(data: ReportData) -> Iterator[tuple[str, ...]]:
             finding.rule_id,
             finding.device,
             finding.context,
+            defined_in(finding),
+            ", ".join(concerned(data.result, finding)),
             finding.element_name,
             finding.message,
             evidence_text(finding),

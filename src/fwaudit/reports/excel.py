@@ -13,6 +13,7 @@ from typing import Any, Final
 
 from xlsxwriter import Workbook  # type: ignore[import-untyped]
 
+from fwaudit.audit.levels import LevelScores, level_name
 from fwaudit.audit.result import Status
 from fwaudit.audit.rules import Severity
 from fwaudit.reports.plan import COLUMNS, plan_rows
@@ -48,6 +49,20 @@ CONTROL_COLUMNS: Final = (
     ("Sous exception", 15),
     ("Indéterminés", 14),
     ("Référence", 60),
+)
+LEVEL_COLUMNS: Final = (
+    ("Niveau", 40),
+    ("Hérite de", 48),
+    ("Score propre sur 100", 22),
+    ("Score avec héritage sur 100", 28),
+    ("Constats propres", 18),
+    ("Constats hérités", 18),
+)
+FIREWALL_COLUMNS: Final = (
+    ("Équipement", 40),
+    ("Compté dans la moyenne", 26),
+    ("Score sur 100", 16),
+    ("Constats", 12),
 )
 
 
@@ -108,6 +123,11 @@ def _summary(book: _Book, view: ReportView, *, truncated: bool) -> None:
         ("Contrôles sous exception", score.exceptions),
         ("Contrôles non applicables", score.counts[Status.NOT_APPLICABLE]),
     ]
+    if view.levels is not None:
+        average = view.levels.average
+        rows.append(
+            ("Score moyen des pare-feu sur 100", "non calculable" if average is None else average)
+        )
     if info.working_copy:
         rows.append(
             ("Attention", "Analyse d'une copie de travail, non de l'équipement en service.")
@@ -153,13 +173,38 @@ def _controls(book: _Book, view: ReportView) -> None:
     sheet.autofilter(0, 0, len(view.controls), len(CONTROL_COLUMNS) - 1)
 
 
+def _levels(book: _Book, levels: LevelScores) -> None:
+    """Scores par niveau, puis par équipement ; une case vide : non calculable."""
+    sheet = book.sheet("Niveaux", LEVEL_COLUMNS)
+    for index, level in enumerate(levels.levels, start=1):
+        sheet.write_string(index, 0, clean(level_name(level.scope.ref)), book.text)
+        inherited = ", ".join(level_name(ref) for ref in level.scope.inherits)
+        sheet.write_string(index, 1, _cell(clean(inherited)), book.text)
+        if not level.audited:
+            sheet.write_string(index, 2, "Aucun pare-feu : non audité", book.text)
+            continue
+        counts = (level.own.value, level.total.value, level.own_findings, level.inherited_findings)
+        for column, count in enumerate(counts, start=2):
+            if count is not None:
+                sheet.write_number(index, column, count, book.text)
+    sheet = book.sheet("Pare-feu", FIREWALL_COLUMNS)
+    for index, item in enumerate(levels.firewalls, start=1):
+        sheet.write_string(index, 0, clean(item.firewall.name), book.text)
+        sheet.write_string(index, 1, "non" if item.firewall.console else "oui", book.text)
+        if item.score.value is not None:
+            sheet.write_number(index, 2, item.score.value, book.text)
+        sheet.write_number(index, 3, item.findings, book.text)
+
+
 def excel_report(data: ReportData) -> bytes:
-    """Classeur : synthèse, plan d'action, contrôles."""
+    """Classeur : synthèse, plan d'action, contrôles, et scores par niveau de Panorama."""
     out = io.BytesIO()
     book = _Book(out, data)
     view = build_view(data)
     _summary(book, view, truncated=len(data.result.findings) > ROWS_MAX)
     _plan(book, data)
     _controls(book, view)
+    if view.levels is not None:
+        _levels(book, view.levels)
     book.book.close()
     return out.getvalue()

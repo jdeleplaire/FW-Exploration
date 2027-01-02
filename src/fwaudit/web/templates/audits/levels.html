@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{{ _("levels.title") }} — {{ row.project.name }}{% endblock %}
+{% block main_attributes %} class="wide"{% endblock %}
+{% macro value(score) %}{% if score.value is not none %}{{ score.value }} / 100{% else %}{{ _("analysis.score.none") }}{% endif %}{% endmacro %}
+{% block content %}
+<h1>{{ row.project.name }}</h1>
+<p>{{ _("explore.configuration") }} n° {{ row.id }} — {{ row.filename }}</p>
+{% include "explore/_tabs.html" %}
+{% if not firewalls %}
+<p class="alert notice" role="status">{{ _("levels.none") }}</p>
+{% else %}
+{% if not run %}<p class="alert notice" role="status">{{ _("levels.unscored") }} <a href="/imports/{{ row.id }}/analysis">{{ _("analysis.launch") }}</a></p>
+{% else %}
+{% if stale %}<p class="alert warning" role="status">{{ _("analysis.stale") }}</p>{% endif %}
+<section class="card" aria-labelledby="titre-moyenne">
+  <h2 id="titre-moyenne">{{ _("levels.average") }}</h2>
+  <p class="score">{% if scores.average is not none %}{{ scores.average }} / 100{% else %}{{ _("analysis.score.none") }}{% endif %}</p>
+  <p>{{ _("levels.averaged") }} {{ scores.averaged }} · <a href="/audits/{{ run.id }}">{{ _("analysis.run.number") }} {{ run.id }}</a></p>
+  <p><small>{{ _("levels.help") }}</small></p>
+</section>
+{% endif %}
+{% for key, lines in tables if lines %}
+<h2 id="{{ key }}">{{ _("levels." ~ key) }}</h2>
+<div class="scroll" tabindex="0" role="region" aria-labelledby="{{ key }}">
+<table class="dense">
+  <thead><tr>{% for column in ["level", "inherits", "firewalls"] + (["own", "total", "own.findings", "inherited.findings"] if run else []) %}<th scope="col">{{ _("levels." ~ column) }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for line in lines %}
+    <tr>
+      <th scope="row">{% if line.depth %}<span class="branch" aria-hidden="true">{{ "\u2003" * (line.depth - 1) }}└ </span>{% endif %}{{ line.name }}</th>
+      <td>{{ line.inherits | join(", ") or "—" }}</td>
+      <td>{{ line.firewalls }}</td>
+      {% if run %}{% if line.score and line.score.audited %}
+      <td>{{ value(line.score.own) }}</td>
+      <td>{{ value(line.score.total) }}</td>
+      <td><a href="/audits/{{ run.id }}?{{ {"level": line.key, "status": "non_compliant"} | urlencode }}#constats">{{ line.score.own_findings }}</a></td>
+      <td>{% if line.score.inherited_findings %}<a href="/audits/{{ run.id }}?{{ {"level": line.key, "inherited": "1", "status": "non_compliant"} | urlencode }}#constats">{{ line.score.inherited_findings }}</a>{% else %}0{% endif %}</td>
+      {% else %}<td colspan="4">{{ _("levels.unused") }}</td>{% endif %}{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endfor %}
+<h2 id="pare-feu">{{ _("levels.firewalls") }}</h2>
+<div class="scroll" tabindex="0" role="region" aria-labelledby="pare-feu">
+<table class="dense">
+  <thead><tr>{% for column in ["firewall", "contexts"] + (["score", "findings"] if run else []) %}<th scope="col">{{ _("levels." ~ column) }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for line in firewalls %}
+    <tr>
+      <th scope="row">{{ line.name }}</th>
+      <td>{% for text in line.contexts %}{{ text }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+      {% if run %}{% if line.score %}
+      <td>{{ value(line.score.score) }}{% if line.score.firewall.console %} ({{ _("levels.console") }}){% endif %}</td>
+      <td><a href="/audits/{{ run.id }}?{{ {"firewall": line.id, "status": "non_compliant"} | urlencode }}#constats">{{ line.score.findings }}</a></td>
+      {% else %}<td colspan="2">—</td>{% endif %}{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endblock %}

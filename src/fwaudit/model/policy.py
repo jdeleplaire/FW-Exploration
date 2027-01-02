@@ -14,7 +14,7 @@ from typing import Self
 
 from pydantic import AwareDatetime, Field, field_validator, model_validator
 
-from fwaudit.model.base import ElementId, NirElement, NirModel, Sha256, Vendor
+from fwaudit.model.base import ElementId, NirElement, NirModel, Origin, Sha256, Vendor
 from fwaudit.model.objects import (
     AddressGroup,
     AddressObject,
@@ -322,10 +322,12 @@ class AdminService(NirModel):
     Attributes:
         interface_id: interface.
         protocols: protocoles autorisés (``ssh``, ``https``, ``snmp``…).
+        origin: niveau du profil qui les autorise.
     """
 
     interface_id: ElementId
     protocols: tuple[str, ...]
+    origin: Origin | None = None
 
 
 class LocalAccount(NirModel):
@@ -335,11 +337,13 @@ class LocalAccount(NirModel):
         name: identifiant du compte.
         role: profil ou rôle d'origine.
         password: référence au secret.
+        origin: niveau qui définit le compte.
     """
 
     name: str
     role: str | None = None
     password: SecretRef | None = None
+    origin: Origin | None = None
 
 
 class AdminAccess(NirElement):

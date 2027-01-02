@@ -110,21 +110,7 @@ class PanosParser:
             msg = "racine <config> attendue pour une configuration PAN-OS"
             raise ValidationError(msg)
         xml.strip_whitespace(root)
-        masked = mask_secrets(root, request.fingerprint_key)
-        state = ParseState(Walker(root), request.filename, request.fingerprint_key)
-        load_metadata(state, root)
-        drafts = [_device(state, root, entry) for entry in state.walker.entries(root, "devices")]
-        if not drafts:
-            msg = "configuration PAN-OS sans équipement (devices/entry)"
-            raise ValidationError(msg)
-        report_rejected(state)
-        attach_unparsed(state, lambda steps: _target(drafts, steps))
-        if masked:
-            state.issue(
-                Severity.INFO,
-                "secrets.masked",
-                f"{masked} secret(s) remplacé(s) par une empreinte non réversible.",
-            )
+        issues: list[ConversionIssue] = []
         meta = ImportMeta(
             file_sha256=hashlib.sha256(request.data).hexdigest(),
             imported_at=request.imported_at,
@@ -133,12 +119,59 @@ class PanosParser:
             detected_vendor=self.vendor,
         )
         try:
-            devices = tuple(_build_device(root, draft) for draft in drafts)
+            devices = read_devices(root, request.filename, request.fingerprint_key, issues)
             document = NirDocument(nir_version=NIR_VERSION, meta=meta, devices=devices)
         except ValueError as error:  # filet de sécurité : jamais de NIR incohérent
             msg = f"{INCOHERENT} : {error}"
             raise ValidationError(msg) from None
-        return ParseResult(document=document, report=build_report(state.issues))
+        return ParseResult(document=document, report=build_report(issues))
+
+
+def read_devices(
+    root: Element,
+    filename: str,
+    fingerprint_key: bytes,
+    issues: list[ConversionIssue],
+    *,
+    default_name: str | None = None,
+) -> tuple[Device, ...]:
+    """Équipements d'une configuration de pare-feu, sans blancs.
+
+    Args:
+        root: racine ``<config>``.
+        filename: nom du fichier, pour les références d'origine.
+        fingerprint_key: clé d'empreinte des secrets.
+        issues: points relevés, complétés.
+        default_name: nom d'un pare-feu sans nom d'hôte, et portée de ses identifiants quand
+            plusieurs configurations sont réunies.
+
+    Raises:
+        ValidationError: configuration sans équipement.
+    """
+    masked = mask_secrets(root, fingerprint_key)
+    state = ParseState(Walker(root), filename, fingerprint_key, issues)
+    load_metadata(state, root)
+    drafts = [
+        _device(state, root, entry, default_name or "")
+        for entry in state.walker.entries(root, "devices")
+    ]
+    if not drafts:
+        msg = "configuration PAN-OS sans équipement (devices/entry)"
+        raise ValidationError(msg)
+    report_rejected(state)
+    attach_unparsed(state, lambda steps: _target(drafts, steps))
+    report_masked(state, masked)
+    return tuple(_build_device(root, draft, default_name) for draft in drafts)
+
+
+def report_masked(state: ParseState, masked: int) -> None:
+    """Signale le nombre de secrets remplacés."""
+    if masked:
+        state.issue(
+            Severity.INFO,
+            "secrets.masked",
+            f"{masked} secret(s) remplacé(s) par une empreinte non réversible.",
+        )
 
 
 def load_metadata(state: ParseState, root: Element) -> None:
@@ -172,11 +205,11 @@ def build_report(issues: list[ConversionIssue]) -> ConversionReport:
     return ConversionReport(issues=tuple(unique))
 
 
-def _device(state: ParseState, root: Element, entry: Element) -> DeviceDraft:
+def _device(state: ParseState, root: Element, entry: Element, scope: str) -> DeviceDraft:
     """Analyse un équipement : vsys, puis réseau et administration répartis entre eux."""
     walker = state.walker
     name = entry.get("name", "")
-    draft = DeviceDraft(entry=name, device_id=make_id("device", "paloalto", name))
+    draft = DeviceDraft(entry=name, device_id=make_id("device", "paloalto", scope + name))
     memberships: list[dict[str, str]] = []
     imports: list[list[str]] = []
     vsys_entries: list[Element | None] = [*walker.entries(entry, "vsys")] or [None]
@@ -189,7 +222,7 @@ def _device(state: ParseState, root: Element, entry: Element) -> DeviceDraft:
     network.parse_interfaces(state, entry, model)
     network.parse_routes(state, entry, model, draft.device_id)
     assign_network(state, draft, model, memberships, imports)
-    assign_admin(state, root, entry, draft, network.read_management_profiles(entry))
+    assign_admin(state, root, entry, draft, network.read_management_profiles(state, entry))
     parse_system(state, draft.contexts[0], entry)
     return draft
 
@@ -281,7 +314,7 @@ def assign_admin(
     root: Element,
     entry: Element,
     draft: DeviceDraft,
-    profiles: dict[str, tuple[str, ...]],
+    profiles: dict[str, network.ManagementProfile],
 ) -> None:
     """Administration complète dans le premier vsys ; services seuls dans les autres."""
     first, *others = draft.contexts
@@ -454,7 +487,7 @@ def _block_extensions(path: list[JsonValue], child: Element) -> dict[str, JsonVa
     return extensions
 
 
-def _build_device(root: Element, draft: DeviceDraft) -> Device:
+def _build_device(root: Element, draft: DeviceDraft, default_name: str | None) -> Device:
     """Équipement NIR validé."""
     extensions: dict[str, JsonValue] = {
         EXT_DEVICE_ENTRY: draft.entry,
@@ -463,7 +496,7 @@ def _build_device(root: Element, draft: DeviceDraft) -> Device:
     }
     return Device(
         id=draft.device_id,
-        name=draft.hostname or draft.entry,
+        name=draft.hostname or default_name or draft.entry,
         vendor=Vendor.PALOALTO,
         os_version=root.get("version"),
         vendor_extensions=extensions,

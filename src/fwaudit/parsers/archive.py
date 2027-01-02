@@ -68,11 +68,13 @@ class Selection:
     Attributes:
         files: contenu des fichiers retenus, par chemin.
         skipped: liens et fichiers spéciaux, jamais suivis ni lus.
+        rejected: fichiers lus dont le contenu n'est pas celui recherché.
         count: nombre d'entrées de l'archive.
     """
 
     files: dict[str, bytes] = field(default_factory=dict)
     skipped: list[str] = field(default_factory=list)
+    rejected: list[str] = field(default_factory=list)
     count: int = 0
 
 
@@ -213,8 +215,15 @@ class _BoundedInfo(tarfile.TarInfo):
         return cast("Self", super()._proc_member(archive))  # type: ignore[misc]
 
 
-def select(data: bytes, wanted: Callable[[str], bool], limits: ArchiveLimits) -> Selection:
+def select(
+    data: bytes,
+    wanted: Callable[[str], bool],
+    limits: ArchiveLimits,
+    accept: Callable[[bytes], bool] | None = None,
+) -> Selection:
     """Lit en flux les fichiers d'une archive que ``wanted`` retient, sans rien écrire.
+
+    ``accept`` juge ensuite le contenu : un fichier qu'il refuse est oublié et listé.
 
     Liens et fichiers spéciaux sont ignorés et listés : rien n'est jamais suivi. Un chemin sortant
     de l'archive la fait refuser.
@@ -240,12 +249,17 @@ def select(data: bytes, wanted: Callable[[str], bool], limits: ArchiveLimits) ->
                     continue
                 if not wanted(member.name):
                     continue
-                kept += member.size
-                if kept > limits.max_kept_bytes:
-                    msg = "archive refusée : fichiers à analyser trop volumineux"
+                if kept + member.size > limits.max_kept_bytes:
+                    msg = (
+                        "archive refusée : fichiers à analyser trop volumineux (plus de "
+                        f"{limits.max_kept_bytes // CHUNK} Mio, réglage max_archive_kept_mb)"
+                    )
                     raise ValidationError(msg)
-                stream = archive.extractfile(member)
-                content = stream.read() if stream is not None else b""
+                content = _content(archive, member)
+                if accept is not None and not accept(content):
+                    selection.rejected.append(member.name)
+                    continue
+                kept += member.size
                 selection.files.setdefault(member.name, content)
         while source.read():  # jusqu'au bout : troncature et somme de contrôle vérifiées
             pass
@@ -253,6 +267,11 @@ def select(data: bytes, wanted: Callable[[str], bool], limits: ArchiveLimits) ->
         msg = "archive tar illisible"
         raise ValidationError(msg) from error
     return selection
+
+
+def _content(archive: tarfile.TarFile, member: tarfile.TarInfo) -> bytes:
+    stream = archive.extractfile(member)
+    return stream.read() if stream is not None else b""
 
 
 def _gunzip(data: bytes) -> bytes:

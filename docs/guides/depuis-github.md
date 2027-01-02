@@ -248,9 +248,12 @@ L'horloge du serveur doit être juste, sinon les codes à 6 chiffres sont refus�
 1. Sur le pare-feu, exportez la configuration : **Device > Setup > Operations > Export named configuration snapshot**,
    fichier `running-config.xml`. Sur Panorama, même menu sous **Panorama > Setup > Operations**. Une archive
    *tech-support* (`.tgz`) convient aussi ; elle seule contient les compteurs d'utilisation des règles.
+   Pour auditer Panorama et tous ses pare-feu à la fois : **Panorama > Setup > Operations > Export Panorama and
+   devices config bundle**, puis importez l'archive telle quelle.
 2. Dans fwaudit, page **Projets**, créez un projet et ouvrez-le.
 3. Sous **Importer une configuration**, choisissez le fichier, puis **Importer**. Attendez l'état « analysé ».
-4. Ouvrez la configuration, onglet **Analyse**, puis **Lancer l'analyse**.
+4. Ouvrez la configuration, onglet **Analyse**, puis **Lancer l'analyse**. Avec Panorama, l'onglet **Arborescence** donne
+   ensuite le score de chaque device group, template et pare-feu.
 5. Parcourez les constats, puis téléchargez les rapports PDF, Word ou Excel sous **Rapports**.
 
 ## 12. Vérifier les sauvegardes

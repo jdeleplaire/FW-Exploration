@@ -16,6 +16,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from fwaudit.audit.levels import LevelScores
 from fwaudit.audit.loader import PackError, load_packs
 from fwaudit.audit.result import AuditResult
 from fwaudit.audit.rules import PackManifest, Severity
@@ -25,6 +26,7 @@ from fwaudit.audit_runs.findings import (
     Tracking,
     excepted,
     load,
+    scores_by_level,
 )
 from fwaudit.auth.rbac import Permission
 from fwaudit.auth.service import AuthContext
@@ -219,6 +221,28 @@ class AuditRunService:
         found = excepted(self._db, [row.id], self._clock.now().date())
         return {rule: count for (_run, rule), count in found.items()}
 
+    def levels(self, row: AuditRunRow, weighting: Mapping[Severity, int]) -> LevelScores | None:
+        """Scores par niveau de Panorama d'une analyse obtenue par :meth:`get`.
+
+        Returns:
+            ``None`` pour un pare-feu seul, ou une analyse antérieure aux niveaux.
+        """
+        return scores_by_level(self._db, row, self._clock.now().date(), weighting)
+
+    def latest(self, import_id: int) -> AuditRunRow | None:
+        """Dernière analyse réussie d'un import visible, faite par ce moteur."""
+        config_import = self._import(import_id, Permission.CONFIG_VIEW)
+        return self._db.scalar(
+            select(AuditRunRow)
+            .where(
+                AuditRunRow.import_id == config_import.id,
+                AuditRunRow.status == "succeeded",
+                AuditRunRow.controls.is_not(None),
+            )
+            .order_by(AuditRunRow.id.desc())
+            .limit(1)
+        )
+
     def finding(self, audit_id: int, finding_id: int) -> tuple[AuditRunRow, TrackedFinding]:
         """Constat d'une analyse visible.
 
@@ -247,7 +271,7 @@ class AuditRunService:
             target = FindingTrackingRow(
                 project_id=run.config_import.project_id,
                 rule_id=found.row.rule_id,
-                element_id=found.row.element_id,
+                element_id=found.row.tracking_id,
             )
             self._db.add(target)
         target.status = entry.status.value

@@ -219,7 +219,7 @@ class WorkingCopyService:
         self._db.expire_all()
 
     def _store(self, row: ConfigImportRow) -> CopyStore:
-        return CopyStore(self._db, row, managed=row.parser == PANORAMA_PARSER_NAME)
+        return CopyStore(self._db, row, managed=row.central)
 
     def _editable(self, copy_id: int, revision: int | None) -> CopyStore:
         """Copie modifiable, dans l'état que l'utilisateur a vu."""
@@ -234,7 +234,7 @@ class WorkingCopyService:
         """Raison pour laquelle une règle n'est pas modifiable, ou ``None``."""
         if element.kind != RULE:
             return "Seules les règles de sécurité sont modifiables."
-        return refusal(element, managed=row.parser == PANORAMA_PARSER_NAME)
+        return refusal(element, managed=row.central)
 
     def draft(self, row: ConfigImportRow, element: ElementRow) -> RuleDraft:
         """Règle affichée, par noms."""
@@ -629,7 +629,7 @@ class WorkingCopyService:
         """
         lines = self.commands(copy_id, rollback=rollback)
         row = self.copy(copy_id)
-        managed = row.parser == PANORAMA_PARSER_NAME
+        managed = row.central
         side = "retour à la configuration d'origine" if rollback else "application de la copie"
         header = [
             "À RELIRE AVANT APPLICATION. Rien n'a été envoyé à un équipement.",

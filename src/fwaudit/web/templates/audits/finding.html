@@ -7,7 +7,9 @@
 <p><strong>{{ finding.message }}</strong></p>
 <dl class="facts">
   <dt>{{ _("analysis.element") }}</dt><dd>{{ finding.element_name }}{% if item.linked %} — <a href="/imports/{{ row.id }}/elements/{{ item.linked }}">{{ _("finding.open") }}</a>{% endif %}</dd>
-  <dt>{{ _("finding.location") }}</dt><dd>{{ finding.device }} / {{ finding.context }}</dd>
+  {% if definer %}<dt>{{ _("levels.defined") }}</dt><dd>{{ level_name(definer) }}. {{ _("levels.fix") }}</dd>
+  <dt>{{ _("levels.concerned") }}</dt><dd>{% for name, contexts in affected %}{{ name }} ({{ contexts | join(", ") }}){% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+  <dt>{{ _("finding.location") }}</dt><dd>{{ finding.device }} / {{ finding.context }}{% if definer %} ({{ _("levels.sample") }}){% endif %}</dd>
   {% with source = finding.detail.source %}{% if source %}<dt>{{ _("finding.source") }}</dt><dd>{{ source.file }}{% if source.line_start %}, {{ _("finding.line") }} {{ source.line_start }}{% endif %}{% if source.xpath %}<br><code class="wrap">{{ source.xpath }}</code>{% endif %}</dd>{% endif %}{% endwith %}
   <dt>{{ _("finding.risk") }}</dt><dd>{{ control.description }}</dd>
   <dt>{{ _("finding.remediation") }}</dt><dd>{{ control.remediation }}</dd>

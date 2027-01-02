@@ -72,6 +72,7 @@ MATRIX: dict[tuple[str, str], tuple[int, int, int, int]] = {
     ("GET", "/imports/{import_id}/export"): WRITE,
     ("POST", "/imports/{import_id}/delete"): DELETE,
     ("GET", "/imports/{import_id}/analysis"): VIEW,
+    ("GET", "/imports/{import_id}/levels"): VIEW,
     # Copie de travail : 400 ou 404 après contrôle du rôle, l'import étant refusé et sans copie.
     ("GET", "/imports/{import_id}/changes"): (400, 400, 400, 404),
     ("POST", "/imports/{import_id}/copy"): WRITE,

@@ -111,6 +111,7 @@ dans les commandes `install` et `chown`.
 | `clé maîtresse illisible` ou erreur de certificat au démarrage | fichier de `secrets/` n'appartenant pas à 10001 |
 | `web` s'arrête aussitôt | lire `docker compose logs web` |
 | Un import reste en attente | lire `docker compose logs worker` |
+| Archive Panorama refusée, `max_archive_kept_mb` cité | augmenter `FWAUDIT_MAX_ARCHIVE_KEPT_MB`, et la mémoire de `worker` |
 | Archive refusée car trop grosse | augmenter `FWAUDIT_MAX_CONFIG_MB`, et la mémoire de `worker` si besoin |
 
 ## Désinstaller, ou repartir de zéro
