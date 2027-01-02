@@ -15,6 +15,7 @@ from typing import Any, Final
 
 from sqlalchemy import (
     ColumnElement,
+    Select,
     and_,
     case,
     exists,
@@ -229,6 +230,26 @@ class FindingPage:
         return max(1, -(-self.total // PAGE_SIZE))
 
 
+@dataclass(frozen=True, slots=True)
+class Neighbours:
+    """Place d'un constat dans une liste filtrée.
+
+    Attributes:
+        before: nombre de constats de la liste qui le précèdent.
+        previous: identifiant du précédent.
+        next: identifiant du suivant.
+    """
+
+    before: int
+    previous: int | None
+    next: int | None
+
+    @property
+    def page(self) -> int:
+        """Page de la liste où il figure."""
+        return self.before // PAGE_SIZE + 1
+
+
 def _valid_exception(today: date) -> ColumnElement[bool]:
     """Exception en cours de validité, dernier jour compris."""
     return and_(
@@ -318,6 +339,48 @@ class FindingStore:
             .offset((number - 1) * PAGE_SIZE)
         ).all()
         return FindingPage(self._tracked([(f, t) for f, t in rows]), total, number)
+
+    def _ids(self, criteria: FindingCriteria) -> Select[int]:
+        """Identifiants des constats d'une liste."""
+        return (
+            select(FindingRow.id)
+            .outerjoin(FindingTrackingRow, self._joined)
+            .where(self._where(criteria))
+            .limit(1)
+        )
+
+    def first(self, criteria: FindingCriteria) -> int | None:
+        """Premier constat d'une liste."""
+        return self._db.scalar(self._ids(criteria).order_by(FindingRow.seq))
+
+    def around(self, criteria: FindingCriteria, row: FindingRow) -> Neighbours:
+        """Voisins d'un constat, même s'il ne répond pas ou plus aux filtres."""
+        earlier, ids = FindingRow.seq < row.seq, self._ids(criteria)
+        before = (
+            select(func.count())
+            .select_from(FindingRow)
+            .outerjoin(FindingTrackingRow, self._joined)
+            .where(self._where(criteria), earlier)
+        )
+        return Neighbours(
+            self._db.scalar(before) or 0,
+            self._db.scalar(ids.where(earlier).order_by(FindingRow.seq.desc())),
+            self._db.scalar(ids.where(FindingRow.seq > row.seq).order_by(FindingRow.seq)),
+        )
+
+    def same_element(self, row: FindingRow) -> list[FindingRow]:
+        """Autres constats de la même analyse sur le même élément."""
+        return list(
+            self._db.scalars(
+                select(FindingRow)
+                .where(
+                    FindingRow.run_id == row.run_id,
+                    FindingRow.element_id == row.element_id,
+                    FindingRow.id != row.id,
+                )
+                .order_by(FindingRow.seq)
+            )
+        )
 
     def get(self, finding_id: int) -> TrackedFinding | None:
         """Constat de cette analyse."""

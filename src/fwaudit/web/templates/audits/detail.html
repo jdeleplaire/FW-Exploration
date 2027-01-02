@@ -42,30 +42,8 @@
 <details><summary>{{ _("analysis.notes") }} ({{ overview.notes | length }})</summary><ul>{% for note in overview.notes %}<li>{{ note }}</li>{% endfor %}</ul></details>
 {% endif %}
 <h2 id="constats">{{ _("analysis.findings") }}</h2>
-<form method="get" action="/audits/{{ run.id }}" class="row" role="search"
-      hx-get="/audits/{{ run.id }}" hx-trigger="input delay:400ms, submit"
-      hx-target="#resultats" hx-select="#resultats" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
-  {% for name, prefix, value, choices in [
-    ("severity", "audit_severity.", criteria.severity, ["critical", "high", "medium", "low", "info"]),
-    ("status", "finding_status.", criteria.status, ["non_compliant", "undetermined"]),
-    ("tracking", "tracking.", criteria.tracking, ["todo", "in_progress", "fixed", "exception"])] %}
-  <label for="f-{{ name }}">{{ _({"severity": "analysis.severity", "status": "analysis.result", "tracking": "analysis.tracking"}[name]) }}</label>
-  <select id="f-{{ name }}" name="{{ name }}"><option value="">{{ _("analysis.all") }}</option>{% for choice in choices %}<option value="{{ choice }}"{% if choice == value %} selected{% endif %}>{{ _(prefix ~ choice) }}</option>{% endfor %}</select>
-  {% endfor %}
-  <label for="f-rule">{{ _("analysis.control") }}</label>
-  <select id="f-rule" name="rule"><option value="">{{ _("analysis.all") }}</option>{% for c in overview.controls if c.findings or c.undetermined %}<option value="{{ c.rule_id }}"{% if c.rule_id == criteria.rule %} selected{% endif %}>{{ c.rule_id }}</option>{% endfor %}</select>
-  {% if levels %}
-  <label for="f-level">{{ _("levels.defined") }}</label>
-  <select id="f-level" name="level"><option value="">{{ _("analysis.all") }}</option>{% for l in levels.levels if l.audited %}<option value="{{ scope_key(l.scope.ref) }}"{% if scope_key(l.scope.ref) == criteria.level %} selected{% endif %}>{{ level_name(l.scope.ref) }}</option>{% endfor %}</select>
-  <label class="check"><input type="checkbox" name="inherited" value="1"{% if criteria.inherited %} checked{% endif %}> {{ _("levels.with") }}</label>
-  <label for="f-firewall">{{ _("levels.firewall") }}</label>
-  <select id="f-firewall" name="firewall"><option value="">{{ _("analysis.all") }}</option>{% for f in levels.firewalls %}<option value="{{ f.firewall.id }}"{% if f.firewall.id == criteria.firewall %} selected{% endif %}>{{ f.firewall.name }}</option>{% endfor %}</select>
-  {% endif %}
-  <label for="f-q">{{ _("analysis.search") }}</label>
-  <input id="f-q" name="q" type="search" maxlength="200" value="{{ criteria.search }}">
-  <button type="submit">{{ _("analysis.apply") }}</button>
-  <a href="/audits/{{ run.id }}#constats">{{ _("analysis.reset") }}</a>
-</form>
+{% if first and can_run %}<p><a class="button" href="/audits/{{ run.id }}/findings/{{ first }}?tracking=todo">{{ _("desk.start") }}</a> <small>{{ _("desk.start.help") }}</small></p>{% endif %}
+{% with here = "/audits/" ~ run.id, target = "#resultats", anchor = "#constats" %}{% include "audits/_filters.html" %}{% endwith %}
 <div id="resultats">
   <p role="status">{{ _("analysis.findings") }} : {{ page.total }} · {{ _("analysis.page") }} {{ page.page }} / {{ page.pages }}</p>
   <div class="scroll" tabindex="0" role="region" aria-label="{{ _("analysis.findings") }}">
@@ -77,7 +55,7 @@
         <td class="audit-{{ item.row.severity }}">{{ _("audit_severity." ~ item.row.severity) }}</td>
         <td>{{ _("finding_status." ~ item.row.status) }}</td>
         <td><code>{{ item.row.rule_id }}</code></td>
-        <th scope="row"><a href="/audits/{{ run.id }}/findings/{{ item.row.id }}">{{ item.row.message }}</a></th>
+        <th scope="row"><a href="/audits/{{ run.id }}/findings/{{ item.row.id }}{% if query %}?{{ query }}{% endif %}">{{ item.row.message }}</a></th>
         <td>{% if item.linked %}<a href="/imports/{{ row.id }}/elements/{{ item.linked }}">{{ item.row.element_name }}</a>{% else %}{{ item.row.element_name }}{% endif %}<br><small>{% if finding_level(item.row) %}{{ level_name(finding_level(item.row)) }} · {{ _("levels.contexts.count") }} {{ item.row.affected | length }}{% else %}{{ item.row.device }} / {{ item.row.context }}{% endif %}</small></td>
         <td>{{ _("tracking." ~ item.tracking.value) }}{% if item.tracking.value == "exception" %} {{ _("analysis.until") }} {{ item.entry.exception_until.isoformat() }}{% elif item.expired %} ({{ _("analysis.expired") }}){% endif %}</td>
       </tr>

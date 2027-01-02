@@ -3,6 +3,12 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) — versionnement sémantique.
 
 ## [Non publié]
+### Phase 9 : traitement des constats sur un seul écran (2027-01-02)
+- Bouton « Traiter les constats » : liste filtrée à gauche, constat à droite, avec la règle modifiable et le suivi.
+- « Enregistrer et passer au suivant » enregistre la règle dans la copie de travail et le suivi, sans recharger la page.
+- Champs à revoir signalés ; déplacement, suppression et correctif automatique accessibles depuis le constat.
+- Une règle corrigée passe le constat à « Corrigé ». Une saisie non enregistrée n'est jamais abandonnée sans confirmation.
+
 ### Phase 8 : Panorama et tous ses pare-feu (2027-01-02)
 - Import de l'archive « Panorama and devices config bundle » : chaque pare-feu est audité sur sa configuration complète,
   règles et réglages de Panorama compris, dans l'ordre réel ; remplacements locaux signalés.

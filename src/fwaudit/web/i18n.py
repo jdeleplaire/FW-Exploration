@@ -450,6 +450,37 @@ CATALOG: dict[str, dict[str, str]] = {
             "La copie a changé depuis cette analyse : relancez-la pour tenir compte des dernières "
             "modifications."
         ),
+        "desk.start": "Traiter les constats",
+        "desk.start.help": (
+            "Lire, corriger et suivre les constats l'un après l'autre, sans quitter la page."
+        ),
+        "desk.changes": "Voir les modifications de la copie",
+        "desk.moves": "Constats voisins",
+        "desk.previous": "← Précédent",
+        "desk.next": "Suivant →",
+        "desk.empty": "Aucun constat ne répond à ces filtres.",
+        "desk.saved": "Enregistré.",
+        "desk.saved.other": "Enregistré :",
+        "desk.last": "C'était le dernier constat de la liste.",
+        "desk.more": "Risque, référence et emplacement",
+        "desk.related": "Autres constats sur le même élément",
+        "desk.rule": "Corriger la règle dans la copie de travail",
+        "desk.rule.none": "Correction",
+        "desk.review": "à revoir",
+        "desk.move.none": "ne pas déplacer",
+        "desk.exception": "Demander une exception",
+        "desk.tracking.help": (
+            "Si la règle est modifiée, « À traiter » devient « Corrigé » à l'enregistrement. Le "
+            "score ne change qu'après une nouvelle analyse de la copie."
+        ),
+        "desk.save.next": "Enregistrer et passer au suivant",
+        "desk.save.stay": "Enregistrer",
+        "desk.delete": "Supprimer la règle et passer au suivant",
+        "desk.unsaved": "La saisie en cours n'est pas enregistrée. L'abandonner ?",
+        "desk.failed": (
+            "La demande n'a pas abouti. Votre saisie est conservée sur cette page : réessayez, ou "
+            "ouvrez l'application dans un autre onglet pour vérifier votre connexion."
+        ),
         "fix.title": "Correctif",
         "fix.log_end": "Active le log en fin de session.",
         "fix.disable": "Désactive la règle, sans la supprimer.",

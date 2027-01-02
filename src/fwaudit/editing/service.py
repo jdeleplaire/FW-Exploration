@@ -440,8 +440,8 @@ class WorkingCopyService:
 
     # --- Correctifs ---------------------------------------------------------------------------
 
-    def fix(self, copy_id: int, element_ids: Sequence[str], fix: Fix, control: str) -> int:
-        """Applique le correctif d'un contrôle à des règles ; retourne le nombre modifié.
+    def fix(self, copy_id: int, element_ids: Sequence[str], fix: Fix, control: str) -> list[str]:
+        """Applique le correctif d'un contrôle à des règles ; retourne celles modifiées.
 
         Les règles non modifiables, supprimées ou déjà corrigées sont laissées telles quelles.
 
@@ -451,7 +451,7 @@ class WorkingCopyService:
             ValidationError: aucune règle à corriger.
         """
         store = self._editable(copy_id, None)
-        done = 0
+        done: list[str] = []
         reason = "Aucune règle à corriger : déjà corrigée, supprimée, ou non modifiable."
         for element_id in element_ids[:FIX_MAX]:
             try:
@@ -459,14 +459,15 @@ class WorkingCopyService:
                 if fix is Fix.DELETE:
                     self._check_restorable(store, ref)
                 current = store.current(ref)
-                done += self._apply(store, ref, fixed(current, fix), control=control)
+                if self._apply(store, ref, fixed(current, fix), control=control):
+                    done.append(element_id)
             except NotFoundError:
                 continue
             except ValidationError as exc:
                 reason = str(exc)
         if not done:
             raise ValidationError(reason)
-        self._commit(store, "config.copy.fixed", control, {"rules": done})
+        self._commit(store, "config.copy.fixed", control, {"rules": len(done)})
         return done
 
     # --- Historique ---------------------------------------------------------------------------

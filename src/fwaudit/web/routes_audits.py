@@ -1,4 +1,4 @@
-"""Onglet Analyse : lancement, score, constats et leur suivi, rapports téléchargeables.
+"""Onglet Analyse : lancement, score, liste des constats, rapports téléchargeables.
 
 L'évaluation a lieu dans le worker ; les contrôles d'accès par projet sont faits par
 :class:`~fwaudit.audit_runs.service.AuditRunService`. Les pages sont utilisables sans JavaScript ;
@@ -7,33 +7,28 @@ HTMX ne fait que remplacer la liste des constats.
 
 from __future__ import annotations
 
-from datetime import date
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, Query
 from fastapi.responses import HTMLResponse, Response
-from pydantic import BeforeValidator, ConfigDict, Field, StringConstraints
+from pydantic import Field, StringConstraints
 
 from fwaudit.audit.levels import level_name
-from fwaudit.audit.result import Status
 from fwaudit.audit_runs.findings import (
     FindingCriteria,
-    TrackedFinding,
     Tracking,
     control_exceptions,
     finding_level,
-    fixable,
     scope_key,
     score,
     weights,
 )
-from fwaudit.audit_runs.service import AuditRunService, TrackingEntry, available_packs
+from fwaudit.audit_runs.service import AuditRunService, available_packs
 from fwaudit.auth.rbac import Permission
 from fwaudit.auth.service import AuthContext
 from fwaudit.core.errors import ValidationError
 from fwaudit.db.models import AuditRunRow, ConfigImportRow, JobRow
-from fwaudit.editing.service import WorkingCopyService
 from fwaudit.imports.service import ImportService
 from fwaudit.reports.formats import ReportFormat, render_report
 from fwaudit.web.deps import Ctx, Web
@@ -41,8 +36,6 @@ from fwaudit.web.render import CsrfForm, check_csrf, redirect
 from fwaudit.web.routes_imports import download
 
 router = APIRouter()
-#: Longueur d'un commentaire, retours à la ligne comptés double par le navigateur.
-TEXT_MAX = 4000
 
 
 def audit_url(audit_id: int) -> str:
@@ -60,17 +53,6 @@ class AuditForm(CsrfForm):
     packs: list[Annotated[str, StringConstraints(max_length=32)]] = Field(
         default_factory=list, max_length=20
     )
-
-
-class TrackingForm(CsrfForm):
-    """Suivi d'un constat."""
-
-    model_config = ConfigDict(str_max_length=TEXT_MAX)
-
-    status: Tracking
-    comment: str = ""
-    justification: str = ""
-    until: Annotated[date | None, BeforeValidator(lambda value: value or None)] = None
 
 
 def _job_state(web: Web, row: AuditRunRow) -> str | None:
@@ -95,6 +77,8 @@ def _outcome(web: Web, svc: AuditRunService, run: AuditRunRow) -> dict[str, Any]
         "covered": control_exceptions(overview.controls, exceptions),
         "criteria": criteria,
         "page": svc.findings(run).page(criteria),
+        "first": svc.findings(run).first(FindingCriteria(tracking=Tracking.TODO.value)),
+        "query": urlencode(criteria.params()),
         "url": lambda params: audit_url(run.id) + "?" + urlencode(params),
     }
 
@@ -165,116 +149,6 @@ def audit_detail(web: Web, ctx: Ctx, audit_id: int) -> Response:
     """Onglet Analyse sur une analyse donnée, avec filtres et pagination."""
     run = _service(web, ctx).get(audit_id)
     return _page(web, ctx, run.config_import, run)
-
-
-def _entry(item: TrackedFinding) -> TrackingEntry:
-    """Suivi enregistré d'un constat, ou valeurs initiales du formulaire."""
-    row = item.entry
-    if row is None:
-        return TrackingEntry(Tracking.TODO)
-    return TrackingEntry(item.tracking, row.comment, row.justification, row.exception_until)
-
-
-def _finding_page(
-    web: Web,
-    ctx: AuthContext,
-    target: tuple[AuditRunRow, TrackedFinding],
-    entry: TrackingEntry | None = None,
-    error: str | None = None,
-) -> Response:
-    """Fiche d'un constat ; ``entry`` réaffiche une saisie refusée."""
-    run, item = target
-    svc = _service(web, ctx)
-    overview = svc.overview(run)
-    controls = {c.rule_id: c for c in overview.controls}
-    concerned = set(item.row.affected)
-    return web.render(
-        "audits/finding.html",
-        ctx=ctx,
-        row=run.config_import,
-        active="analysis",
-        run=run,
-        item=item,
-        finding=item.row,
-        definer=finding_level(item.row),
-        level_name=level_name,
-        affected=[
-            (f.name, [c.name for c in f.contexts if c.id in concerned])
-            for f in overview.firewalls
-            if any(c.id in concerned for c in f.contexts)
-        ],
-        control=controls[item.row.rule_id],
-        entry=entry or _entry(item),
-        can_track=svc.can_run(run.config_import),
-        can_fix=controls[item.row.rule_id].fix is not None
-        and item.row.status == Status.NON_COMPLIANT.value
-        and not item.row.detail.get("partial")
-        and ctx.can(Permission.CONFIG_EDIT, run.config_import.project_id),
-        error=error,
-        status_code=400 if error else 200,
-    )
-
-
-@router.get("/audits/{audit_id}/findings/{finding_id}", response_class=HTMLResponse)
-def finding(web: Web, ctx: Ctx, audit_id: int, finding_id: int) -> Response:
-    """Fiche d'un constat : preuve, recommandation, référence et suivi."""
-    return _finding_page(web, ctx, _service(web, ctx).finding(audit_id, finding_id))
-
-
-@router.post("/audits/{audit_id}/findings/{finding_id}")
-def track_finding(
-    web: Web,
-    ctx: Ctx,
-    audit_id: int,
-    finding_id: int,
-    form: Annotated[TrackingForm, Form()],
-) -> Response:
-    """Enregistre le suivi d'un constat."""
-    check_csrf(web.token, form.csrf_token)
-    svc = _service(web, ctx)
-    entry = TrackingEntry(form.status, form.comment, form.justification, form.until)
-    try:
-        svc.track(audit_id, finding_id, entry)
-    except ValidationError as exc:
-        web.db.rollback()
-        return _finding_page(web, ctx, svc.finding(audit_id, finding_id), entry, str(exc))
-    web.db.commit()
-    return redirect(audit_url(audit_id) + "/findings/" + str(int(finding_id)))
-
-
-class FixForm(CsrfForm):
-    """Application d'un correctif : au constat, ou à tous ceux du contrôle."""
-
-    scope: Literal["one", "all"] = "one"
-
-
-@router.post("/audits/{audit_id}/findings/{finding_id}/fix")
-def fix_finding(
-    web: Web, ctx: Ctx, audit_id: int, finding_id: int, form: Annotated[FixForm, Form()]
-) -> Response:
-    """Applique le correctif du contrôle sur la copie de travail, créée au besoin."""
-    check_csrf(web.token, form.csrf_token)
-    svc = _service(web, ctx)
-    svc.get(audit_id, Permission.CONFIG_EDIT)
-    run, item = svc.finding(audit_id, finding_id)
-    copies = WorkingCopyService(web.db, web.state.clock, ctx)
-    fix = {c.rule_id: c.fix for c in svc.overview(run).controls}[item.row.rule_id]
-    try:
-        partial = item.row.detail.get("partial")
-        if fix is None or partial or item.row.status != Status.NON_COMPLIANT.value:
-            raise ValidationError("Aucun correctif automatique pour ce constat.")
-        copy = copies.open(run.import_id)
-        targets = (
-            [item.row.element_id]
-            if form.scope == "one"
-            else fixable(web.db, run, item.row.rule_id, web.state.clock.now().date())
-        )
-        copies.fix(copy.id, targets, fix, item.row.rule_id)
-    except ValidationError as exc:
-        web.db.rollback()
-        return _finding_page(web, ctx, svc.finding(audit_id, finding_id), error=str(exc))
-    web.db.commit()
-    return redirect("/imports/" + str(int(copy.id)) + "/changes")
 
 
 def report_response(

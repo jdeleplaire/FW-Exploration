@@ -1,0 +1,25 @@
+{# Champs d'une règle : values, actions, rule_types ; concerned : champs à signaler. #}
+{% macro mark(name) %}{% if name in concerned | default([]) %} <span class="verify">{{ _("desk.review") }}</span>{% endif %}{% endmacro %}
+{% macro list(name, rows=4) %}
+<div><label for="{{ name }}">{{ _("field." ~ name) }}{{ mark(name) }}</label>
+<textarea id="{{ name }}" name="{{ name }}" rows="{{ rows }}" spellcheck="false" aria-describedby="aide">{{ "\n" }}{{ values[name] }}</textarea></div>
+{% endmacro %}
+{% macro flag(name) %}
+<label class="check"><input type="checkbox" name="{{ name }}" value="true"{% if values[name] %} checked{% endif %}> {{ _("copy.flag." ~ name) }}{{ mark(name) }}</label>
+{% endmacro %}
+<div class="columns">
+  <div><label for="name">{{ _("field.name") }}</label><input id="name" name="name" value="{{ values.name }}" maxlength="255" required></div>
+  <div><label for="action">{{ _("field.action") }}</label><select id="action" name="action">{% for a in actions %}<option{% if a == values.action %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+  <div><label for="rule_type">{{ _("field.rule_type") }}</label><select id="rule_type" name="rule_type">{% for t in rule_types %}<option{% if t == values.rule_type %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+</div>
+{{ flag("enabled") }}
+<div class="columns">
+  <fieldset><legend>{{ _("copy.form.source") }}</legend>{{ list("source_zones", 3) }}{{ list("sources") }}{{ flag("negate_source") }}{{ list("users", 2) }}{{ list("source_hip", 1) }}</fieldset>
+  <fieldset><legend>{{ _("copy.form.destination") }}</legend>{{ list("destination_zones", 3) }}{{ list("destinations") }}{{ flag("negate_destination") }}{{ list("url_categories", 2) }}{{ list("destination_hip", 1) }}</fieldset>
+  <fieldset><legend>{{ _("copy.form.traffic") }}</legend>{{ list("applications") }}{{ list("services", 3) }}{{ list("profiles", 3) }}<p><small>{{ _("copy.form.profiles") }}</small></p></fieldset>
+  <fieldset><legend>{{ _("copy.form.other") }}</legend>{{ flag("log_start") }}{{ flag("log_end") }}
+    <label for="log_profile">{{ _("field.log_profile") }}</label><input id="log_profile" name="log_profile" value="{{ values.log_profile }}" maxlength="255">
+    <label for="schedule">{{ _("field.schedule") }}{{ mark("schedule") }}</label><input id="schedule" name="schedule" value="{{ values.schedule }}" maxlength="255">
+    {{ list("tags", 2) }}
+    <label for="comment">{{ _("field.comment") }}{{ mark("comment") }}</label><textarea id="comment" name="comment" rows="3">{{ "\n" }}{{ values.comment }}</textarea></fieldset>
+</div>

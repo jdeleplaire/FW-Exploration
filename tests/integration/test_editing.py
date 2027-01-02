@@ -469,10 +469,10 @@ def test_analysis_and_fixes_apply_to_the_copy(world: World) -> None:
     today = world.clock.now().date()
     targets = fixable(world.db, run, "ANSSI-FLT-006", today)
     assert targets
-    assert desk.svc.fix(desk.copy.id, targets, Fix.DELETE, "ANSSI-FLT-006") == len(targets)
+    assert desk.svc.fix(desk.copy.id, targets, Fix.DELETE, "ANSSI-FLT-006") == targets
     desk.verify()
     logs = fixable(world.db, run, "PAN-BP-005", today)
-    assert desk.svc.fix(desk.copy.id, logs, Fix.LOG_END, "PAN-BP-005") >= 1
+    assert desk.svc.fix(desk.copy.id, logs, Fix.LOG_END, "PAN-BP-005")
     desk.verify()
     desk.db.commit()
     with pytest.raises(ValidationError, match="Aucune règle à corriger"):

@@ -66,7 +66,7 @@ def rules(db: Session, import_id: int) -> list[ElementRow]:
     )
 
 
-def fields(html: str) -> dict[str, str]:
+def fields(html: str, start: str = '<p id="aide">') -> dict[str, str]:
     """Valeurs d'un formulaire de règle telles qu'un navigateur les renverrait."""
     found = {
         name: unescape(text).removeprefix("\n")
@@ -74,7 +74,7 @@ def fields(html: str) -> dict[str, str]:
             r'<textarea[^>]* name="(\w+)"[^>]*>(.*?)</textarea>', html, re.S
         )
     }
-    body = html[html.index('<p id="aide">') :]
+    body = html[html.index(start) :]
     for tag in re.findall(r"<input[^>]*>", body):
         name = re.search(r' name="(\w+)"', tag)
         value = re.search(r' value="([^"]*)"', tag)
@@ -82,8 +82,10 @@ def fields(html: str) -> dict[str, str]:
             found[name[1]] = unescape(value[1]) if value else ""
     for name, options in re.findall(r'<select[^>]* name="(\w+)">(.*?)</select>', body, re.S):
         chosen = re.search(r'<option(?: value="([^"]*)")? selected>([^<]*)', options)
+        # Sans choix explicite, un navigateur renvoie la première option.
+        chosen = chosen or re.search(r'<option(?: value="([^"]*)")?>([^<]*)', options)
         assert chosen is not None, name
-        found[name] = chosen[1] or chosen[2]
+        found[name] = chosen[2] if chosen[1] is None else chosen[1]
     return found
 
 
@@ -195,7 +197,7 @@ def test_fix_from_a_finding(client: TestClient, db: Session, csrf: str, settings
     url = first("PAN-BP-005")
     assert "Active le log en fin de session" in client.get(url).text
     data = {"csrf_token": csrf, "scope": "one"}
-    assert client.post(f"{url}/fix", data=data).headers["location"] == "/imports/2/changes"
+    assert client.post(f"{url}/fix", data=data).status_code == 303
     page = client.get("/imports/2/changes").text
     assert "Log en fin de session" in page and "PAN-BP-005" in page
     again = client.post(f"{url}/fix", data=data)

@@ -254,7 +254,9 @@ L'horloge du serveur doit être juste, sinon les codes à 6 chiffres sont refus�
 3. Sous **Importer une configuration**, choisissez le fichier, puis **Importer**. Attendez l'état « analysé ».
 4. Ouvrez la configuration, onglet **Analyse**, puis **Lancer l'analyse**. Avec Panorama, l'onglet **Arborescence** donne
    ensuite le score de chaque device group, template et pare-feu.
-5. Parcourez les constats, puis téléchargez les rapports PDF, Word ou Excel sous **Rapports**.
+5. **Traiter les constats** : lisez un constat, corrigez la règle et notez le suivi, puis **Enregistrer et passer au
+   suivant**. Les corrections vont dans une copie de travail ; analysez-la (onglet **Modifications**) pour voir le nouveau score.
+6. Sous l'onglet **Analyse**, téléchargez les rapports PDF, Word ou Excel sous **Rapports**.
 
 ## 12. Vérifier les sauvegardes
 Une sauvegarde chiffrée est faite chaque nuit à 2 h 30. Le lendemain, vérifiez qu'elle existe :
