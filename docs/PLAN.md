@@ -14,6 +14,7 @@ Règles permanentes : `CLAUDE.md`. Menaces : `docs/securite/modele-menaces.md`.
 | 6 | Rapports et exports | validée (2027-01-01) |
 | 7 | Paquet hors ligne et guides | validée (2027-01-01) ; livraison bloquée par CVE-2026-120664 et CVE-2026-159452 (§ 6) |
 | 8 | Panorama et tous ses pare-feu : export groupé, arborescence, audit par héritage, scores par niveau | validée (2027-01-02) ; à confirmer sur un export réel (§ 6) |
+| 9 | Traitement des constats sur un seul écran : liste, correction de la règle, suivi, constat suivant | terminée (2027-01-02), à valider |
 
 ## 1. État du dépôt avant la refonte
 37 500 lignes de code et 13 400 de tests. Base saine : typage strict, 99 % de couverture, parseurs PAN-OS et
@@ -269,6 +270,16 @@ Choix faits en phase 8 :
   Le suivi d'un constat hérité est alors à ressaisir, sa définition ayant un nouvel identifiant.
 - Mesure, avec 2 000 objets et 500 règles partagés : 45 équipements lus en 8 s et analysés en 11 s, 560 Mo de mémoire, soit
   environ 8 Mo et 0,4 s par pare-feu. Extrapolé, non mesuré : environ 300 pare-feu de cette taille dans les 4 Go du worker.
+
+Choix faits en phase 9 :
+- La fiche d'un constat devient l'écran de traitement, à la même adresse. Un seul enregistrement porte la règle et le suivi :
+  tout est accepté, ou rien. La copie de travail n'est créée que si la règle change.
+- Règle modifiée, supprimée ou corrigée automatiquement : « À traiter » devient « Corrigé ». Un autre choix est respecté.
+  Le score ne bouge qu'après une nouvelle analyse de la copie, qui seule confirme la correction.
+- Le correctif automatique met à jour le suivi et garde l'utilisateur sur la liste, au lieu d'ouvrir les modifications.
+- `static/findings.js`, local et sans dépendance : avertit d'une saisie non enregistrée et garde la saisie si une requête
+  échoue. Sans JavaScript, l'écran reste utilisable, page par page.
+- Seules les règles de sécurité se corrigent ici. Objets, réglages système et absence de rejet final : suivi seulement.
 
 ## 6. Points ouverts
 - Export groupé de Panorama : essayé sur une archive synthétique seulement, la disposition réelle n'étant pas publiée.

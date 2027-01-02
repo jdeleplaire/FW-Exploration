@@ -7,7 +7,7 @@ signalé « introuvable ». L'évaluation elle-même a lieu dans le worker (tâc
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from fwaudit.audit.levels import LevelScores
 from fwaudit.audit.loader import PackError, load_packs
-from fwaudit.audit.result import AuditResult
+from fwaudit.audit.result import AuditResult, Status
 from fwaudit.audit.rules import PackManifest, Severity
 from fwaudit.audit_runs.findings import (
     FindingStore,
@@ -33,7 +33,7 @@ from fwaudit.auth.service import AuthContext
 from fwaudit.core.clock import Clock
 from fwaudit.core.errors import NotFoundError, ValidationError
 from fwaudit.db import audit_log, jobs
-from fwaudit.db.models import AuditRunRow, ConfigImportRow, FindingTrackingRow
+from fwaudit.db.models import AuditRunRow, ConfigImportRow, FindingRow, FindingTrackingRow
 from fwaudit.reports.formats import ReportFormat
 from fwaudit.reports.view import FollowUp, ReportData, ReportInfo
 
@@ -266,14 +266,7 @@ class AuditRunService:
         run = self.get(audit_id, Permission.AUDIT_RUN)
         _run, found = self.finding(audit_id, finding_id)
         entry.check(self._clock.now().date())
-        target = found.entry
-        if target is None:
-            target = FindingTrackingRow(
-                project_id=run.config_import.project_id,
-                rule_id=found.row.rule_id,
-                element_id=found.row.tracking_id,
-            )
-            self._db.add(target)
+        target = found.entry or self._new_entry(run, found.row)
         target.status = entry.status.value
         target.comment = entry.comment.strip()
         target.justification = entry.justification.strip()
@@ -292,6 +285,53 @@ class AuditRunService:
                 "until": target.exception_until.isoformat() if target.exception_until else None,
             },
         )
+
+    def _new_entry(self, run: AuditRunRow, finding: FindingRow) -> FindingTrackingRow:
+        entry = FindingTrackingRow(
+            project_id=run.config_import.project_id,
+            rule_id=finding.rule_id,
+            element_id=finding.tracking_id,
+        )
+        self._db.add(entry)
+        return entry
+
+    def mark_fixed(self, audit_id: int, rule_id: str, element_ids: Sequence[str]) -> None:
+        """Passe à « corrigé » les constats d'un contrôle sur des règles qui viennent de l'être.
+
+        Commentaires et justifications sont conservés.
+
+        Raises:
+            NotFoundError: analyse invisible.
+            PermissionDeniedError: suivi non autorisé sur ce projet.
+        """
+        run = self.get(audit_id, Permission.AUDIT_RUN)
+        rows = self._db.scalars(
+            select(FindingRow).where(
+                FindingRow.run_id == run.id,
+                FindingRow.rule_id == rule_id,
+                FindingRow.status == Status.NON_COMPLIANT.value,
+                FindingRow.element_id.in_(element_ids),
+            )
+        )
+        findings = {row.tracking_id: row for row in rows}
+        known = self._db.scalars(
+            select(FindingTrackingRow).where(
+                FindingTrackingRow.project_id == run.config_import.project_id,
+                FindingTrackingRow.rule_id == rule_id,
+                FindingTrackingRow.element_id.in_(findings),
+            )
+        )
+        entries = {entry.element_id: entry for entry in known}
+        for tracking_id, row in findings.items():
+            entry = entries.get(tracking_id) or self._new_entry(run, row)
+            entry.status = Tracking.FIXED.value
+            entry.comment = entry.comment or ""
+            entry.justification = entry.justification or ""
+            entry.exception_until = None
+            entry.updated_by = self._ctx.user_id
+            entry.updated_at = self._clock.now()
+        self._db.flush()
+        self._audit("audit.finding.fixed", run, {"rule": rule_id, "findings": len(findings)})
 
     def report(
         self, audit_id: int, report_format: ReportFormat, weighting: Mapping[Severity, int]

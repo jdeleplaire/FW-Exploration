@@ -1,56 +1,120 @@
 {% extends "base.html" %}
 {% block title %}{{ finding.rule_id }} — {{ finding.element_name }}{% endblock %}
+{% block head %}
+  <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"selfRequestsOnly":true,"historyCacheSize":0,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"400","swap":true},{"code":"[45]..","swap":false,"error":true}]}'>
+  <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/findings.js" defer></script>
+{% endblock %}
+{% block main_attributes %} class="wide"{% endblock %}
 {% block content %}
-<h1>{{ control.title }}</h1>
-<p>{{ _("audit_severity." ~ finding.severity) }} · {{ _("finding_status." ~ finding.status) }} · <code>{{ finding.rule_id }}</code> · <a href="/audits/{{ run.id }}">{{ _("finding.back") }}</a></p>
+<h1>{{ row.project.name }}</h1>
 {% include "explore/_tabs.html" %}
-<p><strong>{{ finding.message }}</strong></p>
-<dl class="facts">
-  <dt>{{ _("analysis.element") }}</dt><dd>{{ finding.element_name }}{% if item.linked %} — <a href="/imports/{{ row.id }}/elements/{{ item.linked }}">{{ _("finding.open") }}</a>{% endif %}</dd>
-  {% if definer %}<dt>{{ _("levels.defined") }}</dt><dd>{{ level_name(definer) }}. {{ _("levels.fix") }}</dd>
-  <dt>{{ _("levels.concerned") }}</dt><dd>{% for name, contexts in affected %}{{ name }} ({{ contexts | join(", ") }}){% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
-  <dt>{{ _("finding.location") }}</dt><dd>{{ finding.device }} / {{ finding.context }}{% if definer %} ({{ _("levels.sample") }}){% endif %}</dd>
-  {% with source = finding.detail.source %}{% if source %}<dt>{{ _("finding.source") }}</dt><dd>{{ source.file }}{% if source.line_start %}, {{ _("finding.line") }} {{ source.line_start }}{% endif %}{% if source.xpath %}<br><code class="wrap">{{ source.xpath }}</code>{% endif %}</dd>{% endif %}{% endwith %}
-  <dt>{{ _("finding.risk") }}</dt><dd>{{ control.description }}</dd>
-  <dt>{{ _("finding.remediation") }}</dt><dd>{{ control.remediation }}</dd>
-  <dt>{{ _("analysis.reference") }}</dt><dd>{{ control.reference.document }}{% if control.reference.version %}, {{ control.reference.version }}{% endif %}{% if control.reference.section %}, {{ control.reference.section }}{% endif %}{% if control.reference_a_verifier %} <span class="verify">({{ _("analysis.verify") }})</span>{% endif %}{% if control.reference.url %}<br><code class="wrap">{{ control.reference.url }}</code>{% endif %}</dd>
-  {% if control.false_positives %}<dt>{{ _("finding.limits") }}</dt><dd>{% for text in control.false_positives %}{{ text }}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
-</dl>
-{% if finding.detail.evidence %}
-<h2>{{ _("finding.evidence") }}</h2>
-<table>
-  <thead><tr><th scope="col">{{ _("finding.fact") }}</th><th scope="col">{{ _("finding.value") }}</th></tr></thead>
-  <tbody>{% for fact in finding.detail.evidence %}<tr><td>{{ fact.label }}</td><td>{{ fact.value }}</td></tr>{% endfor %}</tbody>
-</table>
-{% endif %}
-{% if can_fix %}
-<section class="card" aria-labelledby="titre-correctif">
-  <h2 id="titre-correctif">{{ _("fix.title") }}</h2>
-  <p>{{ _("fix." ~ control.fix.value) }} {{ _("fix.help") }}</p>
-  <form method="post" action="/audits/{{ run.id }}/findings/{{ finding.id }}/fix" class="row">
+<p><a href="/audits/{{ run.id }}{% if filter %}?{{ filter }}{% endif %}">{{ _("finding.back") }}</a>{% if correction and correction.copy %} · <a href="/imports/{{ correction.copy.id }}/changes" target="_blank" rel="noopener">{{ _("desk.changes") }}</a>{% endif %}</p>
+{% with here = "/audits/" ~ run.id ~ "/findings/" ~ finding.id, target = "#liste", anchor = "" %}{% include "audits/_filters.html" %}{% endwith %}
+<p id="echec" class="alert error" role="alert" hidden>{{ _("desk.failed") }}</p>
+<div id="atelier" class="desk" data-unsaved="{{ _("desk.unsaved") }}"
+     hx-boost="true" hx-target="#constat" hx-select="#constat" hx-swap="outerHTML show:#constat:top" hx-select-oob="#liste">
+<section class="desk-list" aria-label="{{ _("analysis.findings") }}" tabindex="0">
+<div id="liste">
+  {% if can_track %}{% for form in ["traitement", "correctif"] %}<input type="hidden" name="filter" form="{{ form }}" value="{{ filter }}">{% endfor %}{% endif %}
+  <p role="status">{{ _("analysis.findings") }} : {{ page.total }} · {{ _("analysis.page") }} {{ page.page }} / {{ page.pages }}</p>
+  <nav class="row" aria-label="{{ _("desk.moves") }}">
+    {% if around.previous %}<a href="{{ url(around.previous) }}">{{ _("desk.previous") }}</a>{% endif %}
+    {% if around.next %}<a href="{{ url(around.next) }}">{{ _("desk.next") }}</a>{% endif %}
+  </nav>
+  <ol>
+  {% for other in page.items %}
+    <li><a href="{{ url(other.row.id) }}"{% if other.row.id == finding.id %} aria-current="true"{% endif %}>
+      <strong class="audit-{{ other.row.severity }}">{{ _("audit_severity." ~ other.row.severity) }}</strong> · {{ _("tracking." ~ other.tracking.value) }}{% if other.row.status == "undetermined" %} · {{ _("finding_status.undetermined") }}{% endif %}<br>
+      {{ other.row.message }}<br><small>{{ other.row.rule_id }} · {{ other.row.device }} / {{ other.row.context }}</small></a></li>
+  {% else %}<li>{{ _("desk.empty") }}</li>{% endfor %}
+  </ol>
+  <nav class="pager" aria-label="Pagination" hx-target="#liste" hx-select="#liste" hx-swap="outerHTML" hx-select-oob="unset">
+    {% if page.page > 1 %}<a href="{{ leaf(page.page - 1) }}">{{ _("pager.previous") }}</a>{% endif %}
+    {% if page.page < page.pages %}<a href="{{ leaf(page.page + 1) }}">{{ _("pager.next") }}</a>{% endif %}
+  </nav>
+</div>
+</section>
+<article id="constat" class="desk-finding" data-here="/audits/{{ run.id }}/findings/{{ finding.id }}"{% if failure %} data-refused{% endif %}>
+  {% if saved %}<p class="alert notice" role="status">{% if saved.row.id == finding.id %}{{ _("desk.saved") }}{% if not around.next %} {{ _("desk.last") }}{% endif %}{% else %}{{ _("desk.saved.other") }} <a href="{{ url(saved.row.id) }}">{{ saved.row.message }}</a>{% endif %}</p>{% endif %}
+  {% if failure %}<p class="alert error" role="alert">{{ failure }}</p>{% endif %}
+  <h2 tabindex="-1">{{ control.title }}</h2>
+  <p>{{ _("audit_severity." ~ finding.severity) }} · {{ _("finding_status." ~ finding.status) }} · {{ _("tracking." ~ item.tracking.value) }} · <code>{{ finding.rule_id }}</code></p>
+  <p><strong>{{ finding.message }}</strong></p>
+  <p><strong>{{ _("finding.remediation") }} :</strong> {{ control.remediation }}</p>
+  {% if finding.detail.evidence %}
+  <table>
+    <caption>{{ _("finding.evidence") }}</caption>
+    <thead><tr><th scope="col">{{ _("finding.fact") }}</th><th scope="col">{{ _("finding.value") }}</th></tr></thead>
+    <tbody>{% for fact in finding.detail.evidence %}<tr><td>{{ fact.label }}</td><td>{{ fact.value }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+  {% if definer %}<p>{{ _("levels.defined") }} : <strong>{{ level_name(definer) }}</strong>. {{ _("levels.fix") }} {{ _("levels.concerned") }} : {% for name, contexts in affected %}{{ name }} ({{ contexts | join(", ") }}){% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+  <details>
+    <summary>{{ _("desk.more") }}</summary>
+    <dl class="facts">
+      <dt>{{ _("analysis.element") }}</dt><dd>{{ finding.element_name }}{% if item.linked %} — <a href="/imports/{{ row.id }}/elements/{{ item.linked }}" target="_blank" rel="noopener">{{ _("finding.open") }}</a>{% endif %}</dd>
+      <dt>{{ _("finding.location") }}</dt><dd>{{ finding.device }} / {{ finding.context }}{% if definer %} ({{ _("levels.sample") }}){% endif %}</dd>
+      {% with source = finding.detail.source %}{% if source %}<dt>{{ _("finding.source") }}</dt><dd>{{ source.file }}{% if source.line_start %}, {{ _("finding.line") }} {{ source.line_start }}{% endif %}{% if source.xpath %}<br><code class="wrap">{{ source.xpath }}</code>{% endif %}</dd>{% endif %}{% endwith %}
+      <dt>{{ _("finding.risk") }}</dt><dd>{{ control.description }}</dd>
+      <dt>{{ _("analysis.reference") }}</dt><dd>{{ control.reference.document }}{% if control.reference.version %}, {{ control.reference.version }}{% endif %}{% if control.reference.section %}, {{ control.reference.section }}{% endif %}{% if control.reference_a_verifier %} <span class="verify">({{ _("analysis.verify") }})</span>{% endif %}{% if control.reference.url %}<br><code class="wrap">{{ control.reference.url }}</code>{% endif %}</dd>
+      {% if control.false_positives %}<dt>{{ _("finding.limits") }}</dt><dd>{% for text in control.false_positives %}{{ text }}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
+    </dl>
+  </details>
+  {% if related %}<p>{{ _("desk.related") }} : {% for other in related %}<a href="{{ url(other.id) }}">{{ other.rule_id }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  {% if can_fix %}
+  <form id="correctif" method="post" action="/audits/{{ run.id }}/findings/{{ finding.id }}/fix" class="card row" hx-disabled-elt="#constat button">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <span><strong>{{ _("fix.title") }}</strong> : {{ _("fix." ~ control.fix.value) }} {{ _("fix.help") }}</span>
     <button type="submit" name="scope" value="one">{{ _("fix.one") }}</button>
     <button type="submit" name="scope" value="all">{{ _("fix.all") }}</button>
   </form>
-</section>
-{% endif %}
-<section class="card" aria-labelledby="titre-suivi">
-  <h2 id="titre-suivi">{{ _("analysis.tracking") }}</h2>
-  {% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}
-  {% if item.expired %}<p class="alert warning" role="status">{{ _("finding.expired") }}</p>{% endif %}
+  {% endif %}
   {% if can_track %}
-  <form method="post" action="/audits/{{ run.id }}/findings/{{ finding.id }}">
+  <form id="traitement" method="post" action="/audits/{{ run.id }}/findings/{{ finding.id }}" hx-disabled-elt="#constat button">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label for="suivi">{{ _("analysis.tracking") }}</label>
-    <select id="suivi" name="status">{% for choice in ["todo", "in_progress", "fixed", "exception"] %}<option value="{{ choice }}"{% if choice == entry.status.value %} selected{% endif %}>{{ _("tracking." ~ choice) }}</option>{% endfor %}</select>
-    <label for="commentaire">{{ _("finding.comment") }}</label>
-    <textarea id="commentaire" name="comment" rows="3" maxlength="2000">{{ entry.comment }}</textarea>
-    <label for="justification">{{ _("finding.justification") }}</label>
-    <textarea id="justification" name="justification" rows="3" maxlength="2000" aria-describedby="aide-exception">{{ entry.justification }}</textarea>
-    <label for="fin">{{ _("finding.until") }}</label>
-    <input id="fin" name="until" type="date" value="{{ entry.until.isoformat() if entry.until else "" }}" aria-describedby="aide-exception">
-    <p id="aide-exception"><small>{{ _("finding.exception.help") }}</small></p>
-    <button type="submit">{{ _("finding.save") }}</button>
+    {% if correction %}
+    <section class="card" aria-labelledby="titre-regle">
+      <h3 id="titre-regle">{{ _("desk.rule") if correction.draft else _("desk.rule.none") }}</h3>
+      {% if correction.draft %}
+      <input type="hidden" name="edited" value="true">
+      <input type="hidden" name="revision" value="{{ correction.copy.revision if correction.copy else 0 }}">
+      {% if correction.exemplars > 1 %}<p class="alert warning">⚠ {{ _("copy.shared") }} {{ correction.exemplars }}.</p>{% endif %}
+      <p id="aide"><small>{{ _("copy.form.help") }}</small></p>
+      {% include "editing/_fields.html" %}
+      <div class="row">
+        <label for="place">{{ _("copy.move") }}</label>
+        <select id="place" name="move"><option value="">{{ _("desk.move.none") }}</option>{% for where in ["before", "after", "top", "bottom"] %}<option value="{{ where }}"{% if values.move == where %} selected{% endif %}>{{ _("copy.where." ~ where) }}</option>{% endfor %}</select>
+        <label for="cible">{{ _("copy.move.target") }}</label>
+        <input id="cible" name="target" maxlength="255" value="{{ values.target or "" }}" aria-describedby="aide-cible">
+        <small id="aide-cible">{{ _("copy.move.help") }}</small>
+      </div>
+      {% else %}<p>{{ correction.refusal }}</p>{% endif %}
+    </section>
+    {% endif %}
+    <section class="card" aria-labelledby="titre-suivi">
+      <h3 id="titre-suivi">{{ _("analysis.tracking") }}</h3>
+      {% if item.expired %}<p class="alert warning" role="status">{{ _("finding.expired") }}</p>{% endif %}
+      <label for="suivi">{{ _("analysis.tracking") }}</label>
+      <select id="suivi"{% if correction and correction.draft %} aria-describedby="aide-suivi"{% endif %} name="status">{% for choice in ["todo", "in_progress", "fixed", "exception"] %}<option value="{{ choice }}"{% if choice == entry.status.value %} selected{% endif %}>{{ _("tracking." ~ choice) }}</option>{% endfor %}</select>
+      {% if correction and correction.draft %}<small id="aide-suivi">{{ _("desk.tracking.help") }}</small>{% endif %}
+      <label for="commentaire">{{ _("finding.comment") }}</label>
+      <textarea id="commentaire" name="note" rows="2" maxlength="2000">{{ "\n" }}{{ entry.comment }}</textarea>
+      <details{% if entry.status.value == "exception" or item.expired %} open{% endif %}>
+        <summary>{{ _("desk.exception") }}</summary>
+        <label for="justification">{{ _("finding.justification") }}</label>
+        <textarea id="justification" name="justification" rows="2" maxlength="2000" aria-describedby="aide-exception">{{ "\n" }}{{ entry.justification }}</textarea>
+        <label for="fin">{{ _("finding.until") }}</label>
+        <input id="fin" name="until" type="date" value="{{ entry.until.isoformat() if entry.until else "" }}" aria-describedby="aide-exception">
+        <p id="aide-exception"><small>{{ _("finding.exception.help") }}</small></p>
+      </details>
+      {% if item.entry %}<p><small>{{ _("finding.updated") }} : {{ item.entry.updated_at.strftime("%Y-%m-%d %H:%M") }} UTC{% if item.entry.author %} {{ _("finding.by") }} {{ item.entry.author.username }}{% endif %}</small></p>{% endif %}
+    </section>
+    <p class="desk-save">
+      <button type="submit" name="then" value="next">{{ _("desk.save.next") }}</button>
+      <button type="submit" name="then" value="stay">{{ _("desk.save.stay") }}</button>
+      {% if correction and correction.draft %}<button type="submit" name="then" value="delete" class="danger">{{ _("desk.delete") }}</button>{% endif %}
+    </p>
   </form>
   {% else %}
   <dl class="facts">
@@ -60,6 +124,6 @@
     {% if entry.until %}<dt>{{ _("finding.until") }}</dt><dd>{{ entry.until.isoformat() }}</dd>{% endif %}
   </dl>
   {% endif %}
-  {% if item.entry %}<p><small>{{ _("finding.updated") }} : {{ item.entry.updated_at.strftime("%Y-%m-%d %H:%M") }} UTC{% if item.entry.author %} {{ _("finding.by") }} {{ item.entry.author.username }}{% endif %}</small></p>{% endif %}
-</section>
+</article>
+</div>
 {% endblock %}

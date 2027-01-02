@@ -225,7 +225,7 @@ def test_web_analysis(client: TestClient, world: World) -> None:
     filtered = client.get(f"/audits/{run.id}", params={"rule": "ANSSI-FLT-001"}).text
     assert "Constats : 1 " in filtered
     url = f"/audits/{run.id}/findings/{finding_of(svc, run, 'ANSSI-FLT-001').row.id}"
-    assert f'href="{url}"' in filtered
+    assert f'href="{url}?rule=ANSSI-FLT-001"' in filtered
 
     detail = client.get(url).text
     for expected in ("Preuve", "Toute source", "Recommandation", "DAT-NT", "Voir l&#39;élément"):
@@ -233,7 +233,7 @@ def test_web_analysis(client: TestClient, world: World) -> None:
     assert f'href="/imports/{run.import_id}/elements/rule-' in detail
     data = {
         "status": "exception",
-        "comment": "<b>vu</b>",
+        "note": "<b>vu</b>",
         "justification": "Banc de test\r\nisolé",
         "until": "",
         "csrf_token": csrf,
@@ -244,9 +244,9 @@ def test_web_analysis(client: TestClient, world: World) -> None:
     assert "&lt;b&gt;vu&lt;/b&gt;" in refused.text  # la saisie n'est pas perdue
     data["until"] = (today + timedelta(days=30)).isoformat()
     assert client.post(url, data={**data, "until": "demain"}).status_code == 400
-    assert client.post(url, data={**data, "comment": "x" * 5000}).status_code == 400
+    assert client.post(url, data={**data, "note": "x" * 5000}).status_code == 400
     saved = client.post(url, data=data)
-    assert saved.status_code == 303 and saved.headers["location"] == url
+    assert saved.status_code == 303 and saved.headers["location"].partition("?")[0] == url
     page = client.get(f"/audits/{run.id}", params={"tracking": "exception"}).text
     assert "Constats : 1 " in page and f"jusqu&#39;au {data['until']}" in page
     assert "contrôles couverts par des exceptions : 1" in page

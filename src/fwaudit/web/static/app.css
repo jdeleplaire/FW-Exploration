@@ -103,3 +103,25 @@ label.check input { width: auto; }
             background: #f6f8fa; }
 .commands:focus-visible { outline: 3px solid #e08a00; outline-offset: 1px; }
 .spaced { margin: 1rem 0; }
+/* Traitement des constats : liste à gauche, constat à droite */
+a.button { display: inline-block; padding: .45rem 1rem; border-radius: 4px; background: var(--accent);
+           color: #fff; text-decoration: none; }
+.desk { display: grid; grid-template-columns: minmax(17rem, 24rem) minmax(0, 1fr); gap: 1rem;
+        align-items: start; margin-top: 1rem; }
+.desk-list { position: sticky; top: 0; max-height: 100vh; overflow: auto; padding: 0 .5rem;
+             border: 1px solid var(--border); background: var(--card); }
+.desk-list ol { list-style: none; margin: 0; padding: 0; }
+.desk-list li { border-top: 1px solid var(--border); font-size: 13px; }
+.desk-list li a { display: block; padding: .4rem .5rem; color: var(--fg); text-decoration: none;
+                  border-left: 4px solid transparent; overflow-wrap: anywhere; }
+.desk-list li a:hover { background: #f0f4fa; }
+.desk-list li a[aria-current] { border-left-color: var(--accent); background: #e9edf3; }
+.desk-list:focus-visible { outline: 3px solid #e08a00; outline-offset: 1px; }
+.desk-finding h2 { margin-top: 0; outline: none; }
+.desk-finding caption { text-align: left; font-weight: 600; }
+.desk-save { position: sticky; bottom: 0; margin: 0; padding: .5rem 0; background: var(--bg);
+             border-top: 1px solid var(--border); }
+@media (max-width: 60rem) {
+  .desk { grid-template-columns: minmax(0, 1fr); }
+  .desk-list { position: static; max-height: 35vh; }
+}

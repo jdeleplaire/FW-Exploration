@@ -1,0 +1,25 @@
+{# Filtres des constats : here (adresse), target (zone remplacée), anchor. #}
+<form id="filtres" method="get" action="{{ here }}" class="row filters" role="search"
+      hx-get="{{ here }}" hx-trigger="input delay:400ms, submit"
+      hx-target="{{ target }}" hx-select="{{ target }}" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
+  {% for name, prefix, value, choices in [
+    ("severity", "audit_severity.", criteria.severity, ["critical", "high", "medium", "low", "info"]),
+    ("status", "finding_status.", criteria.status, ["non_compliant", "undetermined"]),
+    ("tracking", "tracking.", criteria.tracking, ["todo", "in_progress", "fixed", "exception"])] %}
+  <label for="f-{{ name }}">{{ _({"severity": "analysis.severity", "status": "analysis.result", "tracking": "analysis.tracking"}[name]) }}</label>
+  <select id="f-{{ name }}" name="{{ name }}"><option value="">{{ _("analysis.all") }}</option>{% for choice in choices %}<option value="{{ choice }}"{% if choice == value %} selected{% endif %}>{{ _(prefix ~ choice) }}</option>{% endfor %}</select>
+  {% endfor %}
+  <label for="f-rule">{{ _("analysis.control") }}</label>
+  <select id="f-rule" name="rule"><option value="">{{ _("analysis.all") }}</option>{% for c in overview.controls if c.findings or c.undetermined %}<option value="{{ c.rule_id }}"{% if c.rule_id == criteria.rule %} selected{% endif %}>{{ c.rule_id }}</option>{% endfor %}</select>
+  {% if levels %}
+  <label for="f-level">{{ _("levels.defined") }}</label>
+  <select id="f-level" name="level"><option value="">{{ _("analysis.all") }}</option>{% for l in levels.levels if l.audited %}<option value="{{ scope_key(l.scope.ref) }}"{% if scope_key(l.scope.ref) == criteria.level %} selected{% endif %}>{{ level_name(l.scope.ref) }}</option>{% endfor %}</select>
+  <label class="check"><input type="checkbox" name="inherited" value="1"{% if criteria.inherited %} checked{% endif %}> {{ _("levels.with") }}</label>
+  <label for="f-firewall">{{ _("levels.firewall") }}</label>
+  <select id="f-firewall" name="firewall"><option value="">{{ _("analysis.all") }}</option>{% for f in levels.firewalls %}<option value="{{ f.firewall.id }}"{% if f.firewall.id == criteria.firewall %} selected{% endif %}>{{ f.firewall.name }}</option>{% endfor %}</select>
+  {% endif %}
+  <label for="f-q">{{ _("analysis.search") }}</label>
+  <input id="f-q" name="q" type="search" maxlength="200" value="{{ criteria.search }}">
+  <button type="submit">{{ _("analysis.apply") }}</button>
+  <a href="{{ here }}{{ anchor }}">{{ _("analysis.reset") }}</a>
+</form>
