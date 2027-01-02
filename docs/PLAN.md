@@ -12,7 +12,7 @@ Règles permanentes : `CLAUDE.md`. Menaces : `docs/securite/modele-menaces.md`.
 | 4 | Moteur d'audit, score, suivi des constats | validée (2027-01-01) |
 | 5 | Édition et commandes set | validée (2027-01-01) |
 | 6 | Rapports et exports | validée (2027-01-01) |
-| 7 | Paquet hors ligne et guides | validée (2027-01-01) ; livraison bloquée par CVE-2026-120664 (§ 6) |
+| 7 | Paquet hors ligne et guides | validée (2027-01-01) ; livraison bloquée par CVE-2026-120664 et CVE-2026-159452 (§ 6) |
 | 8 | Panorama et tous ses pare-feu : export groupé, arborescence, audit par héritage, scores par niveau | terminée (2027-01-02), à valider |
 
 ## 1. État du dépôt avant la refonte
@@ -301,6 +301,8 @@ Choix faits en phase 8 :
   sur 27 ont une référence vérifiée. Les six PDF de l'ANSSI (Licence Ouverte) sont dans le dépôt : exception
   accordée le 2027-01-01 à la limite de 500 Ko, pour ces seuls fichiers et plafonnée à 3 500 Ko.
   Le contrôle « données réelles » les exempte aussi, à empreinte SHA-256 identique seulement.
+- CVE-2026-159452 (`sqlite-libs` 3.54.1-r2, haute), relevée par la CI le 2027-01-02 : aucun correctif dans Alpine 3.25. Edge a la
+  version 3.55.0-r1, dont l'effet sur cette CVE n'est pas vérifié. Elle bloque aussi la livraison ; aucune exception posée.
 - CVE-2026-120664 (OpenSSL 3.5.10, haute, publiée le 2026-12-22) : aucun correctif dans Alpine 3.25 ni edge au
   2027-01-01. Le scan d'image échoue, comme prévu par D8 ; aucune exception n'est posée. Le défaut demande un
   rappel de vérification qui accepte toutes les erreurs de certificat, ce que l'application n'utilise pas.
