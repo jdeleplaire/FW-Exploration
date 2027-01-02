@@ -1,5 +1,5 @@
 <nav class="tabs" aria-label="{{ _("explore.tabs") }}">
-  {% for key, href in [("security", "/imports/" ~ row.id ~ "/security"), ("system", "/imports/" ~ row.id ~ "/system"), ("analysis", "/imports/" ~ row.id ~ "/analysis"), ("changes", "/imports/" ~ row.id ~ "/changes")] %}
+  {% for key, href in [("security", "/imports/" ~ row.id ~ "/security"), ("system", "/imports/" ~ row.id ~ "/system"), ("analysis", "/imports/" ~ row.id ~ "/analysis")] + ([("levels", "/imports/" ~ row.id ~ "/levels")] if row.central else []) + [("changes", "/imports/" ~ row.id ~ "/changes")] %}
   <a href="{{ href }}"{% if key == active %} aria-current="page"{% endif %}>{{ _("explore.tab." ~ key) }}</a>
   {% endfor %}
 </nav>

@@ -54,8 +54,12 @@ done
 [[ $(basename "$package") =~ ^fwaudit-([0-9]+\.[0-9]+\.[0-9]+)\.tar$ ]] \
   || die "nom de paquet inattendu : $(basename "$package")"
 version=${BASH_REMATCH[1]}
-server=${server:-$(hostname -f 2> /dev/null || hostname)}
-[[ $server =~ ^[A-Za-z0-9]([A-Za-z0-9.-]{0,62}[A-Za-z0-9])?$ ]] || die "nom de serveur invalide : $server"
+if [ -z "$server" ]; then
+  server=$(hostname -f 2> /dev/null || hostname)
+  # Un certificat limite ce nom à 64 caractères : au-delà, le nom court.
+  [ ${#server} -le 64 ] || server=${server%%.*}
+fi
+[[ $server =~ ^[A-Za-z0-9]([A-Za-z0-9.-]{0,62}[A-Za-z0-9])?$ ]] || die "nom de serveur invalide (64 caractères au plus) : $server ; précisez --nom"
 [[ -z $address || $address =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || die "adresse IPv4 invalide : $address"
 [[ -z $port || $port =~ ^[1-9][0-9]{3,4}$ ]] && [ "${port:-1024}" -ge 1024 ] && [ "${port:-1024}" -le 65535 ] \
   || die "port invalide (1024 à 65535) : $port"

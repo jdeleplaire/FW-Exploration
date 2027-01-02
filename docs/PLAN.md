@@ -12,7 +12,8 @@ Règles permanentes : `CLAUDE.md`. Menaces : `docs/securite/modele-menaces.md`.
 | 4 | Moteur d'audit, score, suivi des constats | validée (2027-01-01) |
 | 5 | Édition et commandes set | validée (2027-01-01) |
 | 6 | Rapports et exports | validée (2027-01-01) |
-| 7 | Paquet hors ligne et guides | validée (2027-01-01) ; livraison bloquée par CVE-2026-120664 (§ 6) |
+| 7 | Paquet hors ligne et guides | validée (2027-01-01) ; livraison bloquée par CVE-2026-120664 et CVE-2026-159452 (§ 6) |
+| 8 | Panorama et tous ses pare-feu : export groupé, arborescence, audit par héritage, scores par niveau | validée (2027-01-02) ; à confirmer sur un export réel (§ 6) |
 
 ## 1. État du dépôt avant la refonte
 37 500 lignes de code et 13 400 de tests. Base saine : typage strict, 99 % de couverture, parseurs PAN-OS et
@@ -96,6 +97,11 @@ Import : fichier ► chiffrement et dépôt ► tâche ► parseur constructeur 
 | D26 | Réseau de `web` sans traduction d'adresse | coupe la sortie vers internet sans fermer le port publié |
 | D27 | Podman rootless à côté de Docker, par services Quadlet, sans Compose | aucun démon ni droit root ; `podman-compose` refuse notre fichier, et Podman ignore l'option de D26 : réseau `Internal` à la place |
 | D28 | Script de déploiement Podman en bash, livré dans le paquet signé | relançable, sauvegarde d'abord, signature exigée sauf option d'essai ; pas de retour arrière automatique, qui effacerait des données |
+| D29 | Image constructible avec Podman seul ; Docker devient facultatif | un poste ou serveur sans Docker ne doit pas en installer un pour construire ; la publication par la CI reste faite avec Docker |
+| D30 | Export groupé de Panorama : chaque pare-feu est audité sur sa configuration complète (règles et réglages poussés, puis les siens), dans l'ordre réel | demande du 2027-01-02 ; l'export de Panorama fait foi, la copie poussée présente dans un fichier de pare-feu est mise de côté et signalée |
+| D31 | Un constat hérité est rattaché une seule fois au niveau qui le définit (`audit/levels.py`, migration 0006) ; chaque niveau a un score propre et un score avec héritage | on corrige là où la règle est écrite ; le suivi porte sur cette définition |
+| D32 | Masquage, redondance ou non-usage valable pour une partie seulement des pare-feu : rattaché au device group où il se produit, sans correctif automatique | supprimer la règle à son niveau la retirerait aux pare-feu où elle sert |
+| D33 | Score moyen : moyenne simple des pare-feu, console exclue | demande du 2027-01-02 ; un petit site compte autant qu'un grand |
 
 ## 3. Dépendances proposées
 Versions résolues le 2027-01-01 avec empreintes, roues précompilées uniquement (Python 3.15, musl).
@@ -250,7 +256,26 @@ Podman (ajouté le 2027-01-01) :
   serveur vierge, sauf la base de Grype, les paquets système et le pare-feu. La CI exécute les mêmes constructions et scans ; un test
   compare la version et l'empreinte de Grype.
 
+Choix faits en phase 8 :
+- Un fichier de l'archive est reconnu à son contenu, et rattaché à son pare-feu par le numéro de série dans son chemin, à
+  défaut par un nom d'hôte unique. Non rattaché : audité seul, sans héritage. Manquant, illisible ou en double : signalé.
+- La valeur locale l'emporte sur le template, le template prioritaire sur les autres. Chaque remplacement est signalé.
+- Vsys sans device group : audité sur ses seules règles locales. Niveau sans pare-feu : affiché, « non audité ».
+- Un export Panorama seul donne aussi l'arborescence et les scores, sans les règles locales.
+- Réglage absent (NTP par exemple) : le constat reste sur chaque pare-feu, aucun niveau ne le définissant.
+- Dans un import Panorama, les règles propres à un pare-feu sont en lecture seule : importer sa configuration pour les modifier.
+- Nouvelle limite `max_archive_kept_mb` (256) : taille cumulée des configurations lues dans une archive.
+- Imports Panorama antérieurs : à réimporter pour l'arborescence ; d'ici là, analysés comme avant.
+  Le suivi d'un constat hérité est alors à ressaisir, sa définition ayant un nouvel identifiant.
+- Mesure, avec 2 000 objets et 500 règles partagés : 45 équipements lus en 8 s et analysés en 11 s, 560 Mo de mémoire, soit
+  environ 8 Mo et 0,4 s par pare-feu. Extrapolé, non mesuré : environ 300 pare-feu de cette taille dans les 4 Go du worker.
+
 ## 6. Points ouverts
+- Export groupé de Panorama : essayé sur une archive synthétique seulement, la disposition réelle n'étant pas publiée.
+  **À confirmer sur un fichier réel.** Une configuration placée dans une archive imbriquée n'est pas lue, mais signalée.
+- Option de Panorama qui force les valeurs de template sur le pare-feu : inconnue de l'export, non prise en compte.
+  L'audit suppose aussi que la politique de Panorama est poussée sur tous les pare-feu.
+- Objet inutilisé ou en double défini sur Panorama : non jugé.
 - Commandes `set` : mots et chemins d'une règle vérifiés dans la hiérarchie officielle de PAN-OS 11.1. **À confirmer sur
   un équipement de test**, faute de page publique : `move`, `rename`, suppression d'un seul membre, et chemins Panorama
   `device-group … pre-rulebase` et `shared pre-rulebase`.
@@ -276,6 +301,8 @@ Podman (ajouté le 2027-01-01) :
   sur 27 ont une référence vérifiée. Les six PDF de l'ANSSI (Licence Ouverte) sont dans le dépôt : exception
   accordée le 2027-01-01 à la limite de 500 Ko, pour ces seuls fichiers et plafonnée à 3 500 Ko.
   Le contrôle « données réelles » les exempte aussi, à empreinte SHA-256 identique seulement.
+- CVE-2026-159452 (`sqlite-libs` 3.54.1-r2, haute), relevée par la CI le 2027-01-02 : aucun correctif dans Alpine 3.25. Edge a la
+  version 3.55.0-r1, dont l'effet sur cette CVE n'est pas vérifié. Elle bloque aussi la livraison ; aucune exception posée.
 - CVE-2026-120664 (OpenSSL 3.5.10, haute, publiée le 2026-12-22) : aucun correctif dans Alpine 3.25 ni edge au
   2027-01-01. Le scan d'image échoue, comme prévu par D8 ; aucune exception n'est posée. Le défaut demande un
   rappel de vérification qui accepte toutes les erreurs de certificat, ce que l'application n'utilise pas.

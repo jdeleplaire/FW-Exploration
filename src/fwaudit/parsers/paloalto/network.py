@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pydantic import JsonValue
 
 from fwaudit.core.xml import Element
-from fwaudit.model.base import make_id
+from fwaudit.model.base import Origin, make_id
 from fwaudit.model.objects import Interface, Zone
 from fwaudit.model.policy import AdminService, Route
 from fwaudit.model.report import Severity
@@ -178,19 +178,32 @@ def parse_interfaces(state: ParseState, device: Element, model: NetworkModel) ->
             _units(state, model, container, if_type, None)
 
 
-def read_management_profiles(device: Element) -> dict[str, tuple[str, ...]]:
+@dataclass(frozen=True, slots=True)
+class ManagementProfile:
+    """Profil de gestion d'interface.
+
+    Attributes:
+        protocols: protocoles autorisés.
+        origin: niveau qui définit le profil.
+    """
+
+    protocols: tuple[str, ...]
+    origin: Origin
+
+
+def read_management_profiles(state: ParseState, device: Element) -> dict[str, ManagementProfile]:
     """Protocoles autorisés par profil de gestion d'interface.
 
     Lecture seule : les profils restent des blocs conservés tels quels ; les services
     d'administration du NIR en sont **déduits** (ils ne sont pas réécrits par le renderer).
     """
-    profiles: dict[str, tuple[str, ...]] = {}
+    profiles: dict[str, ManagementProfile] = {}
     container: Element | None = device
     for tag in ("network", "profiles", "interface-management-profile"):
         container = Walker.single(container, tag) if container is not None else None
     for entry in container.findall("entry") if container is not None else ():
         enabled = tuple(p for p in MGMT_PROTOCOLS if (entry.findtext(p) or "").strip() == YES)
-        profiles[entry.get("name", "")] = enabled
+        profiles[entry.get("name", "")] = ManagementProfile(enabled, state.provenance(entry))
     return profiles
 
 
@@ -309,13 +322,17 @@ def implicit_interface(name: str, scope: str, zone_id: str | None) -> Interface:
 
 
 def admin_services(
-    interfaces: list[Interface], profiles: dict[str, tuple[str, ...]]
+    interfaces: list[Interface], profiles: dict[str, ManagementProfile]
 ) -> tuple[AdminService, ...]:
     """Services d'administration déduits des profils de gestion des interfaces."""
     result: list[AdminService] = []
     for interface in interfaces:
-        profile = interface.vendor_extensions.get(EXT_MGMT_PROFILE)
-        protocols = profiles.get(str(profile), ()) if profile is not None else ()
-        if protocols:
-            result.append(AdminService(interface_id=interface.id, protocols=protocols))
+        name = interface.vendor_extensions.get(EXT_MGMT_PROFILE)
+        profile = profiles.get(name) if isinstance(name, str) else None
+        if profile is not None and profile.protocols:
+            result.append(
+                AdminService(
+                    interface_id=interface.id, protocols=profile.protocols, origin=profile.origin
+                )
+            )
     return tuple(result)

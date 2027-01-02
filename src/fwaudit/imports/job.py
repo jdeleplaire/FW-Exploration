@@ -37,6 +37,7 @@ def _analyse(context: JobContext, row: ConfigImportRow) -> ParseResult:
             max_bytes=context.settings.max_archive_mb * 1024 * 1024,
             max_files=context.settings.max_archive_files,
             max_ratio=context.settings.max_archive_ratio,
+            max_kept_bytes=context.settings.max_archive_kept_mb * 1024 * 1024,
         ),
     )
     context.release()

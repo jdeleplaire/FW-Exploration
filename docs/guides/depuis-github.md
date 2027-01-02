@@ -7,17 +7,37 @@ Ce guide part du dépôt GitHub et se termine par un premier audit. Il emploie d
 | Rôle | récupérer ou construire le paquet, le contrôler, le signer | faire tourner l'application |
 | Internet | oui | **non** |
 | Système | Linux x86-64, ou Windows avec WSL 2 et Ubuntu | Linux x86-64 avec systemd : RHEL 9, Ubuntu 24.04, Debian 13 |
-| Logiciels | `git`, Docker 25 ou plus récent, Python 3.10 ou plus récent, `openssl` 3, `curl` | Podman 4.6 ou plus récent, `openssl` 3, `sudo` |
+| Logiciels | `git`, Podman 4.6 ou plus récent (ou Docker 25), Python 3.10 ou plus récent, `openssl` 3, `curl` | Podman 4.6 ou plus récent, `openssl` 3, `sudo` |
 | Ressources | 5 Go de disque | 5 Go de mémoire, 2 Go de disque plus vos données, disque chiffré |
 
-Compter une heure. Le serveur emploie ici Podman sans privilège. Avec Docker, suivez les parties 1 à 5, puis
-[`installation.md`](installation.md) à la place de la partie 6.
+Compter une heure. **Docker n'est pas nécessaire** : tout se fait avec Podman, sans droit root pour construire ni pour faire
+tourner l'application. Si vous préférez Docker, voir « Avec Docker » à la fin.
 
 **Pour un simple essai sur une seule machine** : faites les parties 1 et 2B, passez les parties 3 et 5, faites la partie 4,
-puis la partie 6 avec `--sans-signature` au lieu de `--cle-publique fwaudit-signature.pub`.
+puis remplacez la partie 6 par cette commande. N'importez pas de données réelles dans cet essai.
+
+<!-- essai: non -->
+```bash
+sudo bash paquet/fwaudit-1.0.0/podman/deployer.sh paquet/fwaudit-1.0.0.tar --sans-signature --nom fwaudit.example.com --admin admin
+```
 
 ## 1. Récupérer les sources
-Sur le poste connecté :
+Sur le poste connecté, installez d'abord les outils. Debian 13, Ubuntu 24.04 ou WSL 2 :
+
+<!-- essai: non -->
+```bash
+sudo apt-get update
+sudo apt-get install git curl unzip openssl python3 podman uidmap slirp4netns dbus-user-session
+```
+Vérifiez avec votre compte ordinaire, **sans `sudo`** : la version doit être 4.6 ou plus récente, et `grep` doit afficher une
+ligne. Debian 12 fournit une version trop ancienne.
+
+<!-- essai: non -->
+```bash
+podman --version
+grep "^$USER:" /etc/subuid
+```
+Récupérez ensuite les sources :
 
 <!-- essai: non -->
 ```bash
@@ -46,12 +66,13 @@ construisez le paquet vous-même.
 
 ### B. Construire l'image vous-même
 La construction télécharge l'image Python, les paquets Alpine et les bibliothèques, toutes vérifiées par signature ou
-empreinte. Compter 2 à 5 minutes.
+empreinte. Compter 2 à 5 minutes. Gardez le nom complet de l'image : le serveur l'attend.
 
 ```bash
-docker build -t fwaudit:1.0.0 -f deploy/docker/Dockerfile .
-docker run --rm --network none fwaudit:1.0.0 --version
+podman build --format docker -t docker.io/library/fwaudit:1.0.0 -f deploy/docker/Dockerfile .
+podman run --rm --network none fwaudit:1.0.0 --version
 ```
+La dernière commande doit afficher `fwaudit 1.0.0`.
 
 ## 3. Scanner l'image
 Installez Grype, dont l'empreinte est vérifiée, et mettez sa base à jour :
@@ -71,11 +92,14 @@ Scannez l'image, puis HTMX, seul composant qui n'y est pas visible :
 <!-- essai: non -->
 ```bash
 mkdir -p ssi
-./grype fwaudit:1.0.0 --fail-on high -o table -o json=ssi/scan-image.json -o cyclonedx-json=ssi/sbom-image.json
+podman save -o image.tar docker.io/library/fwaudit:1.0.0
+./grype docker-archive:image.tar --fail-on high -o table -o json=ssi/scan-image.json -o cyclonedx-json=ssi/sbom-image.json
 ./grype sbom:deploy/sbom-embarque.json --fail-on high -o table -o json=ssi/scan-embarque.json
 ```
+Le premier tableau concerne l'application, le second HTMX seulement : il faut les deux.
+
 **Si Grype se termine par une erreur et affiche `High` ou `Critical`, n'allez pas plus loin pour un usage réel.** Mettez les
-sources à jour (`git pull`), reconstruisez avec `docker build --no-cache`, ou attendez le correctif. Il n'y a pas d'exception.
+sources à jour (`git pull`), reconstruisez en ajoutant `--no-cache` à `podman build`, ou attendez le correctif. Il n'y a pas d'exception.
 
 Ajoutez les deux rapports lisibles pour votre SSI :
 
@@ -224,9 +248,12 @@ L'horloge du serveur doit être juste, sinon les codes à 6 chiffres sont refus�
 1. Sur le pare-feu, exportez la configuration : **Device > Setup > Operations > Export named configuration snapshot**,
    fichier `running-config.xml`. Sur Panorama, même menu sous **Panorama > Setup > Operations**. Une archive
    *tech-support* (`.tgz`) convient aussi ; elle seule contient les compteurs d'utilisation des règles.
+   Pour auditer Panorama et tous ses pare-feu à la fois : **Panorama > Setup > Operations > Export Panorama and
+   devices config bundle**, puis importez l'archive telle quelle.
 2. Dans fwaudit, page **Projets**, créez un projet et ouvrez-le.
 3. Sous **Importer une configuration**, choisissez le fichier, puis **Importer**. Attendez l'état « analysé ».
-4. Ouvrez la configuration, onglet **Analyse**, puis **Lancer l'analyse**.
+4. Ouvrez la configuration, onglet **Analyse**, puis **Lancer l'analyse**. Avec Panorama, l'onglet **Arborescence** donne
+   ensuite le score de chaque device group, template et pare-feu.
 5. Parcourez les constats, puis téléchargez les rapports PDF, Word ou Excel sous **Rapports**.
 
 ## 12. Vérifier les sauvegardes
@@ -246,10 +273,20 @@ sudo -iu fwaudit podman unshare ls -l /home/fwaudit/fwaudit/sauvegardes
 - **Désinstaller** : étape 7 de [`podman.md`](podman.md).
 - **Dossier pour la SSI et l'EDR** : [`dossier-ssi.md`](dossier-ssi.md).
 
+## Avec Docker
+- Partie 1 : installez `docker.io` au lieu de Podman. Ajouter votre compte au groupe `docker` lui donne l'équivalent des droits
+  root.
+- Partie 2B : `docker build -t fwaudit:1.0.0 -f deploy/docker/Dockerfile .`
+- Partie 3 : `docker save` au lieu de `podman save`. La partie 4 ne change pas : le script trouve l'image tout seul.
+- Partie 6 : [`installation.md`](installation.md) si le serveur emploie aussi Docker. Dans ce cas, construisez avec Docker : un
+  paquet construit avec Podman fonctionne, mais l'identifiant affiché à l'étape 2 peut différer de `IMAGE.txt`.
+
 ## En cas de problème
 | Symptôme | Que faire |
 |---|---|
-| `docker build` échoue au téléchargement | proxy d'entreprise : régler celui de Docker, et vérifier l'accès à Docker Hub, PyPI et `cdn.alpinelinux.org` |
+| `curl : commande introuvable`, ou autre outil absent | installer les outils au début de la partie 1, puis relancer tout le bloc |
+| `failed to catalog` avec Grype, ou `image … absente` | l'image n'est pas construite : partie 2B, avec le même compte |
+| `podman build` échoue au téléchargement | proxy d'entreprise : définir `HTTPS_PROXY`, et vérifier l'accès à Docker Hub, PyPI et `cdn.alpinelinux.org` |
 | `contient déjà fwaudit-1.0.0` | effacer le répertoire `paquet`, puis relancer l'assemblage |
 | `signature incorrecte` | recopier le paquet et sa signature ; vérifier que la clé publique est la bonne |
 | `cgroups v2 est nécessaire` | système trop ancien, ou réglé sur cgroups v1 : employer une version citée au début |

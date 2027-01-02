@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session
 
 from fwaudit.auth.rbac import Permission, visible_projects
@@ -31,6 +31,7 @@ from fwaudit.model import from_json
 from fwaudit.model.document import NirDocument
 from fwaudit.model.policy import Stage
 from fwaudit.model.report import ConversionReport, Severity
+from fwaudit.model.scope import ConfigScope
 from fwaudit.parsers.registry import detect_parser
 from fwaudit.renderers.base import RenderResult
 from fwaudit.renderers.registry import get_renderer
@@ -71,6 +72,7 @@ def document_stats(document: NirDocument, report: ConversionReport) -> dict[str,
     return {
         "devices": len(document.devices),
         "contexts": len(contexts),
+        "levels": len(document.scopes),
         "security_rules": sum(
             len(rb.rules) for c in contexts for rb in c.rulebases if rb.stage is not Stage.DEFAULT
         ),
@@ -80,6 +82,23 @@ def document_stats(document: NirDocument, report: ConversionReport) -> dict[str,
         "unparsed": sum(len(c.unparsed) for c in contexts),
         "issues": {severity.value: severities.get(severity.value, 0) for severity in Severity},
     }
+
+
+@dataclass(frozen=True, slots=True)
+class Place:
+    """Contexte d'un équipement, tel que les éléments indexés le citent.
+
+    Attributes:
+        device_id: identifiant de l'équipement.
+        device: nom de l'équipement.
+        context_id: identifiant du contexte.
+        context: nom du contexte.
+    """
+
+    device_id: str
+    device: str
+    context_id: str
+    context: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -236,6 +255,38 @@ class ImportService:
         if document is None:
             raise ValidationError("Aucun NIR disponible pour cet import.")
         return document
+
+    def _structure(self, row: ConfigImportRow, path: str) -> list[dict[str, Any]]:
+        """Partie du document d'origine, sans lire tout le document."""
+        found = self._db.scalar(
+            select(func.json_extract(ConfigImportRow.document, path)).where(
+                ConfigImportRow.id == (row.base_id or row.id)
+            )
+        )
+        return json.loads(found) if found else []
+
+    def scopes(self, row: ConfigImportRow) -> tuple[ConfigScope, ...]:
+        """Niveaux de configuration d'un import obtenu par :meth:`get`, parents d'abord."""
+        return tuple(ConfigScope.model_validate(s) for s in self._structure(row, "$.scopes"))
+
+    def places(self, row: ConfigImportRow) -> list[Place]:
+        """Équipements et contextes d'un import obtenu par :meth:`get`, dans l'ordre du fichier."""
+        import_id = row.base_id or row.id
+        devices = func.json_each(ConfigImportRow.document, "$.devices").table_valued("value")
+        contexts = func.json_each(devices.c.value, "$.contexts").table_valued("value")
+        stmt = (
+            select(
+                func.json_extract(devices.c.value, "$.id"),
+                func.json_extract(devices.c.value, "$.name"),
+                func.json_extract(contexts.c.value, "$.id"),
+                func.json_extract(contexts.c.value, "$.name"),
+            )
+            .select_from(ConfigImportRow)
+            .join(devices, true())
+            .join(contexts, true())
+            .where(ConfigImportRow.id == import_id)
+        )
+        return [Place(*found) for found in self._db.execute(stmt)]
 
     def report(self, row: ConfigImportRow) -> ConversionReport:
         """Rapport d'analyse d'un import (vide tant que l'analyse n'a pas abouti)."""

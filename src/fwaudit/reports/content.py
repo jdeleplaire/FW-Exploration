@@ -13,8 +13,10 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final
 
+from fwaudit.audit.levels import LevelScores, level_name
 from fwaudit.audit.result import Finding, Status
 from fwaudit.audit.rules import Severity
+from fwaudit.audit.score import Score
 from fwaudit.reports.view import (
     SEVERITY_LABELS,
     ControlView,
@@ -22,7 +24,9 @@ from fwaudit.reports.view import (
     ReportView,
     build_view,
     clean,
+    concerned,
     control_reference,
+    defined_in,
     evidence_text,
     follow_up_text,
     source_text,
@@ -33,6 +37,7 @@ TOP_RISKS: Final = 5
 ELEMENTS_MAX: Final = 50
 EXCEPTIONS_MAX: Final = 200
 NOTES_MAX: Final = 100
+LEVELS_MAX: Final = 100
 CELL_MAX: Final = 300
 COMPLETE: Final = "le plan d'action Excel ou CSV est complet"
 
@@ -172,6 +177,8 @@ def _summary(view: ReportView) -> Iterator[Block]:
         f"{_plural(counts[Status.UNDETERMINED], 'contrôle indéterminé', 'contrôles indéterminés')} "
         f"et {_plural(score.exceptions, 'contrôle')} sous exception."
     )
+    if view.levels is not None:
+        yield from _level_summary(view.levels)
     yield Heading("Constats par gravité")
     yield _by_severity(view)
     open_controls = sorted(
@@ -199,6 +206,66 @@ def _summary(view: ReportView) -> Iterator[Block]:
         or (("Aucun constat", "0"),),
         (0.5, 0.5),
     )
+
+
+def _value(score: Score) -> str:
+    return "non calculable" if score.value is None else f"{score.value} / 100"
+
+
+def _level_summary(levels: LevelScores) -> Iterator[Block]:
+    """Score moyen des pare-feu et score de chaque niveau de Panorama."""
+    average = "non calculable" if levels.average is None else f"{levels.average} / 100"
+    yield Paragraph(f"Score moyen des pare-feu : {average}", Tone.SCORE)
+    yield Paragraph(
+        f"Moyenne simple de {_plural(levels.averaged, 'pare-feu', 'pare-feu')}, chacun sur sa "
+        "configuration complète. Chaque constat hérité est compté une fois, au niveau qui le "
+        "définit."
+    )
+    audited = [level for level in levels.levels if level.audited]
+    yield Heading("Score par device group, template et pile")
+    yield Table(
+        ("Niveau", "Score propre", "Avec l'héritage", "Constats propres", "Hérités"),
+        tuple(
+            (
+                level_name(level.scope.ref),
+                _value(level.own),
+                _value(level.total),
+                str(level.own_findings),
+                str(level.inherited_findings),
+            )
+            for level in audited[:LEVELS_MAX]
+        ),
+        (0.36, 0.17, 0.17, 0.16, 0.14),
+    )
+    if len(audited) > LEVELS_MAX:
+        yield _hidden_levels(len(audited) - LEVELS_MAX)
+    unused = [level_name(level.scope.ref) for level in levels.levels if not level.audited]
+    if unused:
+        yield Paragraph(_short(f"Sans pare-feu, donc non audités : {', '.join(unused)}."))
+
+
+def _hidden_levels(count: int) -> Paragraph:
+    return Paragraph(f"{count} autres, dans l'application et l'export Excel.", Tone.STRONG)
+
+
+def _firewall_scores(levels: LevelScores) -> Iterator[Block]:
+    """Score de chaque pare-feu, du plus faible au plus élevé."""
+    ranked = sorted(levels.firewalls, key=lambda f: -1 if f.score.value is None else f.score.value)
+    yield Heading("Score par pare-feu")
+    yield Table(
+        ("Équipement", "Score", "Constats"),
+        tuple(
+            (
+                f.firewall.name + (" (console, hors moyenne)" if f.firewall.console else ""),
+                _value(f.score),
+                str(f.findings),
+            )
+            for f in ranked[:LEVELS_MAX]
+        ),
+        (0.56, 0.22, 0.22),
+    )
+    if len(ranked) > LEVELS_MAX:
+        yield _hidden_levels(len(ranked) - LEVELS_MAX)
 
 
 def _by_severity(view: ReportView) -> Table:
@@ -253,6 +320,8 @@ def _details(view: ReportView) -> Iterator[Block]:
         yield Heading(f"{item.control.rule_id} — {item.control.title}", 3)
         yield from _elements(view, item.doubtful)
     yield from _exceptions(view)
+    if view.levels is not None:
+        yield from _firewall_scores(view.levels)
     yield Heading("Résultat de chaque contrôle")
     yield Table(
         ("Gravité", "Contrôle", "Résultat", "Examinés", "Constats"),
@@ -291,7 +360,7 @@ def _elements(view: ReportView, findings: Sequence[Finding]) -> Iterator[Block]:
         tuple(
             (
                 _short(f.message),
-                _short("\n".join(filter(None, (f"{f.device} / {f.context}", source_text(f))))),
+                _short(_place(view, f)),
                 _short(evidence_text(f)),
                 follow_up_text(view.data.follow_up(f)),
             )
@@ -301,6 +370,17 @@ def _elements(view: ReportView, findings: Sequence[Finding]) -> Iterator[Block]:
     )
     if len(findings) > len(shown):
         yield _not_shown(len(findings) - len(shown), "constat")
+
+
+def _place(view: ReportView, finding: Finding) -> str:
+    """Où se trouve l'élément : niveau et pare-feu concernés, puis fichier."""
+    if finding.definer is None:
+        where = f"{finding.device} / {finding.context}"
+    else:
+        names = concerned(view.data.result, finding)
+        more = f" et {len(names) - 1} autres" if len(names) > 1 else ""
+        where = f"{defined_in(finding)}\n{names[0]}{more}"
+    return "\n".join(filter(None, (where, source_text(finding))))
 
 
 def _not_shown(count: int, noun: str) -> Paragraph:

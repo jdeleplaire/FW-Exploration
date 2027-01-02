@@ -52,6 +52,11 @@ _UNMODELED_ADMIN: dict[str, frozenset[str]] = {
 }
 
 
+def is_console(extensions: Mapping[str, object]) -> bool:
+    """Vrai pour la console centrale elle-même, et non un pare-feu."""
+    return extensions.get(paloalto.EXT_ROLE) == paloalto.ROLE_PANORAMA
+
+
 def origin(extensions: Mapping[str, object]) -> str:
     """Origine neutre d'un objet.
 
@@ -76,7 +81,8 @@ def centrally_described(extensions: Mapping[str, object]) -> bool:
 
     Ses réglages locaux n'y figurent pas : un paramètre absent y est inconnu.
     """
-    return extensions.get(paloalto.EXT_ROLE) == paloalto.ROLE_MANAGED
+    managed = extensions.get(paloalto.EXT_ROLE) == paloalto.ROLE_MANAGED
+    return managed and not extensions.get(paloalto.EXT_LOCAL_CONFIG)
 
 
 def never_ends(recurrence: str | None) -> bool:

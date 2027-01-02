@@ -13,6 +13,7 @@ Sémantique retenue :
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from pydantic import JsonValue
 
@@ -319,9 +320,8 @@ def parse_security(
     """Politique de sécurité du vsys : règles poussées, locales, et règles par défaut."""
     sections = evaluation_order(vsys, pushed)
     add_security_rulebase(ctx, _staged(state, ctx, sections, "security", parse_security_rule))
-    parse_default_rules(
-        state, ctx, [(vsys, "rulebase"), *((layer, "post-rulebase") for layer in reversed(pushed))]
-    )
+    post = [DefaultSource(state, layer, "post-rulebase") for layer in reversed(pushed)]
+    parse_default_rules(ctx, [DefaultSource(state, vsys, "rulebase"), *post])
 
 
 def add_security_rulebase(ctx: ContextBuilder, rules: list[SecurityRule]) -> str:
@@ -338,21 +338,33 @@ def add_security_rulebase(ctx: ContextBuilder, rules: list[SecurityRule]) -> str
     return rulebase_id
 
 
-def parse_default_rules(
-    state: ParseState, ctx: ContextBuilder, containers: list[tuple[Element, str]]
-) -> None:
+@dataclass(frozen=True, slots=True)
+class DefaultSource:
+    """Endroit où les règles par défaut peuvent être redéfinies.
+
+    Attributes:
+        state: état d'analyse du fichier porteur.
+        container: vsys, ``<shared>`` ou device group.
+        tag: balise de sa base de règles.
+    """
+
+    state: ParseState
+    container: Element
+    tag: str
+
+
+def parse_default_rules(ctx: ContextBuilder, sources: list[DefaultSource]) -> None:
     """Règles par défaut du contexte, redéfinies par le premier conteneur qui les cite.
 
     Args:
-        state: état d'analyse.
         ctx: contexte en construction.
-        containers: conteneurs et balise de leur base de règles, du plus au moins prioritaire.
+        sources: conteneurs possibles, du plus au moins prioritaire.
     """
-    overrides: dict[str, Element] = {}
-    for container, tag in containers:
-        rules = container.find(f"{tag}/default-security-rules/rules")
+    overrides: dict[str, tuple[ParseState, Element]] = {}
+    for source in sources:
+        rules = source.container.find(f"{source.tag}/default-security-rules/rules")
         for entry in rules.findall("entry") if rules is not None else ():
-            overrides.setdefault(entry.get("name", ""), entry)
+            overrides.setdefault(entry.get("name", ""), (source.state, entry))
     rulebase_id = make_id("rulebase", ctx.context_id, "default")
     ctx.rulebases.append(
         Rulebase(
@@ -361,12 +373,12 @@ def parse_default_rules(
             stage=Stage.DEFAULT,
             order=DEFAULT_ORDER,
             rules=tuple(
-                _default_rule(state, ctx, rulebase_id, default, overrides.get(default[0]))
+                _default_rule(ctx, rulebase_id, default, overrides.get(default[0]))
                 for default in DEFAULT_RULES
             ),
         )
     )
-    state.issue(
+    ctx.state.issue(
         Severity.INFO,
         "rulebase.intrazone-default",
         f"vsys « {ctx.name} » : sans règle applicable, le trafic suit les règles par défaut "
@@ -376,11 +388,10 @@ def parse_default_rules(
 
 
 def _default_rule(
-    state: ParseState,
     ctx: ContextBuilder,
     rulebase_id: str,
     default: tuple[str, RuleType, Action],
-    entry: Element | None,
+    override: tuple[ParseState, Element] | None,
 ) -> SecurityRule:
     """Règle par défaut : celle de PAN-OS, ou sa redéfinition.
 
@@ -396,8 +407,9 @@ def _default_rule(
         origin=Origin(level=OriginLevel.PREDEFINED),
         vendor_extensions={EXT_PREDEFINED: True},
     )
-    if entry is None:
+    if override is None:
         return rule
+    state, entry = override
     raw_action = (entry.findtext("action") or action.value).strip()
     readable = raw_action in ACTIONS and len(entry.findall("action")) <= 1
     if not readable or not unique(entry) or set(entry.attrib) - {"name", "uuid"}:

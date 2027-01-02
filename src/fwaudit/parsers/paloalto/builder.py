@@ -71,6 +71,19 @@ from fwaudit.vendors.paloalto import (
 )
 
 
+@dataclass(frozen=True, slots=True)
+class LocalFile:
+    """Fichier d'un pare-feu lu en complément d'un export Panorama.
+
+    Attributes:
+        root: racine de sa configuration.
+        filename: nom du fichier.
+    """
+
+    root: Element
+    filename: str
+
+
 @dataclass
 class ParseState:
     """État partagé d'une analyse.
@@ -84,6 +97,7 @@ class ParseState:
             Panorama), pour que la référence d'origine désigne le fichier importé.
         declared: provenance déclarée par les attributs d'une configuration fusionnée.
         managed: le fichier est un export Panorama.
+        local: configuration propre d'un pare-feu, superposée aux templates.
     """
 
     walker: Walker
@@ -93,6 +107,11 @@ class ParseState:
     origins: dict[Element, Element] = field(default_factory=dict)
     declared: dict[Element, Origin] = field(default_factory=dict)
     managed: bool = False
+    local: LocalFile | None = None
+
+    def _is_local(self, origin: Element) -> bool:
+        """Vrai si le nœud d'origine vient du fichier propre au pare-feu."""
+        return self.local is not None and origin.getroottree().getroot() is self.local.root
 
     def issue(
         self,
@@ -126,7 +145,8 @@ class ParseState:
             if found is not None:
                 return found
             node = node.getparent()
-        return provenance.from_path(path_steps(element), managed=self.managed)
+        managed = self.managed and not self._is_local(element)
+        return provenance.from_path(path_steps(element), managed=managed)
 
     def value_origins(
         self, parent: Element, paths: dict[str, str], owner: Origin | None
@@ -149,7 +169,7 @@ class ParseState:
         xpath = "/" + "/".join(f"{t}[@name='{n}']" if n is not None else t for t, n in steps)
         line = element.sourceline
         return SourceRef(
-            file=self.filename,
+            file=self.local.filename if self.local and self._is_local(element) else self.filename,
             line_start=int(line) if line else None,
             line_end=int(line) if line else None,
             xpath=xpath,

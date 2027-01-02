@@ -81,8 +81,8 @@ def test_excel_report(data: ReportData) -> None:
 
 def test_excel_writes_formulas_as_text(data: ReportData) -> None:
     _summary, plan, _controls = sheets(excel_report(hostile(data)))
-    assert plan[1][5] == FORMULA
-    assert plan[1][12] == "+1  "
+    assert plan[1][7] == FORMULA
+    assert plan[1][14] == "+1  "
 
 
 def test_excel_limits_are_reported(data: ReportData, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -100,7 +100,7 @@ def test_excel_limits_are_reported(data: ReportData, monkeypatch: pytest.MonkeyP
         "Plan limité",
     ]
     assert len(plan) == 3
-    assert len(plan[1][6]) == CELL_MAX and plan[1][6].endswith(TRUNCATED)
+    assert len(plan[1][8]) == CELL_MAX and plan[1][8].endswith(TRUNCATED)
 
 
 def test_excel_without_findings(data: ReportData) -> None:

@@ -1,7 +1,8 @@
-"""Empreintes d'une image exportée par ``docker save`` : manifeste et configuration.
+"""Empreintes d'une image exportée par Docker ou Podman : manifeste et configuration.
 
 Selon son stockage, Docker désigne une image par l'une ou l'autre : les deux sont publiées, pour que
-l'identifiant affiché sur l'hôte puisse être comparé.
+l'identifiant affiché sur l'hôte puisse être comparé. Celle du manifeste manque dans une archive de
+Podman.
 
 Usage : ``python scripts/image_digests.py image.tar``
 """
@@ -24,15 +25,15 @@ def _read(archive: tarfile.TarFile, name: str) -> Any:
 
 
 def digests(path: Path) -> dict[str, str]:
-    """Empreintes du manifeste et de la configuration de la seule image de l'archive."""
+    """Empreintes de la seule image de l'archive ; sans manifeste si elle vient de Podman."""
     with tarfile.open(path) as archive:
-        (entry,) = _read(archive, "index.json")["manifests"]
         (saved,) = _read(archive, "manifest.json")
-    return {
-        "image": saved["RepoTags"][0],
-        "manifeste": entry["digest"],
-        "configuration": "sha256:" + saved["Config"].rpartition("/")[2].removesuffix(".json"),
-    }
+        found = {"image": saved["RepoTags"][0]}
+        if "index.json" in archive.getnames():
+            (entry,) = _read(archive, "index.json")["manifests"]
+            found["manifeste"] = entry["digest"]
+    found["configuration"] = "sha256:" + saved["Config"].rpartition("/")[2].removesuffix(".json")
+    return found
 
 
 if __name__ == "__main__":

@@ -24,6 +24,7 @@
   <p class="score">{% if score.value is not none %}{{ score.value }} / 100{% else %}{{ _("analysis.score.none") }}{% endif %}</p>
   <p>{% for status in ["compliant", "non_compliant", "not_applicable"] %}{{ _("finding_status." ~ status) }} : {{ score.counts[status] }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
   <p>{{ _("analysis.score.apart") }} <a href="/audits/{{ run.id }}?status=undetermined#constats">{{ _("analysis.score.undetermined") }} : {{ score.counts["undetermined"] }}</a> · <a href="/audits/{{ run.id }}?tracking=exception#constats">{{ _("analysis.score.exceptions") }} : {{ score.exceptions }}</a></p>
+  {% if levels %}<p>{{ _("levels.average") }} : <strong>{% if levels.average is not none %}{{ levels.average }} / 100{% else %}{{ _("analysis.score.none") }}{% endif %}</strong> · <a href="/imports/{{ row.id }}/levels">{{ _("levels.link") }}</a></p>{% elif row.central %}<p class="alert notice">{{ _("levels.reimport") }}</p>{% endif %}
   <p><small>{{ _("analysis.score.help") }} {% for sev, weight in weights.items() if weight %}{{ _("audit_severity." ~ sev.value) | lower }} {{ weight }}{% if not loop.last %}, {% endif %}{% endfor %}.</small></p>
 </section>
 {% if can_export %}
@@ -53,6 +54,13 @@
   {% endfor %}
   <label for="f-rule">{{ _("analysis.control") }}</label>
   <select id="f-rule" name="rule"><option value="">{{ _("analysis.all") }}</option>{% for c in overview.controls if c.findings or c.undetermined %}<option value="{{ c.rule_id }}"{% if c.rule_id == criteria.rule %} selected{% endif %}>{{ c.rule_id }}</option>{% endfor %}</select>
+  {% if levels %}
+  <label for="f-level">{{ _("levels.defined") }}</label>
+  <select id="f-level" name="level"><option value="">{{ _("analysis.all") }}</option>{% for l in levels.levels if l.audited %}<option value="{{ scope_key(l.scope.ref) }}"{% if scope_key(l.scope.ref) == criteria.level %} selected{% endif %}>{{ level_name(l.scope.ref) }}</option>{% endfor %}</select>
+  <label class="check"><input type="checkbox" name="inherited" value="1"{% if criteria.inherited %} checked{% endif %}> {{ _("levels.with") }}</label>
+  <label for="f-firewall">{{ _("levels.firewall") }}</label>
+  <select id="f-firewall" name="firewall"><option value="">{{ _("analysis.all") }}</option>{% for f in levels.firewalls %}<option value="{{ f.firewall.id }}"{% if f.firewall.id == criteria.firewall %} selected{% endif %}>{{ f.firewall.name }}</option>{% endfor %}</select>
+  {% endif %}
   <label for="f-q">{{ _("analysis.search") }}</label>
   <input id="f-q" name="q" type="search" maxlength="200" value="{{ criteria.search }}">
   <button type="submit">{{ _("analysis.apply") }}</button>
@@ -70,7 +78,7 @@
         <td>{{ _("finding_status." ~ item.row.status) }}</td>
         <td><code>{{ item.row.rule_id }}</code></td>
         <th scope="row"><a href="/audits/{{ run.id }}/findings/{{ item.row.id }}">{{ item.row.message }}</a></th>
-        <td>{% if item.linked %}<a href="/imports/{{ row.id }}/elements/{{ item.linked }}">{{ item.row.element_name }}</a>{% else %}{{ item.row.element_name }}{% endif %}<br><small>{{ item.row.device }} / {{ item.row.context }}</small></td>
+        <td>{% if item.linked %}<a href="/imports/{{ row.id }}/elements/{{ item.linked }}">{{ item.row.element_name }}</a>{% else %}{{ item.row.element_name }}{% endif %}<br><small>{% if finding_level(item.row) %}{{ level_name(finding_level(item.row)) }} · {{ _("levels.contexts.count") }} {{ item.row.affected | length }}{% else %}{{ item.row.device }} / {{ item.row.context }}{% endif %}</small></td>
         <td>{{ _("tracking." ~ item.tracking.value) }}{% if item.tracking.value == "exception" %} {{ _("analysis.until") }} {{ item.entry.exception_until.isoformat() }}{% elif item.expired %} ({{ _("analysis.expired") }}){% endif %}</td>
       </tr>
     {% else %}

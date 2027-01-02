@@ -1,0 +1,415 @@
+<?xml version="1.0"?>
+<!-- Export groupé SYNTHÉTIQUE : adresses de documentation, numéros de série fictifs. -->
+<config version="11.1.0">
+  <mgt-config>
+    <users>
+      <entry name="admin">
+        <phash>synthetic-hash-console</phash>
+        <permissions>
+          <role-based>
+            <superuser>yes</superuser>
+          </role-based>
+        </permissions>
+      </entry>
+    </users>
+  </mgt-config>
+  <shared>
+    <address>
+      <entry name="hote-bloque">
+        <ip-netmask>198.51.100.66</ip-netmask>
+      </entry>
+      <entry name="srv-commun">
+        <ip-netmask>192.0.2.10</ip-netmask>
+      </entry>
+    </address>
+    <pre-rulebase>
+      <security>
+        <rules>
+          <entry name="shared-bloque">
+            <from>
+              <member>any</member>
+            </from>
+            <to>
+              <member>any</member>
+            </to>
+            <source>
+              <member>hote-bloque</member>
+            </source>
+            <destination>
+              <member>any</member>
+            </destination>
+            <application>
+              <member>any</member>
+            </application>
+            <service>
+              <member>any</member>
+            </service>
+            <action>deny</action>
+          </entry>
+          <entry name="shared-tout-ouvert-web">
+            <from>
+              <member>any</member>
+            </from>
+            <to>
+              <member>any</member>
+            </to>
+            <source>
+              <member>any</member>
+            </source>
+            <destination>
+              <member>srv-commun</member>
+            </destination>
+            <application>
+              <member>any</member>
+            </application>
+            <service>
+              <member>service-http</member>
+            </service>
+            <action>allow</action>
+            <log-end>no</log-end>
+          </entry>
+        </rules>
+      </security>
+    </pre-rulebase>
+    <post-rulebase>
+      <security>
+        <rules>
+          <entry name="shared-refus-final">
+            <from>
+              <member>any</member>
+            </from>
+            <to>
+              <member>any</member>
+            </to>
+            <source>
+              <member>any</member>
+            </source>
+            <destination>
+              <member>any</member>
+            </destination>
+            <application>
+              <member>any</member>
+            </application>
+            <service>
+              <member>any</member>
+            </service>
+            <action>deny</action>
+            <log-end>yes</log-end>
+          </entry>
+        </rules>
+      </security>
+    </post-rulebase>
+  </shared>
+  <devices>
+    <entry name="localhost.localdomain">
+      <deviceconfig>
+        <system>
+          <hostname>panorama-lot</hostname>
+        </system>
+      </deviceconfig>
+      <device-group>
+        <entry name="france">
+          <address>
+            <entry name="srv-web">
+              <ip-netmask>192.0.2.20</ip-netmask>
+            </entry>
+          </address>
+          <pre-rulebase>
+            <security>
+              <rules>
+                <entry name="france-web">
+                  <from>
+                    <member>untrust</member>
+                  </from>
+                  <to>
+                    <member>trust</member>
+                  </to>
+                  <source>
+                    <member>any</member>
+                  </source>
+                  <destination>
+                    <member>srv-web</member>
+                  </destination>
+                  <application>
+                    <member>any</member>
+                  </application>
+                  <service>
+                    <member>service-https</member>
+                  </service>
+                  <action>allow</action>
+                </entry>
+              </rules>
+            </security>
+          </pre-rulebase>
+          <post-rulebase>
+            <security>
+              <rules>
+                <entry name="france-sortie">
+                  <from>
+                    <member>trust</member>
+                  </from>
+                  <to>
+                    <member>untrust</member>
+                  </to>
+                  <source>
+                    <member>srv-web</member>
+                  </source>
+                  <destination>
+                    <member>any</member>
+                  </destination>
+                  <application>
+                    <member>any</member>
+                  </application>
+                  <service>
+                    <member>any</member>
+                  </service>
+                  <action>allow</action>
+                  <log-end>no</log-end>
+                </entry>
+              </rules>
+            </security>
+          </post-rulebase>
+        </entry>
+        <entry name="paris">
+          <devices>
+            <entry name="SN-LOT-0001"/>
+            <entry name="SN-LOT-0002"/>
+          </devices>
+          <address>
+            <entry name="srv-web">
+              <ip-netmask>192.0.2.21</ip-netmask>
+            </entry>
+          </address>
+          <pre-rulebase>
+            <security>
+              <rules>
+                <entry name="paris-tout">
+                  <from>
+                    <member>any</member>
+                  </from>
+                  <to>
+                    <member>any</member>
+                  </to>
+                  <source>
+                    <member>any</member>
+                  </source>
+                  <destination>
+                    <member>any</member>
+                  </destination>
+                  <application>
+                    <member>any</member>
+                  </application>
+                  <service>
+                    <member>any</member>
+                  </service>
+                  <action>allow</action>
+                </entry>
+              </rules>
+            </security>
+          </pre-rulebase>
+        </entry>
+        <entry name="lyon">
+          <devices>
+            <entry name="SN-LOT-0003"/>
+          </devices>
+          <pre-rulebase>
+            <security>
+              <rules>
+                <entry name="lyon-dns">
+                  <from>
+                    <member>trust</member>
+                  </from>
+                  <to>
+                    <member>untrust</member>
+                  </to>
+                  <source>
+                    <member>srv-web</member>
+                  </source>
+                  <destination>
+                    <member>any</member>
+                  </destination>
+                  <application>
+                    <member>dns</member>
+                  </application>
+                  <service>
+                    <member>application-default</member>
+                  </service>
+                  <action>allow</action>
+                </entry>
+              </rules>
+            </security>
+          </pre-rulebase>
+        </entry>
+        <entry name="vide"/>
+      </device-group>
+      <template>
+        <entry name="tpl-base">
+          <config>
+            <mgt-config>
+              <users>
+                <entry name="secours">
+                  <phash>synthetic-hash-secours</phash>
+                  <permissions>
+                    <role-based>
+                      <superuser>yes</superuser>
+                    </role-based>
+                  </permissions>
+                </entry>
+              </users>
+            </mgt-config>
+            <devices>
+              <entry name="localhost.localdomain">
+                <network>
+                  <interface>
+                    <ethernet>
+                      <entry name="ethernet1/1">
+                        <layer3>
+                          <ip>
+                            <entry name="203.0.113.1/24"/>
+                          </ip>
+                        </layer3>
+                      </entry>
+                      <entry name="ethernet1/2">
+                        <layer3>
+                          <ip>
+                            <entry name="192.0.2.1/25"/>
+                          </ip>
+                          <interface-management-profile>admin-clair</interface-management-profile>
+                        </layer3>
+                      </entry>
+                    </ethernet>
+                  </interface>
+                  <profiles>
+                    <interface-management-profile>
+                      <entry name="admin-clair">
+                        <telnet>yes</telnet>
+                      </entry>
+                    </interface-management-profile>
+                  </profiles>
+                </network>
+                <deviceconfig>
+                  <system>
+                    <hostname>$hostname</hostname>
+                    <login-banner>Acces reserve</login-banner>
+                    <snmp-setting>
+                      <access-setting>
+                        <version>
+                          <v2c>
+                            <snmp-community-string>synthetic-communaute</snmp-community-string>
+                          </v2c>
+                        </version>
+                      </access-setting>
+                    </snmp-setting>
+                  </system>
+                </deviceconfig>
+                <vsys>
+                  <entry name="vsys1">
+                    <zone>
+                      <entry name="untrust">
+                        <network>
+                          <layer3>
+                            <member>ethernet1/1</member>
+                          </layer3>
+                        </network>
+                      </entry>
+                      <entry name="trust">
+                        <network>
+                          <layer3>
+                            <member>ethernet1/2</member>
+                          </layer3>
+                        </network>
+                      </entry>
+                    </zone>
+                  </entry>
+                </vsys>
+              </entry>
+            </devices>
+          </config>
+        </entry>
+        <entry name="tpl-paris">
+          <config>
+            <devices>
+              <entry name="localhost.localdomain">
+                <deviceconfig>
+                  <system>
+                    <ntp-servers>
+                      <primary-ntp-server>
+                        <ntp-server-address>192.0.2.123</ntp-server-address>
+                      </primary-ntp-server>
+                    </ntp-servers>
+                  </system>
+                </deviceconfig>
+              </entry>
+            </devices>
+          </config>
+        </entry>
+      </template>
+      <template-stack>
+        <entry name="pile-paris">
+          <templates>
+            <member>tpl-paris</member>
+            <member>tpl-base</member>
+          </templates>
+          <devices>
+            <entry name="SN-LOT-0001">
+              <variable>
+                <entry name="$hostname">
+                  <type>
+                    <ip-netmask>fw-paris-01</ip-netmask>
+                  </type>
+                </entry>
+              </variable>
+            </entry>
+            <entry name="SN-LOT-0002">
+              <variable>
+                <entry name="$hostname">
+                  <type>
+                    <ip-netmask>fw-paris-02</ip-netmask>
+                  </type>
+                </entry>
+              </variable>
+            </entry>
+          </devices>
+        </entry>
+        <entry name="pile-lyon">
+          <templates>
+            <member>tpl-base</member>
+          </templates>
+          <devices>
+            <entry name="SN-LOT-0003">
+              <variable>
+                <entry name="$hostname">
+                  <type>
+                    <ip-netmask>fw-lyon-01</ip-netmask>
+                  </type>
+                </entry>
+              </variable>
+            </entry>
+          </devices>
+        </entry>
+      </template-stack>
+    </entry>
+  </devices>
+  <readonly>
+    <devices>
+      <entry name="localhost.localdomain">
+        <device-group>
+          <entry name="france">
+            <id>11</id>
+          </entry>
+          <entry name="paris">
+            <id>12</id>
+            <parent-dg>france</parent-dg>
+          </entry>
+          <entry name="lyon">
+            <id>13</id>
+            <parent-dg>france</parent-dg>
+          </entry>
+          <entry name="vide">
+            <id>14</id>
+          </entry>
+        </device-group>
+      </entry>
+    </devices>
+  </readonly>
+</config>

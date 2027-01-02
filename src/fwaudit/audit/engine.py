@@ -4,32 +4,41 @@ Chaque règle examine les éléments de la nature visée. Un élément est « no
 remplit pas la condition d'application, « non conforme » s'il vérifie la condition du contrôle,
 « conforme » s'il ne la vérifie pas, « indéterminé » si un fait inconnu empêche de conclure. Une
 erreur d'évaluation n'interrompt jamais l'audit : le contrôle est indéterminé et son bilan le dit.
+
+Un élément que plusieurs pare-feu reçoivent d'une console centrale compte une fois, au niveau qui le
+définit (:mod:`fwaudit.audit.levels`).
 """
 
 from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 
 from fwaudit.audit.conditions import matches
 from fwaudit.audit.evidence import evidence
 from fwaudit.audit.facts import SubjectCollector, SubjectView
+from fwaudit.audit.levels import Definers, Group, LevelBoards, Seen, level_name
 from fwaudit.audit.loader import RulePack
 from fwaudit.audit.result import (
     AuditedDocument,
     AuditResult,
     Control,
+    Evidence,
     Finding,
     PackInfo,
     Status,
 )
 from fwaudit.audit.rules import AuditRule, RuleCondition
 from fwaudit.model.document import NirDocument
+from fwaudit.model.scope import ScopeRef
 
-ENGINE_VERSION = "2.0.0"
+ENGINE_VERSION = "2.1.0"
 MAX_MESSAGE = 400
+PARTIAL_LABEL = "Défini plus haut"
+PARTIAL_NOTE = "constat limité à une partie de ses pare-feu : ne pas le corriger à ce niveau"
 UNDETERMINED_PREFIX = "À vérifier : "
 _PLACEHOLDER = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
 _FINDING_ORDER = (Status.NON_COMPLIANT, Status.UNDETERMINED)
@@ -72,7 +81,16 @@ def status_of(condition: RuleCondition, subject: SubjectView) -> Status:
     return Status.NON_COMPLIANT if matched and concerned else Status.UNDETERMINED
 
 
-def _finding(rule: AuditRule, subject: SubjectView, status: Status) -> Finding:
+def _partial(group: Group) -> Iterator[Evidence]:
+    """Mise en garde : l'élément est défini plus haut, où d'autres pare-feu s'en servent."""
+    origin = group.subject.origin
+    if group.partial and origin is not None:
+        level = level_name(ScopeRef(level=origin.level, name=origin.name))
+        yield Evidence(label=PARTIAL_LABEL, value=f"{level} ; {PARTIAL_NOTE}")
+
+
+def _finding(rule: AuditRule, group: Group) -> Finding:
+    subject, status = group.subject, group.status
     message = render_message(rule, subject)
     if status is Status.UNDETERMINED:
         # Le texte du constat affirmerait ce que le contrôle ne peut pas conclure.
@@ -86,8 +104,12 @@ def _finding(rule: AuditRule, subject: SubjectView, status: Status) -> Finding:
         device=subject.device,
         context=subject.context,
         message=message,
-        evidence=evidence(rule.condition, subject.kind, subject.facts),
+        evidence=(*evidence(rule.condition, subject.kind, subject.facts), *_partial(group)),
         source=subject.source,
+        tracking_id=group.tracking_id,
+        definer=group.definer,
+        affected=tuple(group.affected),
+        partial=group.partial,
     )
 
 
@@ -99,24 +121,51 @@ def _overall(counts: Counter[Status]) -> Status:
     return Status.NOT_APPLICABLE
 
 
-def evaluate_rule(
-    rule: AuditRule, pack: RulePack, collector: SubjectCollector
-) -> tuple[Control, list[Finding]]:
+@dataclass(frozen=True, slots=True)
+class Scene:
+    """Ce qu'un contrôle examine et alimente.
+
+    Attributes:
+        collector: éléments du document.
+        definers: niveau qui définit chaque élément.
+        boards: bilans par niveau et par équipement.
+    """
+
+    collector: SubjectCollector
+    definers: Definers
+    boards: LevelBoards
+
+
+def _groups(rule: AuditRule, scene: Scene) -> list[Group]:
+    """Éléments examinés, chacun une fois ; les bilans reçoivent chaque exemplaire."""
+    seen = [
+        Seen(scene.definers.of(rule, subject), subject, status_of(rule.condition, subject))
+        for subject in scene.collector.subjects(rule.condition.subject)
+        if applies_to(rule, subject.vendor)
+    ]
+    groups = scene.definers.groups(rule, seen)
+    if scene.definers.active:
+        for item in seen:
+            scene.boards.see(rule.id, item.definer, item.subject, item.status)
+    return groups
+
+
+def evaluate_rule(rule: AuditRule, pack: RulePack, scene: Scene) -> tuple[Control, list[Finding]]:
     """Évalue un contrôle ; une exception devient une erreur de bilan."""
     counts: Counter[Status] = Counter()
     findings: list[Finding] = []
     error: str | None = None
     try:
-        for subject in collector.subjects(rule.condition.subject):
-            if not applies_to(rule, subject.vendor):
-                continue
-            status = status_of(rule.condition, subject)
-            counts[status] += 1
-            if status in _FINDING_ORDER:
-                findings.append(_finding(rule, subject, status))
+        groups = _groups(rule, scene)
+        findings = [_finding(rule, g) for g in groups if g.status in _FINDING_ORDER]
     except (ValueError, TypeError, KeyError) as exc:
-        findings, error = [], f"{type(exc).__name__} : {exc}"[:500]
-        counts.clear()
+        error = f"{type(exc).__name__} : {exc}"[:500]
+        scene.boards.fail(rule.id)
+    else:
+        counts.update(g.status for g in groups)
+        for group in groups:
+            if group.status is Status.NON_COMPLIANT:
+                scene.boards.count(rule.id, group)
     control = Control(
         rule_id=rule.id,
         pack_id=pack.manifest.id,
@@ -127,7 +176,9 @@ def evaluate_rule(
         reference=rule.reference,
         reference_a_verifier=rule.reference_a_verifier,
         subject=rule.condition.subject,
-        remediation=rule.remediation.for_vendor(collector.document.meta.detected_vendor.value),
+        remediation=rule.remediation.for_vendor(
+            scene.collector.document.meta.detected_vendor.value
+        ),
         false_positives=rule.false_positives,
         status=Status.UNDETERMINED if error else _overall(counts),
         examined=counts.total() - counts[Status.NOT_APPLICABLE],
@@ -163,11 +214,12 @@ def evaluate(document: NirDocument, packs: Sequence[RulePack], *, now: datetime)
         Le résultat ; constats non conformes d'abord, puis par sévérité, contrôle et élément.
     """
     collector = SubjectCollector(document)
+    scene = Scene(collector, Definers(document), LevelBoards(document))
     controls: list[Control] = []
     findings: list[Finding] = []
     for pack in packs:
         for rule in pack.rules:
-            control, found = evaluate_rule(rule, pack, collector)
+            control, found = evaluate_rule(rule, pack, scene)
             controls.append(control)
             findings.extend(found)
     findings.sort(
@@ -196,4 +248,6 @@ def evaluate(document: NirDocument, packs: Sequence[RulePack], *, now: datetime)
         controls=tuple(controls),
         findings=tuple(findings),
         notes=tuple(dict.fromkeys(collector.notes)),
+        levels=scene.boards.levels(),
+        firewalls=scene.boards.firewalls(),
     )

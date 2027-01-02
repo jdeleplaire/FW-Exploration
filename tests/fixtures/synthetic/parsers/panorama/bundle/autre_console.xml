@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<!-- Configuration SYNTHÉTIQUE, sans donnée réelle. -->
+<config version="11.1.0">
+  <devices>
+    <entry name="localhost.localdomain">
+      <template>
+        <entry name="tpl-ancien"/>
+      </template>
+    </entry>
+  </devices>
+</config>

@@ -1,0 +1,126 @@
+<?xml version="1.0"?>
+<!-- Export groupé SYNTHÉTIQUE : adresses de documentation, numéros de série fictifs. -->
+<config version="11.1.4">
+  <shared>
+    <address>
+      <entry name="net-partage">
+        <ip-netmask>192.0.2.64/26</ip-netmask>
+      </entry>
+    </address>
+  </shared>
+  <devices>
+    <entry name="localhost.localdomain">
+      <network>
+        <interface>
+          <ethernet>
+            <entry name="ethernet1/1">
+              <layer3>
+                <ip>
+                  <entry name="203.0.113.9/24"/>
+                </ip>
+              </layer3>
+            </entry>
+          </ethernet>
+        </interface>
+      </network>
+      <deviceconfig>
+        <system>
+          <login-banner>Banniere locale</login-banner>
+        </system>
+      </deviceconfig>
+      <vsys>
+        <entry name="vsys1">
+          <address>
+            <entry name="srv-web">
+              <ip-netmask>192.0.2.99</ip-netmask>
+            </entry>
+            <entry name="poste-local">
+              <ip-netmask>192.0.2.50</ip-netmask>
+            </entry>
+            <entry name="inutile-local">
+              <ip-netmask>192.0.2.51</ip-netmask>
+            </entry>
+          </address>
+          <rulebase>
+            <security>
+              <rules>
+                <entry name="local-ssh">
+                  <from>
+                    <member>trust</member>
+                  </from>
+                  <to>
+                    <member>trust</member>
+                  </to>
+                  <source>
+                    <member>poste-local</member>
+                  </source>
+                  <destination>
+                    <member>srv-web</member>
+                  </destination>
+                  <application>
+                    <member>ssh</member>
+                  </application>
+                  <service>
+                    <member>application-default</member>
+                  </service>
+                  <action>allow</action>
+                </entry>
+                <entry name="local-sans-log">
+                  <from>
+                    <member>trust</member>
+                  </from>
+                  <to>
+                    <member>untrust</member>
+                  </to>
+                  <source>
+                    <member>net-partage</member>
+                  </source>
+                  <destination>
+                    <member>any</member>
+                  </destination>
+                  <application>
+                    <member>ntp</member>
+                  </application>
+                  <service>
+                    <member>application-default</member>
+                  </service>
+                  <action>allow</action>
+                  <log-end>no</log-end>
+                </entry>
+              </rules>
+            </security>
+          </rulebase>
+        </entry>
+      </vsys>
+    </entry>
+  </devices>
+  <panorama>
+    <pre-rulebase>
+      <security>
+        <rules>
+          <entry name="ancienne-copie">
+            <from>
+              <member>any</member>
+            </from>
+            <to>
+              <member>any</member>
+            </to>
+            <source>
+              <member>any</member>
+            </source>
+            <destination>
+              <member>any</member>
+            </destination>
+            <application>
+              <member>any</member>
+            </application>
+            <service>
+              <member>any</member>
+            </service>
+            <action>allow</action>
+          </entry>
+        </rules>
+      </security>
+    </pre-rulebase>
+  </panorama>
+</config>

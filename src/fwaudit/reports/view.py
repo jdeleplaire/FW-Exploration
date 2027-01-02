@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
+from fwaudit.audit.levels import Excepted, LevelScores, level_name, level_scores
 from fwaudit.audit.result import AuditResult, Control, Finding, Status
 from fwaudit.audit.rules import Reference, Severity
 from fwaudit.audit.score import ControlState, Score, compute
@@ -88,7 +89,7 @@ class ReportData:
         info: en-tête.
         result: résultat d'audit.
         weights: poids des sévérités dans le score.
-        follow_ups: suivi, par contrôle et élément ; absent : à traiter.
+        follow_ups: suivi, par contrôle et élément (ou sa définition) ; absent : à traiter.
     """
 
     info: ReportInfo
@@ -98,7 +99,9 @@ class ReportData:
 
     def follow_up(self, finding: Finding) -> FollowUp:
         """Suivi d'un constat."""
-        return self.follow_ups.get((finding.rule_id, finding.element_id), TO_DO)
+        return self.follow_ups.get(
+            (finding.rule_id, finding.tracking_id or finding.element_id), TO_DO
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,11 +146,13 @@ class ReportView:
         data: données d'origine.
         controls: contrôles, du plus grave au moins grave.
         score: score à la date du rapport.
+        levels: scores par niveau de Panorama, si l'analyse les connaît.
     """
 
     data: ReportData
     controls: tuple[ControlView, ...]
     score: Score
+    levels: LevelScores | None = None
 
     @property
     def failed(self) -> tuple[ControlView, ...]:
@@ -178,7 +183,34 @@ def build_view(data: ReportData) -> ReportView:
         )
         for c in sorted(data.result.controls, key=lambda c: (ranks[c.severity], c.rule_id))
     )
-    return ReportView(data, controls, compute((c.state for c in controls), data.weights))
+    score = compute((c.state for c in controls), data.weights)
+    return ReportView(data, controls, score, _levels(data))
+
+
+def _levels(data: ReportData) -> LevelScores | None:
+    """Scores par niveau, exceptions en cours déduites."""
+    if not data.result.levels:
+        return None
+    excepted = (
+        Excepted(f.rule_id, f.definer, f.affected)
+        for f in data.result.of_status(Status.NON_COMPLIANT)
+        if data.follow_up(f).excepted
+    )
+    return level_scores(data.result, excepted, data.weights)
+
+
+def defined_in(finding: Finding) -> str:
+    """Niveau où se corrige un constat."""
+    if finding.definer is not None:
+        return level_name(finding.definer)
+    return f"équipement « {finding.device} »"
+
+
+def concerned(result: AuditResult, finding: Finding) -> list[str]:
+    """Équipements et vsys concernés par un constat."""
+    names = {c.id: f"{f.name} / {c.name}" for f in result.firewalls for c in f.contexts}
+    found = [names[context] for context in finding.affected if context in names]
+    return found or [f"{finding.device} / {finding.context}"]
 
 
 def reference_text(reference: Reference) -> str:

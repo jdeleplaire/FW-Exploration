@@ -27,6 +27,7 @@ from fwaudit.web import (
     routes_editing,
     routes_explore,
     routes_imports,
+    routes_levels,
     routes_main,
 )
 from fwaudit.web.deps import AppState, RedirectTo
@@ -87,6 +88,7 @@ def create_app(
         routes_admin,
         routes_imports,
         routes_audits,
+        routes_levels,
         routes_explore,
         routes_editing,
         v1,

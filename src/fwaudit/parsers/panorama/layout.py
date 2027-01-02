@@ -122,6 +122,13 @@ def memberships(state: ParseState, layout: Layout) -> dict[str, dict[str, str]]:
     return members
 
 
+def attached(layout: Layout) -> list[str]:
+    """Numéros de série que citent les piles et les templates, dans l'ordre du document."""
+    entries = (*layout.stacks.values(), *layout.templates.values())
+    found = (d.get("name") for entry in entries for d in entry.findall("devices/entry"))
+    return list(dict.fromkeys(name for name in found if name))
+
+
 def _cites(entry: Element, serial: str) -> bool:
     """Vrai si la pile ou le template ``entry`` cite le pare-feu ``serial``."""
     return any(d.get("name") == serial for d in entry.findall("devices/entry"))

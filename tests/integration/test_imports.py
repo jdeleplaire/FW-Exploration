@@ -297,7 +297,7 @@ def test_api_imports(
     assert [i["id"] for i in listed] == [body["id"]]
     detail = client.get(f"/api/v1/imports/{body['id']}").json()
     assert detail["status"] == "succeeded" and detail["issues"]
-    assert client.get(f"/api/v1/imports/{body['id']}/nir").json()["nir_version"] == "1.1.0"
+    assert client.get(f"/api/v1/imports/{body['id']}/nir").json()["nir_version"] == "1.2.0"
     assert client.get(f"/api/v1/imports/{body['id']}/export").status_code == 200
     assert client.delete(f"/api/v1/imports/{body['id']}").status_code == 400
     removed = client.delete(f"/api/v1/imports/{body['id']}", headers={"X-CSRF-Token": token})

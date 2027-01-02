@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!-- Export groupé SYNTHÉTIQUE : adresses de documentation, numéros de série fictifs. -->
+<config version="11.1.4">
+  <devices>
+    <entry name="localhost.localdomain">
+      <deviceconfig>
+        <system>
+          <hostname>fw-lyon-01</hostname>
+        </system>
+      </deviceconfig>
+      <vsys>
+        <entry name="vsys1"/>
+      </vsys>
+    </entry>
+  </devices>
+</config>

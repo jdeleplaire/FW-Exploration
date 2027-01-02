@@ -79,6 +79,11 @@ def refusal(row: ElementRow, *, managed: bool) -> str | None:
         return (
             "Règle poussée par Panorama : à modifier sur Panorama, dont il faut importer l'export."
         )
+    if managed and not origin.get("pushed"):
+        return (
+            "Règle propre au pare-feu : à modifier depuis l'import de sa seule configuration, "
+            "et non de celle de Panorama."
+        )
     if origin.get("level") not in {
         OriginLevel.VSYS.value,
         OriginLevel.SHARED.value,

@@ -15,13 +15,16 @@ from fastapi import APIRouter, Form, Query
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BeforeValidator, ConfigDict, Field, StringConstraints
 
+from fwaudit.audit.levels import level_name
 from fwaudit.audit.result import Status
 from fwaudit.audit_runs.findings import (
     FindingCriteria,
     TrackedFinding,
     Tracking,
     control_exceptions,
+    finding_level,
     fixable,
+    scope_key,
     score,
     weights,
 )
@@ -84,6 +87,10 @@ def _outcome(web: Web, svc: AuditRunService, run: AuditRunRow) -> dict[str, Any]
     return {
         "overview": overview,
         "score": score(run.controls or {"items": []}, exceptions, weighting),
+        "levels": svc.levels(run, weighting),
+        "scope_key": scope_key,
+        "finding_level": finding_level,
+        "level_name": level_name,
         "weights": weighting,
         "covered": control_exceptions(overview.controls, exceptions),
         "criteria": criteria,
@@ -178,7 +185,9 @@ def _finding_page(
     """Fiche d'un constat ; ``entry`` réaffiche une saisie refusée."""
     run, item = target
     svc = _service(web, ctx)
-    controls = {c.rule_id: c for c in svc.overview(run).controls}
+    overview = svc.overview(run)
+    controls = {c.rule_id: c for c in overview.controls}
+    concerned = set(item.row.affected)
     return web.render(
         "audits/finding.html",
         ctx=ctx,
@@ -187,11 +196,19 @@ def _finding_page(
         run=run,
         item=item,
         finding=item.row,
+        definer=finding_level(item.row),
+        level_name=level_name,
+        affected=[
+            (f.name, [c.name for c in f.contexts if c.id in concerned])
+            for f in overview.firewalls
+            if any(c.id in concerned for c in f.contexts)
+        ],
         control=controls[item.row.rule_id],
         entry=entry or _entry(item),
         can_track=svc.can_run(run.config_import),
         can_fix=controls[item.row.rule_id].fix is not None
         and item.row.status == Status.NON_COMPLIANT.value
+        and not item.row.detail.get("partial")
         and ctx.can(Permission.CONFIG_EDIT, run.config_import.project_id),
         error=error,
         status_code=400 if error else 200,
@@ -243,7 +260,8 @@ def fix_finding(
     copies = WorkingCopyService(web.db, web.state.clock, ctx)
     fix = {c.rule_id: c.fix for c in svc.overview(run).controls}[item.row.rule_id]
     try:
-        if fix is None or item.row.status != Status.NON_COMPLIANT.value:
+        partial = item.row.detail.get("partial")
+        if fix is None or partial or item.row.status != Status.NON_COMPLIANT.value:
             raise ValidationError("Aucun correctif automatique pour ce constat.")
         copy = copies.open(run.import_id)
         targets = (

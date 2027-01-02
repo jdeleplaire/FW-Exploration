@@ -34,6 +34,8 @@ from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
 
+from fwaudit.vendors.paloalto import PANORAMA_PARSER_NAME
+
 NO_REUSE = {"sqlite_autoincrement": True}
 
 
@@ -64,6 +66,7 @@ class Base(DeclarativeBase):
 
     type_annotation_map = {  # noqa: RUF012 - attribut lu par SQLAlchemy
         dict[str, Any]: JSON(none_as_null=True),
+        list[str]: JSON(none_as_null=True),
         datetime: UtcDateTime(),
     }
 
@@ -240,6 +243,11 @@ class ConfigImportRow(Base):
 
     project: Mapped[Project] = relationship(lazy="joined")
 
+    @property
+    def central(self) -> bool:
+        """Vrai pour une configuration de Panorama, avec ou sans celles de ses pare-feu."""
+        return self.parser == PANORAMA_PARSER_NAME or bool((self.stats or {}).get("levels"))
+
 
 class ElementRow(Base):
     """Élément du modèle neutre, en ligne, pour filtrer, chercher et paginer côté serveur.
@@ -413,7 +421,7 @@ class FindingRow(Base):
     __tablename__ = "audit_findings"
     __table_args__ = (
         Index("ix_audit_findings_run", "run_id", "seq"),
-        Index("ix_audit_findings_element", "run_id", "rule_id", "element_id"),
+        Index("ix_audit_findings_tracking", "run_id", "rule_id", "tracking_id"),
         NO_REUSE,
     )
 
@@ -432,13 +440,21 @@ class FindingRow(Base):
     search: Mapped[str] = mapped_column(Text)
     # Preuve et emplacement dans le fichier importé.
     detail: Mapped[dict[str, Any]]
+    # Identifiant du suivi : l'élément, ou sa définition s'il est hérité d'un niveau de Panorama.
+    tracking_id: Mapped[str] = mapped_column(Text, server_default="")
+    # Niveau qui définit l'élément ; vide s'il est propre à l'équipement.
+    scope_level: Mapped[str] = mapped_column(String(32), server_default="")
+    scope_name: Mapped[str] = mapped_column(Text, server_default="")
+    # Identifiants des contextes concernés ; vide si l'analyse ne connaît pas les niveaux.
+    affected: Mapped[list[str]] = mapped_column(server_default="[]")
 
 
 class FindingTrackingRow(Base):
     """Suivi d'un constat dans un projet.
 
-    Rattaché au contrôle et à l'élément, dont l'identifiant est déterministe : le suivi survit à une
-    nouvelle analyse et à un nouvel import de la même configuration.
+    Rattaché au contrôle et à l'élément (ou à sa définition, ``FindingRow.tracking_id``), dont
+    l'identifiant est déterministe : le suivi survit à une nouvelle analyse et à un
+    nouvel import de la même configuration.
     """
 
     __tablename__ = "finding_tracking"

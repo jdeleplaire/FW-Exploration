@@ -92,6 +92,8 @@ summary { cursor: pointer; font-weight: 600; }
 details { margin: 1rem 0; }
 .pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 textarea:focus-visible, summary:focus-visible { outline: 3px solid #e08a00; outline-offset: 1px; }
+/* Arborescence */
+.branch { color: var(--muted); white-space: pre; }
 /* Copie de travail */
 .columns { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
 .columns fieldset { min-width: 0; }
